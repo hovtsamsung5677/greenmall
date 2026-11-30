@@ -25,6 +25,18 @@ export default tseslint.config(
     },
   },
   {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        URL: 'readonly',
+        fetch: 'readonly',
+        Buffer: 'readonly',
+        console: 'readonly',
+        process: 'readonly',
+      },
+    },
+  },
+  {
     files: ['vite.config.ts', 'vitest.config.ts', 'playwright.config.ts'],
     rules: {
       'react-hooks/react-compiler': 'off',

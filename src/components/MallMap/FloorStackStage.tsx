@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Group } from 'three';
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { CAMERA_HEIGHT_DEFAULT } from './SceneCanvas';
 
 function easeInOutCubic(t: number): number {
@@ -22,7 +23,7 @@ export interface FloorStackStageProps {
   /** Final top-view camera position (already accounts for floor and current zoom). */
   normalCameraPosition?: [number, number, number];
   onComplete?: () => void;
-  controlsRef?: React.RefObject<any>;
+  controlsRef?: React.RefObject<OrbitControlsImpl | null>;
 }
 
 /**

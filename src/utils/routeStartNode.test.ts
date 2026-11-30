@@ -17,7 +17,11 @@ describe('findRouteStartNode', () => {
   });
 
   it('prefers a connected panel over a detached panel', () => {
-    const nodes = [node('detached', 'PANEL'), node('connected', 'PANEL'), node('route', 'ROUTE_POINT')];
+    const nodes = [
+      node('detached', 'PANEL'),
+      node('connected', 'PANEL'),
+      node('route', 'ROUTE_POINT'),
+    ];
     expect(findRouteStartNode(nodes, [edge('connected', 'route')])?.id).toBe('connected');
   });
 

@@ -11,7 +11,7 @@ import {
 describe('first-floor visual labels', () => {
   it('keeps upper-floor placements unique, bounded and separate from unconfirmed kiosks', () => {
     const all = Object.values(STORE_LABELS_BY_FLOOR).flat();
-    expect(new Set(all.map(p => p.slug)).size).toBe(all.length);
+    expect(new Set(all.map((p) => p.slug)).size).toBe(all.length);
     expect(Object.keys(STORE_LABELS_BY_FLOOR)).toEqual(['1', '2', '3', '4']);
     for (const p of all) {
       const [l, t, r, b] = p.interior;
