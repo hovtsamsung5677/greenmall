@@ -52,7 +52,6 @@ export function emptyWorkingHours(): WorkingHoursForm {
 }
 
 export function parseWorkingHours(value: unknown): WorkingHoursForm {
-  const result = emptyWorkingHours();
   let raw: unknown = value;
   if (typeof raw === 'string') {
     try {
@@ -61,29 +60,34 @@ export function parseWorkingHours(value: unknown): WorkingHoursForm {
       raw = null;
     }
   }
+
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
     const obj = raw as Record<string, unknown>;
-    const hasAnyDay = WEEK_DAYS.some((day) => {
-      const entry = obj[day.key];
-      return entry && typeof entry === 'object';
-    });
+    const hasAnyDay = WEEK_DAYS.some((day) => day.key in obj);
+
     if (hasAnyDay) {
+      const defaults = emptyWorkingHours();
+      const result = {} as WorkingHoursForm;
       for (const day of WEEK_DAYS) {
+        const fallback = defaults[day.key];
         const entry = obj[day.key];
-        if (entry && typeof entry === 'object') {
+        if (entry !== null && typeof entry === 'object' && !Array.isArray(entry)) {
           const e = entry as Record<string, unknown>;
           const from = typeof e.from === 'string' ? e.from : typeof e.start === 'string' ? e.start : '';
           const to = typeof e.to === 'string' ? e.to : typeof e.end === 'string' ? e.end : '';
-          if (from && to) {
-            result[day.key] = { open: true, from, to };
-          } else {
-            result[day.key] = { open: false, from: result[day.key].from, to: result[day.key].to };
-          }
+          result[day.key] =
+            from && to
+              ? { open: true, from, to }
+              : { open: false, from: fallback.from, to: fallback.to };
+        } else {
+          result[day.key] = { open: false, from: fallback.from, to: fallback.to };
         }
       }
+      return result;
     }
   }
-  return result;
+
+  return emptyWorkingHours();
 }
 
 export function serializeWorkingHours(form: WorkingHoursForm): Record<string, { start: string; end: string }> | undefined {
