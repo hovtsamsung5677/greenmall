@@ -632,6 +632,7 @@ export default function RouteAdminPanel() {
           {selectedNode ? (
             <div className={styles.sideBlock}>
               <h3 className={styles.sideTitle}>Выбранный узел</h3>
+              <div className={styles.sideScroll}>
               <p className={styles.muted}>ID: {selectedNode.id}</p>
               <p className={styles.muted}>Тип: {NODE_TYPE_LABELS[selectedNode.type]}</p>
               <p className={styles.muted}>
@@ -707,6 +708,7 @@ export default function RouteAdminPanel() {
                   </button>
                 </label>
               ) : null}
+              </div>
             </div>
           ) : null}
         </aside>

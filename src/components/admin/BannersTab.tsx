@@ -1,5 +1,6 @@
 import React from 'react';
 import type { ApiStore, ApiFileAsset } from '@api/types';
+import Modal from '@components/admin/Modal';
 import styles from '@styles/AdminPage.module.css';
 import {
   createHeaderBanner,
@@ -188,153 +189,34 @@ export default function BannersTab({
     return stores.find((s) => s.id === id) ?? null;
   }, [bannerForm.targetStoreId, stores]);
 
+  const isOpen = editingBannerId !== null;
+  const closeForm = () => {
+    setBannerForm(emptyBannerForm);
+    setEditingBannerId(null);
+  };
+
   return (
     <>
       {error ? <p className={styles.error}>{error}</p> : null}
 
-      <div className={styles.fullWidth}>
-        <section className={styles.panel}>
-          <h2 className={styles.panelTitle}>
-            {editingBannerId ? 'Редактировать баннер' : 'Новый баннер'}
-          </h2>
-          <div className={styles.form}>
-            <label className={styles.field}>
-              <span className={styles.label}>Заголовок *</span>
-              <input
-                className={styles.input}
-                value={bannerForm.title}
-                onChange={(e) =>
-                  setBannerForm((prev) => ({ ...prev, title: e.target.value }))
-                }
-              />
-            </label>
-            <label className={styles.field}>
-              <span className={styles.label}>Подзаголовок</span>
-              <input
-                className={styles.input}
-                value={bannerForm.subtitle}
-                onChange={(e) =>
-                  setBannerForm((prev) => ({ ...prev, subtitle: e.target.value }))
-                }
-              />
-            </label>
-            <label className={styles.field}>
-              <span className={styles.label}>Ссылка</span>
-              <input
-                className={styles.input}
-                value={bannerForm.linkUrl}
-                onChange={(e) =>
-                  setBannerForm((prev) => ({ ...prev, linkUrl: e.target.value }))
-                }
-              />
-            </label>
-            <label className={styles.field}>
-              <span className={styles.label}>Изображение / GIF</span>
-              <select
-                className={styles.input}
-                value={bannerForm.assetId}
-                onChange={(e) =>
-                  setBannerForm((prev) => ({ ...prev, assetId: e.target.value }))
-                }
-              >
-                <option value="">— без изображения —</option>
-                {imageOptions.map((asset) => (
-                  <option key={asset.id} value={asset.id}>
-                    {asset.originalName ?? asset.filename}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="file"
-                accept="image/*,video/*"
-                onChange={handleFileUpload}
-                disabled={uploading}
-                style={{ marginTop: 8 }}
-              />
-              <span className={styles.hint}>
-                Рекомендуемый размер: 1200×400 px. Поддерживаются JPG, PNG, GIF, WEBP.
-              </span>
-            </label>
-            <label className={styles.field}>
-              <span className={styles.label}>Магазин</span>
-              <select
-                className={styles.input}
-                value={bannerForm.targetStoreId}
-                onChange={(e) =>
-                  setBannerForm((prev) => ({ ...prev, targetStoreId: e.target.value }))
-                }
-              >
-                <option value="">— без привязки —</option>
-                {storeOptions.map((store) => (
-                  <option key={store.id} value={store.id}>
-                    {store.name} ({store.slug})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={styles.field}>
-              <span className={styles.label}>Порядок</span>
-              <input
-                className={styles.input}
-                type="number"
-                min={0}
-                value={bannerForm.sortOrder}
-                onChange={(e) =>
-                  setBannerForm((prev) => ({ ...prev, sortOrder: e.target.value }))
-                }
-              />
-            </label>
-            <label className={styles.checkboxField}>
-              <input
-                type="checkbox"
-                checked={bannerForm.isActive}
-                onChange={(e) =>
-                  setBannerForm((prev) => ({ ...prev, isActive: e.target.checked }))
-                }
-              />
-              <span>Активен</span>
-            </label>
-            <div className={styles.actions}>
-              <button
-                className={styles.primaryBtn}
-                type="button"
-                onClick={submitBanner}
-                disabled={saving || actionLoading !== null}
-              >
-                {saving ? 'Сохранение…' : editingBannerId ? 'Сохранить' : 'Создать'}
-              </button>
-              {editingBannerId ? (
-                <button
-                  className={styles.ghostBtn}
-                  type="button"
-                  onClick={() => {
-                    setBannerForm(emptyBannerForm);
-                    setEditingBannerId(null);
-                  }}
-                >
-                  Отмена
-                </button>
-              ) : null}
-            </div>
-          </div>
-          {(bannerForm.title || previewAsset) ? (
-            <div className={styles.preview}>
-              <div className={styles.storePreviewCard}>
-                <div className={styles.previewCover} style={{ aspectRatio: 'auto' }}>
-                  {previewAsset ? (
-                    <img src={resolveAssetUrl(previewAsset.url)} alt={bannerForm.title || 'Banner preview'} />
-                  ) : (
-                    <div style={{ padding: 16, color: '#666' }}>Без изображения</div>
-                  )}
-                </div>
-              </div>
-            </div>
-          ) : null}
-        </section>
-      </div>
-
       <section className={styles.panel}>
-        <h2 className={styles.panelTitle}>Баннеры</h2>
+        <div className={styles.panelHeader}>
+          <div className={styles.panelHeaderText}>
+            <h2 className={styles.panelTitle}>Баннеры</h2>
+            <span className={styles.panelSubtitle}>
+              Всего {total} · показано {banners.length}
+            </span>
+          </div>
+          <button
+            className={styles.primaryBtn}
+            type="button"
+            onClick={() => setEditingBannerId('new')}
+            disabled={actionLoading !== null}
+          >
+            <span aria-hidden="true">＋</span>
+            Создать баннер
+          </button>
+        </div>
         <div className={styles.list}>
           {banners.length === 0 ? (
             <p className={styles.empty}>Баннеры не найдены</p>
@@ -385,6 +267,141 @@ export default function BannersTab({
           </div>
         </section>
       ) : null}
+
+      <Modal
+        open={isOpen}
+        title={editingBannerId && editingBannerId !== 'new' ? 'Редактировать баннер' : 'Новый баннер'}
+        subtitle="Рекламные изображения, форматы и расписание."
+        onClose={closeForm}
+        labelledBy="banner-modal-title"
+        footer={
+          <>
+            <button className={styles.ghostBtn} type="button" onClick={closeForm}>
+              Отмена
+            </button>
+            <button
+              className={styles.primaryBtn}
+              type="button"
+              onClick={submitBanner}
+              disabled={saving || actionLoading !== null}
+            >
+              {saving ? 'Сохранение…' : editingBannerId && editingBannerId !== 'new' ? 'Сохранить' : 'Создать'}
+            </button>
+          </>
+        }
+      >
+        <div className={styles.form}>
+          <label className={styles.field}>
+            <span className={styles.label}>Заголовок *</span>
+            <input
+              className={styles.input}
+              value={bannerForm.title}
+              onChange={(e) =>
+                setBannerForm((prev) => ({ ...prev, title: e.target.value }))
+              }
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.label}>Подзаголовок</span>
+            <input
+              className={styles.input}
+              value={bannerForm.subtitle}
+              onChange={(e) =>
+                setBannerForm((prev) => ({ ...prev, subtitle: e.target.value }))
+              }
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.label}>Ссылка</span>
+            <input
+              className={styles.input}
+              value={bannerForm.linkUrl}
+              onChange={(e) =>
+                setBannerForm((prev) => ({ ...prev, linkUrl: e.target.value }))
+              }
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.label}>Изображение / GIF</span>
+            <select
+              className={styles.input}
+              value={bannerForm.assetId}
+              onChange={(e) =>
+                setBannerForm((prev) => ({ ...prev, assetId: e.target.value }))
+              }
+            >
+              <option value="">— без изображения —</option>
+              {imageOptions.map((asset) => (
+                <option key={asset.id} value={asset.id}>
+                  {asset.originalName ?? asset.filename}
+                </option>
+              ))}
+            </select>
+            <input
+              type="file"
+              accept="image/*,video/*"
+              onChange={handleFileUpload}
+              disabled={uploading}
+              style={{ marginTop: 8 }}
+            />
+            <span className={styles.hint}>
+              Рекомендуемый размер: 1200×400 px. Поддерживаются JPG, PNG, GIF, WEBP.
+            </span>
+          </label>
+          <label className={styles.field}>
+            <span className={styles.label}>Магазин</span>
+            <select
+              className={styles.input}
+              value={bannerForm.targetStoreId}
+              onChange={(e) =>
+                setBannerForm((prev) => ({ ...prev, targetStoreId: e.target.value }))
+              }
+            >
+              <option value="">— без привязки —</option>
+              {storeOptions.map((store) => (
+                <option key={store.id} value={store.id}>
+                  {store.name} ({store.slug})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.field}>
+            <span className={styles.label}>Порядок</span>
+            <input
+              className={styles.input}
+              type="number"
+              min={0}
+              value={bannerForm.sortOrder}
+              onChange={(e) =>
+                setBannerForm((prev) => ({ ...prev, sortOrder: e.target.value }))
+              }
+            />
+          </label>
+          <label className={styles.checkboxField}>
+            <input
+              type="checkbox"
+              checked={bannerForm.isActive}
+              onChange={(e) =>
+                setBannerForm((prev) => ({ ...prev, isActive: e.target.checked }))
+              }
+            />
+            <span>Активен</span>
+          </label>
+          {bannerForm.title || previewAsset ? (
+            <div className={styles.preview}>
+              <div className={styles.storePreviewCard}>
+                <div className={styles.previewCover} style={{ aspectRatio: 'auto' }}>
+                  {previewAsset ? (
+                    <img src={resolveAssetUrl(previewAsset.url)} alt={bannerForm.title || 'Banner preview'} />
+                  ) : (
+                    <div style={{ padding: 16, color: '#666' }}>Без изображения</div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </Modal>
     </>
   );
 }

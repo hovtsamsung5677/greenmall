@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import LoadingScreen from '@pages/LoadingScreen';
+import { isAdminPath } from '@hooks/useAdminRoute';
 
 const MallMap = lazy(() => import('@pages/MallMap'));
 const AdminPage = lazy(() => import('@pages/AdminPage'));
@@ -47,7 +48,7 @@ function App() {
   const [shareToken, setShareToken] = useState<string | null>(
     () => getRouteTokenFromHash(),
   );
-  const [isAdmin, setIsAdmin] = useState(() => window.location.pathname === '/admin');
+  const [isAdmin, setIsAdmin] = useState(() => isAdminPath(window.location.pathname));
   const [justOpened, setJustOpened] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -69,7 +70,7 @@ function App() {
     };
 
     const onPopState = () => {
-      setIsAdmin(window.location.pathname === '/admin');
+      setIsAdmin(isAdminPath(window.location.pathname));
     };
 
     const events = ['mousedown', 'mousemove', 'keydown', 'touchstart', 'scroll'];
@@ -99,7 +100,7 @@ function App() {
   }, []);
 
   function openAdmin() {
-    window.history.pushState({}, '', '/admin');
+    window.history.pushState({}, '', '/admin/shop');
     setIsAdmin(true);
   }
 

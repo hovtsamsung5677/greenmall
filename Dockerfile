@@ -1,12 +1,17 @@
 FROM node:20-alpine AS builder
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci
+
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci
+
 COPY . .
+
 ARG VITE_API_BASE_URL
 ARG VITE_SHARE_BASE_URL
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 ENV VITE_SHARE_BASE_URL=${VITE_SHARE_BASE_URL}
+
 RUN npm run build
 
 FROM nginx:alpine

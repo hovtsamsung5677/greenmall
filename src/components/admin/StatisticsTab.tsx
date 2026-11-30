@@ -1,6 +1,17 @@
 ﻿import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  Cell,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+} from 'recharts';
+import {
   fetchNavigationDaily,
   fetchNavigationHourly,
   fetchNavigationRoutesByStore,
@@ -52,7 +63,6 @@ function formatHourLabel(hour: number): string {
 function formatNumber(value: number): string {
   return value.toLocaleString('ru-RU');
 }
-
 const DAILY_SERIES: {
   key: keyof Omit<NavigationAnalyticsDailyItem, 'date'>;
   label: string;
@@ -72,105 +82,76 @@ function DailyActivityChart({
   items: NavigationAnalyticsDailyItem[];
   compareItems?: NavigationAnalyticsDailyItem[];
 }) {
-  const allValues = [
-    ...items.flatMap((item) => DAILY_SERIES.map((series) => item[series.key] as number)),
-    ...(compareItems ?? []).flatMap((item) => DAILY_SERIES.map((series) => item[series.key] as number)),
-  ];
-  const max = Math.max(1, ...allValues);
-  const dayWidth = 30;
-  const chartWidth = Math.max(640, items.length * dayWidth);
-  const chartHeight = 220;
-  const paddingLeft = 40;
-  const paddingBottom = 24;
-  const plotHeight = chartHeight - paddingBottom;
+  const data = items.map((item, index) => {
+    const compare = compareItems?.[index];
+    const row: Record<string, number | string> = {
+      label: formatDayLabel(item.date),
+    };
+    for (const series of DAILY_SERIES) {
+      row[series.key] = item[series.key] as number;
+      if (compare) {
+        row[`compare_${series.key}`] = compare[series.key] as number;
+      }
+    }
+    return row;
+  });
 
-  const getItem = (items: NavigationAnalyticsDailyItem[], index: number): NavigationAnalyticsDailyItem | undefined =>
-    items[index];
+  const hasCompare = Boolean(compareItems && compareItems.length > 0);
 
   return (
-    <div className={styles.chartScroll}>
-      <svg
-        width={chartWidth}
-        height={chartHeight}
-        role="img"
-        aria-label="Активность по дням"
-      >
-        {[0, 0.25, 0.5, 0.75, 1].map((ratio) => (
-          <g key={ratio}>
-            <line
-              x1={paddingLeft}
-              x2={chartWidth - 8}
-              y1={plotHeight * (1 - ratio) + 4}
-              y2={plotHeight * (1 - ratio) + 4}
-              stroke="#e7e4d9"
-              strokeWidth={1}
+    <div className={styles.chartBox}>
+      <ResponsiveContainer width="100%" height={260}>
+        <BarChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }} barCategoryGap="22%">
+          <CartesianGrid strokeDasharray="3 3" stroke="#e7e4d9" vertical={false} />
+          <XAxis
+            dataKey="label"
+            tick={{ fontSize: 10, fill: '#6d7058' }}
+            interval="preserveStartEnd"
+            minTickGap={16}
+            tickLine={false}
+            axisLine={{ stroke: '#e7e4d9' }}
+          />
+          <YAxis
+            tick={{ fontSize: 10, fill: '#6d7058' }}
+            allowDecimals={false}
+            tickLine={false}
+            axisLine={false}
+            width={40}
+          />
+          <Tooltip
+            contentStyle={{
+              borderRadius: 10,
+              border: '1px solid #e5e8e5',
+              fontSize: 12,
+              boxShadow: '0 8px 24px rgba(20,28,23,0.08)',
+            }}
+            labelStyle={{ fontWeight: 650, color: '#171a17' }}
+          />
+          <Legend wrapperStyle={{ fontSize: 11 }} iconType="circle" iconSize={8} />
+          {hasCompare
+            ? DAILY_SERIES.map((series) => (
+                <Bar
+                  key={`compare-${series.key}`}
+                  dataKey={`compare_${series.key}`}
+                  name={`${series.label} (пред.)`}
+                  fill={COMPARE_SERIES_COLOR}
+                  radius={[3, 3, 0, 0]}
+                  isAnimationActive={false}
+                />
+              ))
+            : null}
+          {DAILY_SERIES.map((series) => (
+            <Bar
+              key={series.key}
+              dataKey={series.key}
+              name={series.label}
+              fill={series.color}
+              radius={[3, 3, 0, 0]}
+              isAnimationActive={false}
             />
-            <text
-              x={paddingLeft - 6}
-              y={plotHeight * (1 - ratio) + 8}
-              textAnchor="end"
-              fontSize={10}
-              fill="#6d7058"
-            >
-              {formatNumber(Math.round(max * ratio))}
-            </text>
-          </g>
-        ))}
-        {items.map((item, index) => {
-          const groupX = paddingLeft + index * dayWidth + 6;
-          const compareItem = compareItems ? getItem(compareItems, index) : undefined;
-          return (
-            <g key={item.date}>
-              <title>{`${item.date}: ${DAILY_SERIES.map(
-                (series) => `${series.label} — ${item[series.key]}`,
-              ).join(', ')}`}</title>
-              {compareItem
-                ? DAILY_SERIES.map((series, seriesIndex) => {
-                    const value = compareItem[series.key] as number;
-                    const barHeight = (value / max) * (plotHeight - 8);
-                    return (
-                      <rect
-                        key={`compare-${series.key}`}
-                        x={groupX + seriesIndex * 8}
-                        y={plotHeight - barHeight + 4}
-                        width={7}
-                        height={Math.max(barHeight, value > 0 ? 2 : 0)}
-                        fill={COMPARE_SERIES_COLOR}
-                        rx={1.5}
-                      />
-                    );
-                  })
-                : null}
-              {DAILY_SERIES.map((series, seriesIndex) => {
-                const value = item[series.key] as number;
-                const barHeight = (value / max) * (plotHeight - 8);
-                return (
-                  <rect
-                    key={series.key}
-                    x={groupX + seriesIndex * 8}
-                    y={plotHeight - barHeight + 4}
-                    width={7}
-                    height={Math.max(barHeight, value > 0 ? 2 : 0)}
-                    fill={series.color}
-                    rx={1.5}
-                  />
-                );
-              })}
-              {index % Math.ceil(items.length / 12) === 0 ? (
-                <text
-                  x={groupX + 10}
-                  y={chartHeight - 8}
-                  textAnchor="middle"
-                  fontSize={10}
-                  fill="#6d7058"
-                >
-                  {formatDayLabel(item.date)}
-                </text>
-              ) : null}
-            </g>
-          );
-        })}
-      </svg>
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
     </div>
   );
 }
@@ -182,97 +163,79 @@ function HourlyActivityChart({
   items: NavigationAnalyticsHourlyItem[];
   compareItems?: NavigationAnalyticsHourlyItem[];
 }) {
-  const allValues = [...items.map((item) => item.events), ...(compareItems ?? []).map((item) => item.events)];
-  const max = Math.max(1, ...allValues);
   const peakHour = items.reduce(
     (peak, item) => (item.events > peak.events ? item : peak),
     items[0] ?? { hour: 0, events: 0 },
   );
-  const barWidth = 24;
-  const chartWidth = Math.max(640, items.length * barWidth + 16);
-  const chartHeight = 220;
-  const paddingLeft = 40;
-  const paddingBottom = 24;
-  const plotHeight = chartHeight - paddingBottom;
 
-  const getItem = (items: NavigationAnalyticsHourlyItem[], hour: number): NavigationAnalyticsHourlyItem | undefined =>
-    items.find((item) => item.hour === hour);
+  const hasCompare = Boolean(compareItems && compareItems.length > 0);
+
+  const data = items.map((item) => {
+    const compare = compareItems?.find((c) => c.hour === item.hour);
+    const row: Record<string, number | string> = {
+      label: formatHourLabel(item.hour),
+      events: item.events,
+      fill: item.hour === peakHour.hour && item.events > 0 ? '#9FA044' : '#C2C353',
+    };
+    if (compare) {
+      row.compare_events = compare.events;
+    }
+    return row;
+  });
 
   return (
-    <div className={styles.chartScroll}>
-      <svg
-        width={chartWidth}
-        height={chartHeight}
-        role="img"
-        aria-label="Активность по времени суток"
-      >
-        {[0, 0.5, 1].map((ratio) => (
-          <g key={ratio}>
-            <line
-              x1={paddingLeft}
-              x2={chartWidth - 8}
-              y1={plotHeight * (1 - ratio) + 4}
-              y2={plotHeight * (1 - ratio) + 4}
-              stroke="#e7e4d9"
-              strokeWidth={1}
+    <div className={styles.chartBox}>
+      <ResponsiveContainer width="100%" height={260}>
+        <BarChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }} barCategoryGap="18%">
+          <CartesianGrid strokeDasharray="3 3" stroke="#e7e4d9" vertical={false} />
+          <XAxis
+            dataKey="label"
+            tick={{ fontSize: 10, fill: '#6d7058' }}
+            interval={0}
+            tickLine={false}
+            axisLine={{ stroke: '#e7e4d9' }}
+          />
+          <YAxis
+            tick={{ fontSize: 10, fill: '#6d7058' }}
+            allowDecimals={false}
+            tickLine={false}
+            axisLine={false}
+            width={40}
+          />
+          <Tooltip
+            contentStyle={{
+              borderRadius: 10,
+              border: '1px solid #e5e8e5',
+              fontSize: 12,
+              boxShadow: '0 8px 24px rgba(20,28,23,0.08)',
+            }}
+            labelStyle={{ fontWeight: 650, color: '#171a17' }}
+            formatter={(value: number) => [`${formatNumber(value)} событий`, 'События']}
+          />
+          {hasCompare ? (
+            <Bar
+              dataKey="compare_events"
+              name="Предыдущий период"
+              fill={COMPARE_SERIES_COLOR}
+              radius={[3, 3, 0, 0]}
+              isAnimationActive={false}
             />
-            <text
-              x={paddingLeft - 6}
-              y={plotHeight * (1 - ratio) + 8}
-              textAnchor="end"
-              fontSize={10}
-              fill="#6d7058"
-            >
-              {formatNumber(Math.round(max * ratio))}
-            </text>
-          </g>
-        ))}
-        {items.map((item, index) => {
-          const barHeight = (item.events / max) * (plotHeight - 8);
-          const isPeak = item.hour === peakHour.hour && item.events > 0;
-          const compareItem = compareItems ? getItem(compareItems, item.hour) : undefined;
-          const compareBarHeight = compareItem
-            ? (compareItem.events / max) * (plotHeight - 8)
-            : 0;
-          return (
-            <g key={item.hour}>
-              <title>{`${formatHourLabel(item.hour)} — ${item.events} событий`}</title>
-              {compareItem ? (
-                <rect
-                  x={paddingLeft + index * barWidth + 6}
-                  y={plotHeight - compareBarHeight + 4}
-                  width={barWidth - 10}
-                  height={Math.max(compareBarHeight, compareItem.events > 0 ? 2 : 0)}
-                  fill={COMPARE_SERIES_COLOR}
-                  rx={3}
-                />
-              ) : null}
-              <rect
-                x={paddingLeft + index * barWidth + 6}
-                y={plotHeight - barHeight + 4}
-                width={barWidth - 10}
-                height={Math.max(barHeight, item.events > 0 ? 2 : 0)}
-                fill={isPeak ? '#9FA044' : '#C2C353'}
-                rx={3}
-              />
-              <text
-                x={paddingLeft + index * barWidth + barWidth / 2}
-                y={chartHeight - 8}
-                textAnchor="middle"
-                fontSize={10}
-                fill={isPeak ? '#2F3A18' : '#6d7058'}
-                fontWeight={isPeak ? 700 : 400}
-              >
-                {String(item.hour).padStart(2, '0')}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+          ) : null}
+          <Bar
+            dataKey="events"
+            name="События"
+            radius={[3, 3, 0, 0]}
+            isAnimationActive={false}
+          >
+            {data.map((entry, index) => (
+              <Cell key={`cell-${index}`} fill={entry.fill as string} />
+            ))}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
     </div>
   );
 }
-
 export type StatisticsTabProps = {
   onRefreshKey?: number;
 };
@@ -281,8 +244,7 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
   const [periodDays, setPeriodDays] = React.useState<PeriodDays>(30);
   const [compareEnabled, setCompareEnabled] = React.useState(false);
 
-  const [exportFormat, setExportFormat] = React.useState<AnalyticsExportFormat>('xlsx');
-  const [exportLoading, setExportLoading] = React.useState(false);
+  const [exporting, setExporting] = React.useState<string | null>(null);
 
   const query = React.useMemo(
     () => ({ from: isoDaysAgo(periodDays) }),
@@ -300,12 +262,14 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
   async function exportReport(
     endpoint: string,
     suggestedFilename: string,
+    format: AnalyticsExportFormat,
+    key: string,
   ): Promise<void> {
-    setExportLoading(true);
+    setExporting(key);
     try {
-      await downloadExportBlob(endpoint, { ...query, format: exportFormat }, suggestedFilename);
+      await downloadExportBlob(endpoint, { ...query, format }, suggestedFilename);
     } finally {
-      setExportLoading(false);
+      setExporting(null);
     }
   }
 
@@ -418,6 +382,29 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
   const compareDailyItems = compareEnabled ? compareDailyQuery.data?.items ?? [] : [];
   const compareHourlyItems = compareEnabled ? compareHourlyQuery.data?.items ?? [] : [];
 
+  const renderExportButtons = (
+    endpoint: string,
+    filenameBase: string,
+    keyBase: string,
+  ) => (
+    <div className={styles.exportButtons}>
+      {(['xlsx', 'csv'] as AnalyticsExportFormat[]).map((fmt) => {
+        const key = `${keyBase}-${fmt}`;
+        return (
+          <button
+            key={fmt}
+            type="button"
+            className={styles.smallBtn}
+            disabled={exporting !== null}
+            onClick={() => exportReport(endpoint, `${filenameBase}_${periodDays}d`, fmt, key)}
+          >
+            {exporting === key ? 'Экспорт…' : fmt.toUpperCase()}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <>
       <div className={styles.periodSelector}>
@@ -444,27 +431,6 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
           />
           Сравнивать с предыдущим периодом
         </label>
-        <div className={styles.formatSelector}>
-          <span className={styles.label}>Формат экспорта</span>
-          <div className={styles.periodButtons}>
-            {(['xlsx', 'csv'] as AnalyticsExportFormat[]).map((fmt) => (
-              <button
-                key={fmt}
-                type="button"
-                className={`${styles.periodBtn} ${
-                  exportFormat === fmt ? styles.periodBtnActive : ''
-                }`}
-                onClick={() => setExportFormat(fmt)}
-              >
-                {fmt.toUpperCase()}
-              </button>
-            ))}
-          </div>
-        </div>
-        <span className={styles.hint}>
-          Данные ведутся в UTC. «Сегодня» — текущий UTC-день.
-          {compareEnabled ? ' (Сравнение с предыдущим периодом)' : null}
-        </span>
       </div>
 
       {errorMessage ? <p className={styles.error}>{errorMessage}</p> : null}
@@ -559,84 +525,55 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
         </div>
       )}
 
-      <section className={`${styles.panel} ${styles.fullWidth}`}>
-        <div className={styles.panelHeader}>
-          <h2 className={styles.panelTitle}>Активность по дням</h2>
+      <div className={styles.analyticsGrid}>
+        <section className={styles.panel}>
+          <div className={styles.panelHeader}>
+            <h2 className={styles.panelTitle}>Активность по дням</h2>
+            {dailyItems.length > 0
+              ? renderExportButtons(
+                  'admin/analytics/export/navigation/daily',
+                  'navigation-daily',
+                  'daily',
+                )
+              : null}
+          </div>
           {dailyItems.length > 0 ? (
-            <button
-              type="button"
-              className={styles.smallBtn}
-              disabled={exportLoading}
-              onClick={() => exportReport('admin/analytics/export/navigation/daily', `navigation-daily_${periodDays}d`)}
-            >
-              {exportLoading ? 'Экспорт…' : `Экспорт ${exportFormat.toUpperCase()}`}
-            </button>
-          ) : null}
-        </div>
-        <div className={styles.chartLegend}>
-          {compareEnabled && compareDailyItems.length > 0 ? (
-            <span className={styles.legendItem}>
-              <span
-                className={styles.legendSwatch}
-                style={{ backgroundColor: COMPARE_SERIES_COLOR }}
-              />
-              Предыдущий период
-            </span>
-          ) : null}
-          {DAILY_SERIES.map((series) => (
-            <span key={series.key} className={styles.legendItem}>
-              <span
-                className={styles.legendSwatch}
-                style={{ backgroundColor: series.color }}
-              />
-              {series.label}
-            </span>
-          ))}
-        </div>
-        {dailyItems.length > 0 ? (
-          <DailyActivityChart items={dailyItems} compareItems={compareEnabled ? compareDailyItems : undefined} />
-        ) : (
-          <p className={styles.empty}>Нет данных за выбранный период</p>
-        )}
-      </section>
+            <DailyActivityChart items={dailyItems} compareItems={compareEnabled ? compareDailyItems : undefined} />
+          ) : (
+            <p className={styles.empty}>Нет данных за выбранный период</p>
+          )}
+        </section>
 
-      <section className={`${styles.panel} ${styles.fullWidth}`}>
-        <div className={styles.panelHeader}>
-          <h2 className={styles.panelTitle}>Активность по времени суток</h2>
+        <section className={styles.panel}>
+          <div className={styles.panelHeader}>
+            <h2 className={styles.panelTitle}>Активность по времени суток</h2>
+            {hourlyItems.length > 0
+              ? renderExportButtons(
+                  'admin/analytics/export/navigation/hourly',
+                  'navigation-hourly',
+                  'hourly',
+                )
+              : null}
+          </div>
+
           {hourlyItems.length > 0 ? (
-            <button
-              type="button"
-              className={styles.smallBtn}
-              disabled={exportLoading}
-              onClick={() => exportReport('admin/analytics/export/navigation/hourly', `navigation-hourly_${periodDays}d`)}
-            >
-              {exportLoading ? 'Экспорт…' : `Экспорт ${exportFormat.toUpperCase()}`}
-            </button>
-          ) : null}
-        </div>
-        <p className={styles.hint}>
-          Когда стрелка появляется с наибольшим спросом (по часам UTC)
-        </p>
-        {hourlyItems.length > 0 ? (
-          <HourlyActivityChart items={hourlyItems} compareItems={compareEnabled ? compareHourlyItems : undefined} />
-        ) : (
-          <p className={styles.empty}>Нет данных за выбранный период</p>
-        )}
-      </section>
+            <HourlyActivityChart items={hourlyItems} compareItems={compareEnabled ? compareHourlyItems : undefined} />
+          ) : (
+            <p className={styles.empty}>Нет данных за выбранный период</p>
+          )}
+        </section>
+      </div>
 
       <section className={`${styles.panel} ${styles.fullWidth}`}>
         <div className={styles.panelHeader}>
           <h2 className={styles.panelTitle}>Маршруты до магазинов</h2>
-          {routeItems.length > 0 ? (
-            <button
-              type="button"
-              className={styles.smallBtn}
-              disabled={exportLoading}
-              onClick={() => exportReport('admin/analytics/export/navigation/routes-by-store', `navigation-routes-by-store_${periodDays}d`)}
-            >
-              {exportLoading ? 'Экспорт…' : `Экспорт ${exportFormat.toUpperCase()}`}
-            </button>
-          ) : null}
+          {routeItems.length > 0
+            ? renderExportButtons(
+                'admin/analytics/export/navigation/routes-by-store',
+                'navigation-routes-by-store',
+                'routes',
+              )
+            : null}
         </div>
         {routeItems.length === 0 ? (
           <p className={styles.empty}>Маршруты за выбранный период не построены</p>

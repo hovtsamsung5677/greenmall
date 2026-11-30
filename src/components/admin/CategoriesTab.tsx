@@ -1,5 +1,6 @@
 import type React from 'react';
 import type { ApiCategory } from '@api/types';
+import Modal from '@components/admin/Modal';
 import styles from '@styles/AdminPage.module.css';
 
 export type AdminCategoryForm = {
@@ -58,14 +59,92 @@ export default function CategoriesTab({
   onRemove,
   onAddNew,
 }: CategoriesTabProps) {
+  const isOpen = editingCategoryId !== null;
+
   return (
     <>
       {error ? <p className={styles.error}>{error}</p> : null}
 
       <section className={styles.panel}>
-        <h2 className={styles.panelTitle}>
-          {editingCategoryId ? 'Редактировать категорию' : 'Новая категория'}
-        </h2>
+        <div className={styles.panelHeader}>
+          <div className={styles.panelHeaderText}>
+            <h2 className={styles.panelTitle}>Категории</h2>
+            <span className={styles.panelSubtitle}>
+              Всего {categories.length} · показано {filteredCategories.length}
+            </span>
+          </div>
+          <button
+            className={styles.primaryBtn}
+            type="button"
+            onClick={() => setEditingCategoryId('new')}
+            disabled={actionLoading !== null}
+          >
+            <span aria-hidden="true">＋</span>
+            Создать категорию
+          </button>
+        </div>
+        <div className={styles.list}>
+          {categories.length === 0 ? (
+            <p className={styles.empty}>Категории не найдены</p>
+          ) : filteredCategories.length === 0 ? (
+            <p className={styles.empty}>Ничего не найдено по запросу</p>
+          ) : (
+            filteredCategories.map((category) => (
+              <div key={category.id} className={styles.item}>
+                <div>
+                  <div className={styles.itemTitle}>{category.name}</div>
+                  <div className={styles.itemMeta}>
+                    {category.slug} · {category.isActive ? 'Активна' : 'Скрыта'}
+                  </div>
+                </div>
+                <div className={styles.itemActions}>
+                  <button
+                    className={styles.smallBtn}
+                    type="button"
+                    onClick={() => {
+                      setEditingCategoryId(category.id);
+                      setCategoryForm(categoryToForm(category));
+                    }}
+                  >
+                    Редактировать
+                  </button>
+                  <button
+                    className={styles.dangerBtn}
+                    type="button"
+                    onClick={() => onRemove(category.id)}
+                    disabled={actionLoading === `delete-category-${category.id}`}
+                  >
+                    {actionLoading === `delete-category-${category.id}` ? '...' : 'Удалить'}
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
+
+      <Modal
+        open={isOpen}
+        title={editingCategoryId && editingCategoryId !== 'new' ? 'Редактировать категорию' : 'Новая категория'}
+        subtitle="Структура каталога и группировка магазинов."
+        onClose={onAddNew}
+        labelledBy="category-modal-title"
+        footer={
+          <>
+            <button className={styles.ghostBtn} type="button" onClick={onAddNew}>
+              Отмена
+            </button>
+            <button
+              className={styles.primaryBtn}
+              type="button"
+              onClick={onSubmit}
+              disabled={actionLoading !== null}
+            >
+              {editingCategoryId && editingCategoryId !== 'new' ? 'Сохранить' : 'Создать'}
+            </button>
+          </>
+        }
+      >
         <div className={styles.form}>
           <label className={styles.field}>
             <span className={styles.label}>Название *</span>
@@ -129,67 +208,8 @@ export default function CategoriesTab({
             />
             <span>Активна</span>
           </label>
-          <div className={styles.actions}>
-            <button
-              className={styles.primaryBtn}
-              type="button"
-              onClick={onSubmit}
-              disabled={actionLoading !== null}
-            >
-              {editingCategoryId ? 'Сохранить' : 'Создать'}
-            </button>
-            {editingCategoryId ? (
-              <button
-                className={styles.ghostBtn}
-                type="button"
-                onClick={onAddNew}
-              >
-                Отмена
-              </button>
-            ) : null}
-          </div>
         </div>
-      </section>
-
-      <section className={styles.panel}>
-        <h2 className={styles.panelTitle}>Категории</h2>
-        <div className={styles.list}>
-          {categories.length === 0 ? (
-            <p className={styles.empty}>Категории не найдены</p>
-          ) : (
-            filteredCategories.map((category) => (
-              <div key={category.id} className={styles.item}>
-                <div>
-                  <div className={styles.itemTitle}>{category.name}</div>
-                  <div className={styles.itemMeta}>
-                    {category.slug} · {category.isActive ? 'Активна' : 'Скрыта'}
-                  </div>
-                </div>
-                <div className={styles.itemActions}>
-                  <button
-                    className={styles.smallBtn}
-                    type="button"
-                    onClick={() => {
-                      setEditingCategoryId(category.id);
-                      setCategoryForm(categoryToForm(category));
-                    }}
-                  >
-                    Редактировать
-                  </button>
-                  <button
-                    className={styles.dangerBtn}
-                    type="button"
-                    onClick={() => onRemove(category.id)}
-                    disabled={actionLoading === `delete-category-${category.id}`}
-                  >
-                    {actionLoading === `delete-category-${category.id}` ? '...' : 'Удалить'}
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </section>
+      </Modal>
     </>
   );
 }

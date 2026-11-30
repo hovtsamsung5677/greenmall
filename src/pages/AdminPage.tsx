@@ -33,6 +33,13 @@ import {
   type UpdateTenantInput,
 } from '@api/admin';
 import { useAdminSession } from '@hooks/useAdminSession';
+import {
+  useAdminPath,
+  tabFromPath,
+  pathFromTab,
+  ADMIN_LOGIN_PATH,
+  type AdminTab,
+} from '@hooks/useAdminRoute';
 import type {
   ApiCategory,
   ApiStore,
@@ -123,8 +130,11 @@ export interface AdminPageProps {
 
 export default function AdminPage({ onClose }: AdminPageProps = {}) {
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>('categories');
+  const [adminPath, navigateAdmin] = useAdminPath();
+  const tab: Tab = tabFromPath(adminPath) as Tab;
+  const setTab = (next: Tab) => navigateAdmin(pathFromTab(next as AdminTab));
   const [compact, setCompact] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [stores, setStores] = useState<ApiStore[]>([]);
   const [floors, setFloors] = useState<ApiFloor[]>([]);
@@ -164,6 +174,17 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     handleLogin,
     logout: handleLogout,
   } = useAdminSession({ loadData, resetData: resetAdminData });
+
+  // Роутинг: не-залогинен → /admin/login, залогинен → /admin/<tab>.
+  React.useEffect(() => {
+    if (loading) return;
+    const onLogin = adminPath === ADMIN_LOGIN_PATH;
+    if (!user && !onLogin) {
+      navigateAdmin(ADMIN_LOGIN_PATH, true);
+    } else if (user && onLogin) {
+      navigateAdmin(pathFromTab(tab as AdminTab), true);
+    }
+  }, [user, loading, adminPath, tab, navigateAdmin]);
 
   async function loadData() {
     try {
@@ -621,16 +642,9 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     return (
       <div className={styles.loginPage}>
         <div className={styles.loginCard}>
-          <div className={styles.loginBrand}>
-            <span className={styles.brandMark}>G</span>
-            <div>
-              <h1 className={styles.loginTitle}>GreenMall</h1>
-              <p className={styles.loginSubtitle}>Панель управления</p>
-            </div>
-          </div>
           <div className={styles.loginIntro}>
-            <h2>Вход для сотрудников</h2>
-            <p>Управление каталогом, навигацией и рекламными материалами торгового центра.</p>
+            <h2>Вход</h2>
+            <p>Панель управления торговым центром</p>
           </div>
           <form className={styles.loginForm} onSubmit={handleLogin}>
             <label className={styles.field}>
@@ -646,21 +660,46 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
               />
             </label>
             <label className={styles.field}>
-              <span className={styles.label}>Password</span>
-              <input
-                className={styles.input}
-                type="password"
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                placeholder="••••••••"
-                autoComplete="current-password"
-                required
-                minLength={8}
-              />
+              <span className={styles.label}>Пароль</span>
+              <span className={styles.passwordWrap}>
+                <input
+                  className={styles.input}
+                  type={showPassword ? 'text' : 'password'}
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="••••••••"
+                  autoComplete="current-password"
+                  required
+                  minLength={8}
+                />
+                <button
+                  type="button"
+                  className={styles.passwordToggle}
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
+                  aria-pressed={showPassword}
+                >
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    {showPassword ? (
+                      <>
+                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19" />
+                        <path d="M6.61 6.61A18.5 18.5 0 0 0 2 12s3 8 10 8a9.12 9.12 0 0 0 5.39-1.61" />
+                        <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+                        <line x1="2" y1="2" x2="22" y2="22" />
+                      </>
+                    ) : (
+                      <>
+                        <path d="M2 12s3-8 10-8 10 8 10 8-3 8-10 8-10-8-10-8Z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </>
+                    )}
+                  </svg>
+                </button>
+              </span>
             </label>
             {loginError ? <p className={styles.error}>{loginError}</p> : null}
             <button className={styles.primaryBtn} type="submit" disabled={loginLoading}>
-              {loginLoading ? 'Вход...' : 'Войти'}
+              {loginLoading ? 'Вход…' : 'Войти'}
             </button>
           </form>
         </div>
@@ -671,16 +710,21 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
   return (
     <div className={`${styles.page} ${compact ? styles.compact : ''}`}>
       <header className={styles.sidebar}>
-        <div className={styles.brand}>
+        <button
+          type="button"
+          className={styles.brand}
+          onClick={onClose}
+          title="Перейти на главную"
+          aria-label="GreenMall — перейти на главную"
+        >
           <span className={styles.brandMark}>G</span>
-          <div className={styles.brandCopy}>
+          <span className={styles.brandCopy}>
             <span className={styles.brandTitleRow}>
               <strong className={styles.brandName}>GreenMall</strong>
-              <span className={styles.brandBadge}>Admin</span>
             </span>
             <span className={styles.brandMeta}>Панель управления ТЦ</span>
-          </div>
-        </div>
+          </span>
+        </button>
         <nav className={styles.tabs} aria-label="Разделы управления">
           {NAV_GROUPS.map((group) => (
             <div className={styles.navGroup} key={group.label}>
@@ -719,7 +763,11 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
             type="button"
             onClick={handleLogout}
           >
-            <span aria-hidden="true">↗</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+              <polyline points="10 17 15 12 10 7" />
+              <line x1="15" y1="12" x2="3" y2="12" />
+            </svg>
             <span>Выйти</span>
           </button>
         </div>
@@ -728,23 +776,12 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       <div className={styles.workspace}>
         <header className={styles.header}>
           <div className={styles.headerTitleRow}>
-            <span className={styles.headerIcon}><AdminIcon name={SECTION_INFO[tab].icon} /></span>
             <div>
-              <span className={styles.sectionEyebrow}>GreenMall Admin</span>
               <h1 className={styles.heading}>{SECTION_INFO[tab].title}</h1>
               <p className={styles.sectionDescription}>{SECTION_INFO[tab].description}</p>
             </div>
           </div>
           <div className={styles.headerActions}>
-            <button className={styles.ghostBtn} type="button" aria-pressed={compact}
-              onClick={() => setCompact(value => !value)} title="Уменьшить отступы в формах и списках">
-              {compact ? 'Обычный вид' : 'Компактно'}
-            </button>
-            {onClose ? (
-              <button className={styles.ghostBtn} type="button" onClick={onClose}>
-                Вернуться к карте
-              </button>
-            ) : null}
             <button
               className={styles.refreshBtn}
               type="button"

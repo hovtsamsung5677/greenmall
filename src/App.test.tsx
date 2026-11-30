@@ -33,7 +33,7 @@ describe('App navigation', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Open admin' }));
 
-    await waitFor(() => expect(window.location.pathname).toBe('/admin'));
+    await waitFor(() => expect(window.location.pathname).toBe('/admin/shop'));
     expect(await screen.findByRole('button', { name: 'Close admin' })).toBeVisible();
   });
 });

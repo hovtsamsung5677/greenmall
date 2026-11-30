@@ -122,26 +122,38 @@
 }
 
 .sideBlock {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px;
   background: #fff;
   max-height: 280px;
-  overflow: auto;
 }
 
 .sideTitle {
+  flex: 0 0 auto;
   margin: 0 0 6px;
   font-size: 13px;
 }
 
 .list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.sideScroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .listItem {

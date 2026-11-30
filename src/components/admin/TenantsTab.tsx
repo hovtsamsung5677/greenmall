@@ -1,6 +1,7 @@
 import type React from 'react';
 import type { ApiTenant, ApiFileAsset } from '@api/types';
 import { resolveAssetUrl } from '@api/fileAssets';
+import Modal from '@components/admin/Modal';
 import styles from '@styles/AdminPage.module.css';
 
 export type AdminTenantForm = {
@@ -73,14 +74,103 @@ export default function TenantsTab({
   uploadingTenantLogo,
   tenantLogoFileInputRef,
 }: TenantsTabProps) {
+  const isOpen = editingTenantId !== null;
+
   return (
     <>
       {error ? <p className={styles.error}>{error}</p> : null}
 
       <section className={styles.panel}>
-        <h2 className={styles.panelTitle}>
-          {editingTenantId ? 'Редактировать арендатора' : 'Новый арендатор'}
-        </h2>
+        <div className={styles.panelHeader}>
+          <div className={styles.panelHeaderText}>
+            <h2 className={styles.panelTitle}>Арендаторы</h2>
+            <span className={styles.panelSubtitle}>
+              Всего {tenants.length} · показано {filteredTenants.length}
+            </span>
+          </div>
+          <button
+            className={styles.primaryBtn}
+            type="button"
+            onClick={() => setEditingTenantId('new')}
+            disabled={actionLoading !== null}
+          >
+            <span aria-hidden="true">＋</span>
+            Создать арендатора
+          </button>
+        </div>
+        <div className={styles.list}>
+          {tenants.length === 0 ? (
+            <p className={styles.empty}>Арендаторы не найдены</p>
+          ) : filteredTenants.length === 0 ? (
+            <p className={styles.empty}>Ничего не найдено по запросу</p>
+          ) : (
+            filteredTenants.map((tenant) => (
+              <div key={tenant.id} className={styles.item}>
+                <div className={styles.itemMain}>
+                  {tenant.logoAsset?.url ? (
+                    <img
+                      className={styles.assetThumb}
+                      src={resolveAssetUrl(tenant.logoAsset.url) ?? ''}
+                      alt={tenant.name}
+                    />
+                  ) : null}
+                  <div>
+                    <div className={styles.itemTitle}>{tenant.name}</div>
+                    <div className={styles.itemMeta}>
+                      {tenant.isActive ? 'Активен' : 'Скрыт'}
+                      {tenant.phone ? ` · ${tenant.phone}` : ''}
+                      {tenant.email ? ` · ${tenant.email}` : ''}
+                    </div>
+                  </div>
+                </div>
+                <div className={styles.itemActions}>
+                  <button
+                    className={styles.smallBtn}
+                    type="button"
+                    onClick={() => {
+                      setEditingTenantId(tenant.id);
+                      setTenantForm(tenantToForm(tenant));
+                    }}
+                  >
+                    Редактировать
+                  </button>
+                  <button
+                    className={styles.dangerBtn}
+                    type="button"
+                    onClick={() => onRemove(tenant.id)}
+                    disabled={actionLoading === `delete-tenant-${tenant.id}`}
+                  >
+                    {actionLoading === `delete-tenant-${tenant.id}` ? '...' : 'Удалить'}
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
+
+      <Modal
+        open={isOpen}
+        title={editingTenantId && editingTenantId !== 'new' ? 'Редактировать арендатора' : 'Новый арендатор'}
+        subtitle="Контакты и данные компаний торгового центра."
+        onClose={onAddNew}
+        labelledBy="tenant-modal-title"
+        footer={
+          <>
+            <button className={styles.ghostBtn} type="button" onClick={onAddNew}>
+              Отмена
+            </button>
+            <button
+              className={styles.primaryBtn}
+              type="button"
+              onClick={onSubmit}
+              disabled={actionLoading !== null}
+            >
+              {editingTenantId && editingTenantId !== 'new' ? 'Сохранить' : 'Создать'}
+            </button>
+          </>
+        }
+      >
         <div className={styles.form}>
           <label className={styles.field}>
             <span className={styles.label}>Название *</span>
@@ -195,78 +285,8 @@ export default function TenantsTab({
             />
             <span>Активен</span>
           </label>
-          <div className={styles.actions}>
-            <button
-              className={styles.primaryBtn}
-              type="button"
-              onClick={onSubmit}
-              disabled={actionLoading !== null}
-            >
-              {editingTenantId ? 'Сохранить' : 'Создать'}
-            </button>
-            {editingTenantId ? (
-              <button
-                className={styles.ghostBtn}
-                type="button"
-                onClick={onAddNew}
-              >
-                Отмена
-              </button>
-            ) : null}
-          </div>
         </div>
-      </section>
-
-      <section className={styles.panel}>
-        <h2 className={styles.panelTitle}>Арендаторы</h2>
-        <div className={styles.list}>
-          {tenants.length === 0 ? (
-            <p className={styles.empty}>Арендаторы не найдены</p>
-          ) : (
-            filteredTenants.map((tenant) => (
-              <div key={tenant.id} className={styles.item}>
-                <div className={styles.itemMain}>
-                  {tenant.logoAsset?.url ? (
-                    <img
-                      className={styles.assetThumb}
-                      src={resolveAssetUrl(tenant.logoAsset.url) ?? ''}
-                      alt={tenant.name}
-                    />
-                  ) : null}
-                  <div>
-                    <div className={styles.itemTitle}>{tenant.name}</div>
-                    <div className={styles.itemMeta}>
-                      {tenant.isActive ? 'Активен' : 'Скрыт'}
-                      {tenant.phone ? ` · ${tenant.phone}` : ''}
-                      {tenant.email ? ` · ${tenant.email}` : ''}
-                    </div>
-                  </div>
-                </div>
-                <div className={styles.itemActions}>
-                  <button
-                    className={styles.smallBtn}
-                    type="button"
-                    onClick={() => {
-                      setEditingTenantId(tenant.id);
-                      setTenantForm(tenantToForm(tenant));
-                    }}
-                  >
-                    Редактировать
-                  </button>
-                  <button
-                    className={styles.dangerBtn}
-                    type="button"
-                    onClick={() => onRemove(tenant.id)}
-                    disabled={actionLoading === `delete-tenant-${tenant.id}`}
-                  >
-                    {actionLoading === `delete-tenant-${tenant.id}` ? '...' : 'Удалить'}
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </section>
+      </Modal>
     </>
   );
 }
