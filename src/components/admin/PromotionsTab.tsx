@@ -175,7 +175,7 @@ export default function PromotionsTab({
 
       <Modal
         open={isOpen}
-        title={isEditing ? 'Редактировать акцию' : 'Новая акция'}
+        title={isEditing ? `Редактировать ${promotionForm.title.trim() || 'акцию'}` : 'Новая акция'}
         subtitle="Предложения магазинов, сроки и публикация."
         onClose={closeForm}
         labelledBy="promotion-modal-title"

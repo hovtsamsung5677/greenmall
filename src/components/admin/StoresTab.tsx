@@ -307,7 +307,11 @@ export default function StoresTab({
 
       <Modal
         open={isOpen}
-        title={editingStoreId && editingStoreId !== 'new' ? 'Редактировать магазин' : 'Новый магазин'}
+        title={
+          editingStoreId && editingStoreId !== 'new'
+            ? `Редактировать ${storeForm.name.trim() || 'магазин'}`
+            : 'Новый магазин'
+        }
         subtitle="Карточка, расположение, медиа и часы работы."
         onClose={onAddNew}
         labelledBy="store-modal-title"

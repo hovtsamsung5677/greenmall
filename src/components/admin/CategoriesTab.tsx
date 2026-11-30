@@ -125,7 +125,11 @@ export default function CategoriesTab({
 
       <Modal
         open={isOpen}
-        title={editingCategoryId && editingCategoryId !== 'new' ? 'Редактировать категорию' : 'Новая категория'}
+        title={
+          editingCategoryId && editingCategoryId !== 'new'
+            ? `Редактировать ${categoryForm.name.trim() || 'категорию'}`
+            : 'Новая категория'
+        }
         subtitle="Структура каталога и группировка магазинов."
         onClose={onAddNew}
         labelledBy="category-modal-title"

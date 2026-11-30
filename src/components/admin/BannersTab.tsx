@@ -270,7 +270,11 @@ export default function BannersTab({
 
       <Modal
         open={isOpen}
-        title={editingBannerId && editingBannerId !== 'new' ? 'Редактировать баннер' : 'Новый баннер'}
+        title={
+          editingBannerId && editingBannerId !== 'new'
+            ? `Редактировать ${bannerForm.title.trim() || 'баннер'}`
+            : 'Новый баннер'
+        }
         subtitle="Рекламные изображения, форматы и расписание."
         onClose={closeForm}
         labelledBy="banner-modal-title"

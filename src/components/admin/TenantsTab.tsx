@@ -151,7 +151,11 @@ export default function TenantsTab({
 
       <Modal
         open={isOpen}
-        title={editingTenantId && editingTenantId !== 'new' ? 'Редактировать арендатора' : 'Новый арендатор'}
+        title={
+          editingTenantId && editingTenantId !== 'new'
+            ? `Редактировать ${tenantForm.name.trim() || 'арендатора'}`
+            : 'Новый арендатор'
+        }
         subtitle="Контакты и данные компаний торгового центра."
         onClose={onAddNew}
         labelledBy="tenant-modal-title"
