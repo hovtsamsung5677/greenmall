@@ -28,12 +28,18 @@ export function fetchRouteNodes(
   return apiGet<ApiRouteNode[]>(`/admin/route-nodes?${params.toString()}`);
 }
 
-export function fetchAllRouteNodes(types?: ApiRouteNodeType[]): Promise<ApiRouteNode[]> {
-  const params = new URLSearchParams();
-  if (types && types.length > 0) {
-    params.set('type', types.join(','));
+export async function fetchAllRouteNodes(
+  types?: ApiRouteNodeType[],
+): Promise<ApiRouteNode[]> {
+  if (!types || types.length === 0) {
+    return apiGet<ApiRouteNode[]>('/admin/route-nodes');
   }
-  return apiGet<ApiRouteNode[]>(`/admin/route-nodes?${params.toString()}`);
+  const results = await Promise.all(
+    types.map((type) =>
+      apiGet<ApiRouteNode[]>(`/admin/route-nodes?${new URLSearchParams({ type }).toString()}`),
+    ),
+  );
+  return results.flat();
 }
 
 export function fetchPublicRouteNodes(

@@ -370,7 +370,7 @@ export default function StoresTab({
                   </select>
                 </label>
                 <label className={styles.field}>
-                  <span className={styles.label}>Арендатор</span>
+                  <span className={styles.label}>Арендатор *</span>
                   <select
                     className={styles.input}
                     value={storeForm.tenantId}

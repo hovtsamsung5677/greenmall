@@ -532,7 +532,7 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
             {dailyItems.length > 0
               ? renderExportButtons(
                   'admin/analytics/export/navigation/daily',
-                  'navigation-daily',
+                  'активность-по-дням',
                   'daily',
                 )
               : null}
@@ -550,7 +550,7 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
             {hourlyItems.length > 0
               ? renderExportButtons(
                   'admin/analytics/export/navigation/hourly',
-                  'navigation-hourly',
+                  'активность-по-времени-суток',
                   'hourly',
                 )
               : null}
@@ -570,7 +570,7 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
           {routeItems.length > 0
             ? renderExportButtons(
                 'admin/analytics/export/navigation/routes-by-store',
-                'navigation-routes-by-store',
+                'маршруты-до-магазинов',
                 'routes',
               )
             : null}

@@ -5,6 +5,17 @@ import os from 'node:os';
 
 type NetInfo = { address: string; family: string; internal: boolean };
 
+// Внутренние адреса контейнера/VM (Docker bridge 172.16-31, link-local 169.254)
+// — НЕ доступны с телефона, их нельзя подставлять в QR.
+function isContainerInternal(address: string): boolean {
+  const parts = address.split('.').map(Number);
+  if (parts.length !== 4 || parts.some(Number.isNaN)) return false;
+  const [a, b] = parts;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  return false;
+}
+
 function findLanIPv4(): string | null {
   const nets = os.networkInterfaces() as unknown as Record<string, NetInfo[] | undefined>;
   const isVirtual = /^(loopback|tun|tap|wsl|veth|vbox|vmnet|npcap|hyper-?v)/i;
@@ -14,6 +25,7 @@ function findLanIPv4(): string | null {
     for (const net of list ?? []) {
       if (net.family !== 'IPv4') continue;
       if (net.internal) continue;
+      if (isContainerInternal(net.address)) continue;
       return net.address;
     }
   }
@@ -21,7 +33,7 @@ function findLanIPv4(): string | null {
 }
 
 function devLanHostPlugin(): Plugin {
-  const host = findLanIPv4();
+  const host = process.env.VITE_LAN_HOST?.trim() || findLanIPv4();
   if (host) {
     console.log(`\n  [lan] QR-код маршрута будет доступен с телефона: http://${host}:<порт vite>`);
   } else {
@@ -53,6 +65,12 @@ export default defineConfig({
       // WebSocket proxy for the socket.io nalytics namespace (dev only).
       // In dev Vite serves the frontend on :5173; backend WS is on :3000.
       '/analytics': {
+        target: process.env.VITE_BACKEND_TARGET ?? 'http://localhost:3000',
+        ws: true,
+        changeOrigin: true,
+      },
+      // socket.io handshake (default path /socket.io) — проксируем на backend (dev).
+      '/socket.io': {
         target: process.env.VITE_BACKEND_TARGET ?? 'http://localhost:3000',
         ws: true,
         changeOrigin: true,

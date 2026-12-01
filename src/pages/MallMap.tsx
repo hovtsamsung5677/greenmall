@@ -410,7 +410,20 @@ export default function MallMap({
         fromNodeId: endpoints.fromNodeId,
         toNodeId: endpoints.toNodeId,
       });
-      setActiveRoute({ ...route, targetStore: null, evacuation: null });
+      const toStore = allStores.find((store) => store.id === toStoreId) ?? null;
+      setActiveRoute({
+        ...route,
+        targetStore: toStore
+          ? {
+              id: toStore.id,
+              name: toStore.name,
+              slug: toStore.slug,
+              roomNumber: toStore.roomNumber,
+              primaryRouteNodeId: null,
+            }
+          : null,
+        evacuation: null,
+      });
       setRouteBetweenFromStoreId(null);
       setRouteBetweenToStoreId(null);
     } catch (err) {

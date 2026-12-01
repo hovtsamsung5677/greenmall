@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { login } from '@api/admin';
 import {
+  ApiError,
   AUTH_EXPIRED_EVENT,
   clearAccessToken,
   fetchCurrentUser,
@@ -63,7 +64,13 @@ export function useAdminSession({ loadData, resetData }: AdminSessionOptions) {
       setUser(response.user);
       await loadDataRef.current();
     } catch (loginError) {
-      setError(loginError instanceof Error ? loginError.message : 'Не удалось войти');
+      const message =
+        loginError instanceof ApiError && loginError.status === 401
+          ? 'Неверный email или пароль'
+          : loginError instanceof Error
+            ? loginError.message
+            : 'Не удалось войти';
+      setError(message);
     } finally {
       setLoginLoading(false);
     }

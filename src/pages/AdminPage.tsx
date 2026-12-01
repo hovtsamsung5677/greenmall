@@ -186,6 +186,10 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     }
   }, [user, loading, adminPath, tab, navigateAdmin]);
 
+  React.useEffect(() => {
+    setError(null);
+  }, [tab]);
+
   async function loadData() {
     try {
       const [cats, storesList, floorsList, tenantsList, assets, promotionsList] = await Promise.all([
@@ -226,7 +230,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
 
   async function submitCategory() {
     if (!categoryForm.name.trim()) {
-      setError('Category name is required');
+      setError('Название категории обязательно');
       return;
     }
 
@@ -234,7 +238,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     setError(null);
 
     try {
-      if (editingCategoryId) {
+      if (editingCategoryId && editingCategoryId !== 'new') {
         const dto: UpdateCategoryInput = {
           name: categoryForm.name.trim(),
           slug: categoryForm.slug.trim() || undefined,
@@ -285,17 +289,17 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
 
   async function submitStore() {
     if (!storeForm.name.trim()) {
-      setError('Store name is required');
+      setError('Название магазина обязательно');
       return;
     }
 
     if (!storeForm.tenantId) {
-      setError('Tenant is required');
+      setError('Выберите арендатора');
       return;
     }
 
     if (!storeForm.categoryId) {
-      setError('Category is required');
+      setError('Выберите категорию');
       return;
     }
 
@@ -305,7 +309,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     const workingHoursParsed = serializeWorkingHours(storeForm.workingHours);
 
     try {
-      if (editingStoreId) {
+      if (editingStoreId && editingStoreId !== 'new') {
         const dto: UpdateStoreInput = {
           name: storeForm.name.trim(),
           slug: storeForm.slug.trim() || undefined,
@@ -378,7 +382,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
 
   async function submitTenant() {
     if (!tenantForm.name.trim()) {
-      setError('Tenant name is required');
+      setError('Название арендатора обязательно');
       return;
     }
 
@@ -386,7 +390,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     setError(null);
 
     try {
-      if (editingTenantId) {
+      if (editingTenantId && editingTenantId !== 'new') {
         const dto: UpdateTenantInput = {
           name: tenantForm.name.trim(),
           legalName: tenantForm.legalName.trim() || undefined,
@@ -468,7 +472,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
         metadata: promotionForm.metadata ?? null,
       };
 
-      if (editingPromotionId) {
+      if (editingPromotionId && editingPromotionId !== 'new') {
         const updated = await updateAdminPromotion(editingPromotionId, dto);
         setPromotions((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
       } else {

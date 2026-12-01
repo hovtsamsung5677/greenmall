@@ -85,8 +85,8 @@ export function useMallMapData(
   });
 
   const storesQuery = useQuery({
-    queryKey: queryKeys.stores(500),
-    queryFn: ({ signal }) => fetchStores(500, signal),
+    queryKey: queryKeys.stores(200),
+    queryFn: ({ signal }) => fetchStores(200, signal),
   });
 
   return {

@@ -133,10 +133,15 @@ export async function downloadExportBlob(
 
   const disposition = response.headers['content-disposition'];
   let filename = suggestedFilename;
-  if (disposition && disposition.includes('filename=')) {
-    const match = disposition.match(/filename="([^"]+)"/);
-    if (match && match[1]) {
-      filename = match[1];
+  if (disposition) {
+    const encodedMatch = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+    if (encodedMatch && encodedMatch[1]) {
+      filename = decodeURIComponent(encodedMatch[1]);
+    } else {
+      const match = disposition.match(/filename="([^"]+)"/);
+      if (match && match[1]) {
+        filename = match[1];
+      }
     }
   }
 

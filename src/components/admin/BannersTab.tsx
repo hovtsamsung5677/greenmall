@@ -102,7 +102,7 @@ export default function BannersTab({
 
   async function submitBanner() {
     if (!bannerForm.title.trim()) {
-      setError('Title is required');
+      setError('Заголовок обязателен');
       return;
     }
 
@@ -119,7 +119,7 @@ export default function BannersTab({
     };
 
     try {
-      if (editingBannerId) {
+      if (editingBannerId && editingBannerId !== 'new') {
         const updated = await updateHeaderBanner(editingBannerId, payload);
         setBanners((prev) =>
           prev.map((b) => (b.id === updated.id ? updated : b)),
