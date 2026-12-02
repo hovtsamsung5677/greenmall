@@ -18,12 +18,10 @@ import {
 import type { Group } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type {
-  ApiFloorIcon,
   ApiFloorTexture,
   ApiRouteNode,
   ApiRouteToStoreResponse,
 } from '@api/types';
-import FloorIconLayer, { type FloorIconLayerMetrics } from './FloorIconLayer';
 import { StoreLabelLayer } from './StoreLabelLayer';
 import { InfrastructureLayer } from './InfrastructureLayer';
 import type { ApiStore } from '@api/types';
@@ -228,7 +226,7 @@ export function AnimatedRouteLine({
   points,
   onComplete,
   speed = ROUTE_TRAVEL_SPEED,
-  dashSize = 4,
+  dashSize = 2.5,
   color = ROUTE_COLOR,
   casingColor = ROUTE_CASING_COLOR,
 }: {
@@ -487,8 +485,6 @@ export function FloorScene({
   upwardShaft = null,
   debug = false,
   textures = [],
-  icons = [],
-  onIconClick,
   stores = [],
   onStoreClick,
   selectedStoreId,
@@ -505,8 +501,6 @@ export function FloorScene({
   upwardShaft?: UpwardShaft | null;
   debug?: boolean;
   textures?: ApiFloorTexture[];
-  icons?: ApiFloorIcon[];
-  onIconClick?: (icon: ApiFloorIcon) => void;
   stores?: ApiStore[];
   onStoreClick?: (store: ApiStore) => void;
   selectedStoreId?: string;
@@ -821,14 +815,6 @@ export function FloorScene({
 {metrics?.width === 900 && metrics?.height === 600 && stores.length > 0 && (
   <StoreLabelLayer stores={stores} floor={activeFloor} elevation={modelWorldSize.y / 2 + 1} onStoreClick={onStoreClick} selectedStoreId={selectedStoreId} />
 )}
-<FloorIconLayer
-        icons={icons}
-        metrics={metrics}
-        onIconClick={(id) => {
-          const icon = icons.find((i) => i.id === id);
-          if (icon) onIconClick?.(icon);
-        }}
-      />
       {routeOverlay || shaft || evacuationStairMarkers.length > 0 ? (
         <group position={[0, routeLiftY, 0]}>
           {routeOverlay}

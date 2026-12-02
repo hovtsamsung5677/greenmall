@@ -8,9 +8,7 @@ import PublicAdBanner from '@components/PublicAdBanner';
 import type {
   ApiRouteNode,
   ApiRouteToStoreResponse,
-  ApiFloorIcon,
 } from '@api/types';
-import { fetchPublicFloorIcons } from '@api/floorIcons';
 import { fetchEvacuationStairs } from '@api/evacuationStairs';
 import styles from '@styles/MallMap.module.css';
 
@@ -127,9 +125,6 @@ export default function SharedRouteScene({
     };
   }, [floors, activeFloor]);
 
-  // Иконки, размещённые на 3D-модели этажа через админ-панель.
-  const [floorIcons, setFloorIcons] = useState<ApiFloorIcon[]>([]);
-
   // Пожарные лестницы этажа: маркеры на карте и цветная линия эвакуации
   // после прибытия в магазин.
   const [evacuationStairs, setEvacuationStairs] = useState<ApiRouteNode[]>([]);
@@ -138,18 +133,13 @@ export default function SharedRouteScene({
     const floor = floors.find((f) => f.number === activeFloor);
     if (!floor) return;
     let cancelled = false;
-    Promise.all([
-      fetchPublicFloorIcons(floor.id),
-      fetchEvacuationStairs(floor.id),
-    ])
-      .then(([list, stairs]) => {
+    fetchEvacuationStairs(floor.id)
+      .then((stairs) => {
         if (cancelled) return;
-        setFloorIcons(list);
         setEvacuationStairs(stairs);
       })
       .catch(() => {
         if (cancelled) return;
-        setFloorIcons([]);
         setEvacuationStairs([]);
       });
     return () => {
@@ -236,7 +226,6 @@ export default function SharedRouteScene({
             metrics={planMetrics}
             route={route}
             activeFloor={activeFloor}
-            icons={floorIcons}
             evacuationStairs={evacuationStairs}
             onReachTransfer={(nextFloor) => setActiveFloor(nextFloor)}
           />

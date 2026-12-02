@@ -1,5 +1,5 @@
-import { Suspense, useMemo, useRef, useState, useEffect } from 'react';
-import { Canvas, type ThreeEvent } from '@react-three/fiber';
+import { Suspense, useMemo, useRef, useState, useEffect, useLayoutEffect } from 'react';
+import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, Line } from '@react-three/drei';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useLoader } from '@react-three/fiber';
@@ -100,6 +100,9 @@ function RouteGraph({
   pendingFromId,
   onNodeClick,
   metrics,
+  interactive,
+  selectedEdgeId,
+  onEdgeClick,
 }: {
   nodes: ApiRouteNode[];
   edges: ApiRouteEdge[];
@@ -107,6 +110,9 @@ function RouteGraph({
   pendingFromId: string | null;
   onNodeClick: (id: string) => void;
   metrics: FloorPlanMetrics | null;
+  interactive: boolean;
+  selectedEdgeId: string | null;
+  onEdgeClick: (id: string) => void;
 }) {
   const nodeById = useMemo(() => {
     const map = new Map<string, ApiRouteNode>();
@@ -120,14 +126,32 @@ function RouteGraph({
         const from = nodeById.get(edge.fromNodeId);
         const to = nodeById.get(edge.toNodeId);
         if (!from || !to) return null;
+        const points = [planToScene(from, metrics), planToScene(to, metrics)];
+        const isSelected = edge.id === selectedEdgeId;
         return (
-          <Line
-            key={edge.id}
-            points={[planToScene(from, metrics), planToScene(to, metrics)]}
-            color={edge.isActive ? '#94A3B8' : '#F87171'}
-            lineWidth={2}
-            dashed={!edge.isActive}
-          />
+          <group key={edge.id}>
+            <Line
+              points={points}
+              color={isSelected ? '#F59E0B' : edge.isActive ? '#94A3B8' : '#F87171'}
+              lineWidth={isSelected ? 4 : 2}
+              dashed={!edge.isActive && !isSelected}
+            />
+            {interactive ? (
+              // Невидимая толстая линия-хитбокс: ребро проще выбрать кликом,
+              // не попадая точно в тонкую видимую линию.
+              <Line
+                points={points}
+                color="#FFFFFF"
+                lineWidth={14}
+                transparent
+                opacity={0}
+                onClick={(e: ThreeEvent<MouseEvent>) => {
+                  e.stopPropagation();
+                  onEdgeClick(edge.id);
+                }}
+              />
+            ) : null}
+          </group>
         );
       })}
 
@@ -136,32 +160,27 @@ function RouteGraph({
         const color = NODE_COLORS[node.type] ?? '#64748B';
         const isSelected = node.id === selectedNodeId;
         const isPending = node.id === pendingFromId;
-        const radius = isSelected || isPending ? 6 : 3.5;
-        const hitRadius = 18;
+        // Выделение без увеличения: радиус всегда одинаковый, меняется только
+        // цвет (белый) и свечение.
+        const radius = 3.5;
+        // В режимах «+ Узел» и «Переместить» узлы не перехватывают клик:
+        // иначе клик рядом с существующим узлом (например, якорём магазина)
+        // выбирает его вместо добавления/перемещения точки вплотную.
+        const handleClick = interactive
+          ? (e: ThreeEvent<MouseEvent>) => {
+              e.stopPropagation();
+              onNodeClick(node.id);
+            }
+          : undefined;
         return (
           <group key={node.id} position={position}>
-            <mesh
-              onClick={(e: ThreeEvent<MouseEvent>) => {
-                e.stopPropagation();
-                onNodeClick(node.id);
-              }}
-            >
+            <mesh onClick={handleClick}>
               <sphereGeometry args={[radius, 16, 16]} />
               <meshStandardMaterial
                 color={isSelected || isPending ? '#FFFFFF' : color}
                 emissive={color}
                 emissiveIntensity={isSelected || isPending ? 0.9 : 0.4}
               />
-            </mesh>
-            <mesh
-              onClick={(e: ThreeEvent<MouseEvent>) => {
-                e.stopPropagation();
-                onNodeClick(node.id);
-              }}
-              visible={false}
-            >
-              <sphereGeometry args={[hitRadius, 8, 8]} />
-              <meshBasicMaterial transparent opacity={0} depthWrite={false} />
             </mesh>
           </group>
         );
@@ -171,6 +190,35 @@ function RouteGraph({
 }
 
 export type RouteEditorMode = 'select' | 'add' | 'connect' | 'move';
+
+/** Подгоняет камеру под габариты плана, чтобы модель занимала максимум
+ *  экрана (меньше пустого поля — удобнее ставить точки). */
+function FitCamera({ metrics }: { metrics: FloorPlanMetrics | null }) {
+  const camera = useThree((state) => state.camera);
+  const size = useThree((state) => state.size);
+  // Подгоняем камеру только при смене этажа (или первом рендере), но НЕ на
+  // каждый ресайз canvas: иначе зум сбрасывался бы при появлении/исчезновении
+  // подсказок в тулбаре (например, при соединении узлов).
+  const fittedKey = useRef('');
+  useLayoutEffect(() => {
+    if (size.width === 0 || size.height === 0) return;
+    const key = `${metrics?.width ?? 900}x${metrics?.height ?? 600}`;
+    if (fittedKey.current === key) return;
+    fittedKey.current = key;
+    const planW = metrics?.width ?? 900;
+    const planH = metrics?.height ?? 600;
+    const aspect = size.width / size.height;
+    const fov = ((camera as { fov?: number }).fov ?? 50) * (Math.PI / 180);
+    const tan = Math.tan(fov / 2);
+    const distH = planH / 2 / tan;
+    const distW = planW / 2 / (tan * aspect);
+    const dist = Math.max(distH, distW) * 1.08;
+    camera.position.set(0, dist, 0.001);
+    camera.lookAt(0, 0, 0);
+    camera.updateProjectionMatrix?.();
+  }, [camera, size.width, size.height, metrics?.width, metrics?.height]);
+  return null;
+}
 
 interface RouteEditor3DProps {
   modelUrl: string | null;
@@ -184,6 +232,8 @@ interface RouteEditor3DProps {
   onAddNode: (coords: { x: number; y: number; z: number }) => void;
   onMoveNode: (coords: { x: number; y: number; z: number }) => void;
   onNodeClick: (id: string) => void;
+  selectedEdgeId: string | null;
+  onEdgeClick: (id: string | null) => void;
 }
 
 export default function RouteEditor3D({
@@ -197,6 +247,8 @@ export default function RouteEditor3D({
   onAddNode,
   onMoveNode,
   onNodeClick,
+  selectedEdgeId,
+  onEdgeClick,
 }: RouteEditor3DProps) {
   const modelGroupRef = useRef<Group | null>(null);
   const [error, setError] = useState(false);
@@ -215,7 +267,7 @@ export default function RouteEditor3D({
   const halfHeight = metrics ? metrics.height / 2 : 300;
 
   return (
-    <div style={{ width: '100%', height: '100%', minHeight: 480 }}>
+    <div style={{ width: '100%', height: '100%', minHeight: 0 }}>
       {error ? (
         <div style={{ padding: 24, color: '#EF4444' }}>
           Ошибка загрузки 3D-модели.
@@ -233,7 +285,10 @@ export default function RouteEditor3D({
               groupRef={modelGroupRef}
               metrics={metrics}
               onClick={(e: ThreeEvent<MouseEvent>) => {
-                if (mode !== 'add' && mode !== 'move') return;
+                if (mode !== 'add' && mode !== 'move') {
+                  onEdgeClick(null);
+                  return;
+                }
                 e.stopPropagation();
                 const p = e.point;
                 const coords = {
@@ -257,16 +312,27 @@ export default function RouteEditor3D({
             pendingFromId={pendingFromId}
             metrics={metrics}
             onNodeClick={onNodeClick}
+            interactive={mode === 'select' || mode === 'connect'}
+            selectedEdgeId={selectedEdgeId}
+            onEdgeClick={onEdgeClick}
           />
+
+          <FitCamera metrics={metrics} />
 
           <OrbitControls
             makeDefault
             target={[0, 0, 0]}
-            enableRotate
+            enableRotate={mode === 'select'}
             enableZoom
             enablePan
+            enableDamping
+            dampingFactor={0.08}
+            minPolarAngle={0}
+            maxPolarAngle={Math.PI / 6}
+            minAzimuthAngle={0}
+            maxAzimuthAngle={0}
             mouseButtons={{
-              LEFT: MOUSE.ROTATE,
+              LEFT: mode === 'select' ? MOUSE.ROTATE : MOUSE.PAN,
               MIDDLE: MOUSE.DOLLY,
               RIGHT: MOUSE.PAN,
             }}

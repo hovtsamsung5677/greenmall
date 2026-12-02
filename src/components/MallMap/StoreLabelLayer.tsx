@@ -3,29 +3,24 @@ import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { Vector3 } from 'three';
 import type { ApiStore } from '@api/types';
-import clothing from '@assets/icons/Одежда.svg';
-import shoes from '@assets/icons/обувь.svg';
-import electronics from '@assets/icons/техника.svg';
-import beauty from '@assets/icons/красота и здоровье.svg';
-import sport from '@assets/icons/спорт.svg';
-import home from '@assets/icons/товары для дома.svg';
-import cafes from '@assets/icons/кафе и рестораны.svg';
-import groceries from '@assets/icons/продукты.svg';
-import kids from '@assets/icons/детские товары.svg';
-import entertainment from '@assets/icons/развлечения.svg';
-import services from '@assets/icons/услуги.svg';
-import infrastructure from '@assets/icons/инфраструктура.svg';
-import atms from '@assets/icons/банкомат.svg';
 import { boxesOverlap, labelCenter, projectedClearance, type LabelBox } from './firstFloorStoreLabels';
 import { STORE_LABELS_BY_FLOOR } from './storeLabelPlacements';
 import { INFRASTRUCTURE_BY_FLOOR } from './infrastructurePlacements';
 import styles from './StoreLabelLayer.module.css';
 
-const icons: Record<string, string> = {
-  clothing, shoes, electronics, 'beauty-and-health': beauty, sport,
-  'home-goods': home, 'cafes-and-restaurants': cafes, groceries,
-  'kids-goods': kids, entertainment, services, infrastructure, atms,
-};
+/** URL иконки магазина: загруженный файл категории/магазина либо пусто. */
+function storeIconUrl(store: ApiStore): string | null {
+  const fromCategory = store.category?.icon?.trim();
+  if (fromCategory && /^(https?:|data:|\/)/.test(fromCategory)) return fromCategory;
+  const fromLogo = store.logoAsset?.url?.trim();
+  if (fromLogo) return fromLogo;
+  return null;
+}
+
+function firstLetter(name: string): string {
+  const trimmed = name.trim();
+  return trimmed ? Array.from(trimmed)[0].toUpperCase() : '?';
+}
 
 export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, selectedStoreId }: {
   stores: ApiStore[];
@@ -95,9 +90,9 @@ export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, select
       onPointerDown={event => event.stopPropagation()}
       onClick={event => { event.stopPropagation(); onStoreClick?.(store); }}
     >
-      {store.category && icons[store.category.slug]
-        ? <img src={icons[store.category.slug]} alt="" draggable={false} />
-        : <span className={styles.neutral} aria-hidden="true">●</span>}
+      {storeIconUrl(store)
+        ? <img src={storeIconUrl(store)!} alt="" draggable={false} />
+        : <span className={styles.neutral} aria-hidden="true">{firstLetter(store.name)}</span>}
       <span className={styles.name}>{store.name}</span>
     </button>
   </Html>)}</>;

@@ -6,6 +6,7 @@ import { InfrastructureLayer } from './InfrastructureLayer';
 import { INFRASTRUCTURE_BY_FLOOR } from './infrastructurePlacements';
 
 vi.mock('@react-three/drei', () => ({ Html: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
+vi.mock('@react-three/fiber', () => ({ useFrame: () => undefined }));
 afterEach(cleanup);
 
 describe('infrastructure floor markers', () => {

@@ -27,6 +27,15 @@
   box-shadow: 0 1px 3px #22332230;
   transition: transform 220ms ease, box-shadow 220ms ease;
 }
+.marker .neutral {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: #475569;
+  font: 700 calc(var(--store-icon-size, 24px) * .55) system-ui, sans-serif;
+  line-height: 1;
+}
 .name {
   position: absolute;
   top: calc(100% + 5px);

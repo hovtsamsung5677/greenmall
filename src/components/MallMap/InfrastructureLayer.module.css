@@ -4,10 +4,10 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: 24px;
-  height: 24px;
+  width: var(--infra-icon-size, 24px);
+  height: var(--infra-icon-size, 24px);
   padding: 3px;
-  border: 1px solid #d1dba9;
+  border: var(--infra-border, 1px) solid #d1dba9;
   border-radius: 6px;
   background: #fffffff5;
   color: #557135;

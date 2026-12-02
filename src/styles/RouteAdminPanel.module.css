@@ -2,6 +2,8 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  height: 100%;
+  min-height: 0;
 }
 
 .toolbar {
@@ -79,12 +81,16 @@
 .body {
   display: grid;
   grid-template-columns: 1fr;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 @media (min-width: 1100px) {
   .body {
     grid-template-columns: 1fr 320px;
+    grid-template-rows: minmax(0, 1fr);
   }
 }
 
@@ -94,7 +100,7 @@
   border-radius: 10px;
   overflow: hidden;
   background: #eef2f7;
-  min-height: 400px;
+  min-height: 0;
 }
 
 .loading,
@@ -119,17 +125,19 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .sideBlock {
   display: flex;
   flex-direction: column;
+  flex: 1 1 0;
   min-height: 0;
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px;
   background: #fff;
-  max-height: 280px;
 }
 
 .sideTitle {
@@ -232,7 +240,7 @@
 
   .canvasWrap {
     border-radius: calc(14px * var(--k-admin));
-    min-height: calc(500px * var(--k-admin));
+    min-height: 0;
   }
 
   .loading,
@@ -247,7 +255,7 @@
   .sideBlock {
     border-radius: calc(14px * var(--k-admin));
     padding: calc(12px * var(--k-admin));
-    max-height: calc(340px * var(--k-admin));
+    max-height: none;
   }
 
   .sideTitle {

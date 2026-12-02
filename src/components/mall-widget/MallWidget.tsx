@@ -45,6 +45,11 @@ const ICON_MAP: Record<string, string | React.ComponentType<{ className?: string
   parking: parkingIcon,
 };
 
+function firstLetter(name: string): string {
+  const trimmed = (name ?? '').trim();
+  return trimmed ? Array.from(trimmed)[0].toUpperCase() : '?';
+}
+
 const CATEGORY_TRANSLATIONS: Record<string, Record<'ru' | 'en', string>> = {
   clothing: { ru: 'Одежда', en: 'Clothing' },
   shoes: { ru: 'Обувь', en: 'Shoes' },
@@ -423,7 +428,13 @@ export default function MallWidget({
                       ? iconEntry
                       : null
                   ) as React.ComponentType<{ className?: string }> | null;
-                  const iconUrl = typeof iconEntry === "string" ? iconEntry : null;
+                  const isUrl = (v: string | null | undefined): v is string =>
+                    Boolean(v) && /^(https?:|data:|\/)/.test(v as string);
+                  const iconUrl = isUrl(cat.icon)
+                    ? cat.icon
+                    : typeof iconEntry === "string"
+                      ? iconEntry
+                      : null;
                   return (
                     <button
                       key={cat.id}
@@ -435,7 +446,7 @@ export default function MallWidget({
                       ) : IconComp ? (
                         <IconComp className={styles.catIcon} />
                       ) : (
-                        <div className={styles.catIcon} />
+                        <div className={styles.catIconFallback}>{firstLetter(cat.title)}</div>
                       )}
                       <span>{cat.title}</span>
                     </button>

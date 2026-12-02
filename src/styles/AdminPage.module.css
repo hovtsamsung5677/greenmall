@@ -380,6 +380,15 @@
   box-sizing: border-box;
 }
 
+/* Страница «Маршруты»: ровно один экран, без прокрутки страницы —
+   прокручиваются только внутренние списки. */
+.contentFixed {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 20px;
+}
+
 .layout,
 .searchRow {
   width: 100%;
@@ -429,6 +438,103 @@
 }
 
 .panelHeaderText { display: flex; flex-direction: column; min-width: 0; }
+
+/* Группа фильтров/действий в шапке панели (магазины) */
+.panelHeaderRight {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.filterLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--admin-muted);
+}
+
+.select {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--admin-line);
+  background: #fff;
+  font-size: 13px;
+  color: inherit;
+  cursor: pointer;
+}
+
+.select:hover { border-color: #b8c0ba; }
+.select:focus { outline: 2px solid rgba(34, 197, 94, 0.35); outline-offset: 1px; }
+
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--admin-muted);
+  cursor: pointer;
+}
+
+.checkbox input {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding-top: 14px;
+}
+
+.paginationInfo {
+  font-size: 12px;
+  color: var(--admin-muted);
+}
+
+.iconUpload {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.iconPreview {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: contain;
+  border: 1px solid var(--admin-line);
+  background: #fff;
+}
+
+.pageBtn,
+.pageBtnActive {
+  min-width: 38px;
+  height: 38px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--admin-line);
+  background: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--admin-muted);
+  cursor: pointer;
+}
+
+.pageBtn:hover { border-color: #b8c0ba; }
+
+.pageBtnActive {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
 
 .cardGrid {
   display: grid;

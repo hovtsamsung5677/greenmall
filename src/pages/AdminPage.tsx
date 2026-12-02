@@ -61,9 +61,9 @@ import BannersTab, { type BannersTabProps } from '@components/admin/BannersTab';
 import StatisticsTab from '@components/admin/StatisticsTab';
 import { AdminErrorBoundary } from '@components/admin/AdminErrorBoundary';
 import styles from '@styles/AdminPage.module.css';
+import { rankByTrigram } from '@utils/trigram';
 
 const RouteAdminPanel = lazy(() => import('@components/route-editor/RouteAdminPanel'));
-const FloorIconsTab = lazy(() => import('@components/admin/FloorIconsTab'));
 const PromotionsTab = lazy(() => import('@components/admin/PromotionsTab'));
 const RouteSharePreview = lazy(() => import('./RouteSharePreview'));
 
@@ -84,7 +84,7 @@ const emptyPromotionForm: CreatePromotionInput & { id?: string | null } = {
   metadata: null,
 };
 
-type Tab = 'categories' | 'stores' | 'tenants' | 'routes' | 'mobile' | 'banners' | 'icons' | 'statistics' | 'promotions';
+type Tab = 'categories' | 'stores' | 'tenants' | 'routes' | 'mobile' | 'banners' | 'statistics' | 'promotions';
 
 type AdminIconName = 'grid' | 'store' | 'users' | 'route' | 'phone' | 'image' | 'pin' | 'chart' | 'tag';
 
@@ -95,7 +95,6 @@ const SECTION_INFO: Record<Tab, { title: string; description: string; icon: Admi
   routes: { title: 'Маршруты', description: 'Точки, рёбра и переходы между этажами.', icon: 'route' },
   mobile: { title: 'QR-страница', description: 'Мобильная карта для посетителей GreenMall.', icon: 'phone' },
   banners: { title: 'Баннеры', description: 'Рекламные изображения, форматы и расписание.', icon: 'image' },
-  icons: { title: 'Иконки на карте', description: 'Обозначения объектов на моделях этажей.', icon: 'pin' },
   statistics: { title: 'Аналитика', description: 'Использование навигации и ключевые показатели.', icon: 'chart' },
   promotions: { title: 'Акции', description: 'Предложения магазинов, сроки и публикация.', icon: 'tag' },
 };
@@ -103,7 +102,7 @@ const SECTION_INFO: Record<Tab, { title: string; description: string; icon: Admi
 const NAV_GROUPS: Array<{ label: string; items: Tab[] }> = [
   { label: 'Каталог', items: ['stores', 'categories', 'tenants'] },
   { label: 'Контент', items: ['banners', 'promotions'] },
-  { label: 'Навигация', items: ['routes', 'icons', 'mobile'] },
+  { label: 'Навигация', items: ['routes', 'mobile'] },
   { label: 'Отчёты', items: ['statistics'] },
 ];
 
@@ -151,6 +150,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
   const [editingTenantId, setEditingTenantId] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [uploadingIcon, setUploadingIcon] = useState(false);
   const [uploadingTenantLogo, setUploadingTenantLogo] = useState(false);
   const [search, setSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -158,6 +158,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
 
   const coverFileInputRef = React.useRef<HTMLInputElement | null>(null);
   const logoFileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const categoryIconFileInputRef = React.useRef<HTMLInputElement | null>(null);
   const panoramaFileInputRef = React.useRef<HTMLInputElement | null>(null);
   const tenantLogoFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
@@ -580,6 +581,27 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     }
   }
 
+  async function handleCategoryIconUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingIcon(true);
+    setError(null);
+    try {
+      const asset = await uploadFileAsset(file, 'IMAGE');
+      setFileAssets((prev) => [asset, ...prev]);
+      const url = resolveAssetUrl(asset.url) ?? '';
+      setCategoryForm((prev) => ({ ...prev, icon: url }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось загрузить иконку');
+    } finally {
+      setUploadingIcon(false);
+      if (categoryIconFileInputRef.current) {
+        categoryIconFileInputRef.current.value = '';
+      }
+    }
+  }
+
   async function handleTenantLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -623,16 +645,16 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     );
   }, [categories, search]);
 
-  const filteredStores = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return stores;
-    return stores.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) ||
-        (s.category?.name ?? '').toLowerCase().includes(q) ||
-        (s.roomNumber ?? '').toLowerCase().includes(q),
-    );
-  }, [stores, search]);
+  const filteredStores = useMemo(
+    () =>
+      rankByTrigram(
+        stores,
+        search,
+        (s) => [s.name, s.category?.name, s.roomNumber],
+        0.25,
+      ),
+    [stores, search],
+  );
 
   const filteredTenants = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -797,7 +819,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
             </button>
           </div>
         </header>
-        <main className={styles.content}>
+        <main className={styles.content + (tab === 'routes' ? ' ' + styles.contentFixed : '')}>
       {SEARCHABLE_TABS.includes(tab) ? (
         <div className={styles.searchRow} role="search">
           <span className={styles.searchIcon} aria-hidden="true">⌕</span>
@@ -838,10 +860,6 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       ) : tab === 'mobile' ? (
         <Suspense fallback={<div className={styles.loading}>Загрузка QR-страницы…</div>}>
           <RouteSharePreview />
-        </Suspense>
-      ) : tab === 'icons' ? (
-        <Suspense fallback={<div className={styles.loading}>Загрузка редактора иконок…</div>}>
-          <FloorIconsTab />
         </Suspense>
       ) : tab === 'statistics' ? (
         <StatisticsTab onRefreshKey={refreshKey} />
@@ -898,6 +916,9 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
                     setCategoryForm(emptyCategoryForm);
                     setEditingCategoryId(null);
                   }}
+                  onIconUpload={handleCategoryIconUpload}
+                  iconFileInputRef={categoryIconFileInputRef}
+                  uploadingIcon={uploadingIcon}
                 />
               )}
               {tab === 'stores' && (

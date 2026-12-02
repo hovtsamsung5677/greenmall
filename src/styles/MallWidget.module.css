@@ -187,6 +187,7 @@
 
 .slideInner {
   overflow-x: hidden;
+  scrollbar-gutter:stable;
 }
 
 .content {
@@ -238,6 +239,23 @@
   max-width: 54px;
   object-fit: contain;
   flex-shrink: 0;
+}
+
+.catIconFallback {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #475569;
+  font: 700 18px/1 system-ui, sans-serif;
+  box-shadow: 0 1px 3px #22332230;
 }
 
 /* Keep category icons centered while preserving room for labels on small screens. */

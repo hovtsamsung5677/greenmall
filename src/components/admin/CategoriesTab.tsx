@@ -44,6 +44,9 @@ export type CategoriesTabProps = {
   onSubmit: () => Promise<void>;
   onRemove: (id: string) => Promise<void>;
   onAddNew: () => void;
+  onIconUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
+  iconFileInputRef: React.RefObject<HTMLInputElement | null>;
+  uploadingIcon: boolean;
 };
 
 export default function CategoriesTab({
@@ -58,6 +61,9 @@ export default function CategoriesTab({
   onSubmit,
   onRemove,
   onAddNew,
+  onIconUpload,
+  iconFileInputRef,
+  uploadingIcon,
 }: CategoriesTabProps) {
   const isOpen = editingCategoryId !== null;
 
@@ -188,7 +194,32 @@ export default function CategoriesTab({
               onChange={(e) =>
                 setCategoryForm((prev) => ({ ...prev, icon: e.target.value }))
               }
+              placeholder="URL или оставьте пустым"
             />
+            <span className={styles.iconUpload}>
+              <input
+                ref={iconFileInputRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={onIconUpload}
+              />
+              {categoryForm.icon && /^(https?:|data:|\/)/.test(categoryForm.icon) ? (
+                <img
+                  className={styles.iconPreview}
+                  src={categoryForm.icon}
+                  alt=""
+                />
+              ) : null}
+              <button
+                type="button"
+                className={styles.smallBtn}
+                onClick={() => iconFileInputRef.current?.click()}
+                disabled={uploadingIcon}
+              >
+                {uploadingIcon ? '…' : 'Загрузить иконку'}
+              </button>
+            </span>
           </label>
           <label className={styles.field}>
             <span className={styles.label}>Порядок</span>

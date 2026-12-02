@@ -1,4 +1,5 @@
 import type React from 'react';
+import { useEffect, useState } from 'react';
 import type { ApiStore, ApiCategory, ApiTenant, ApiFloor, ApiFileAsset } from '@api/types';
 import type { UpdateStoreInput, CreateStoreInput } from '@api/admin';
 import { resolveAssetUrl } from '@api/fileAssets';
@@ -207,6 +208,36 @@ export default function StoresTab({
 }: StoresTabProps) {
   const isOpen = editingStoreId !== null;
 
+  // Фильтр по этажу: '' — все этажи.
+  const [floorFilter, setFloorFilter] = useState<string>('');
+  // Показывать скрытые магазины (isVisible === false); по умолчанию скрыты.
+  const [showHidden, setShowHidden] = useState(false);
+  const shownStores = (() => {
+    let list = showHidden ? filteredStores : filteredStores.filter((s) => s.isVisible !== false);
+    if (floorFilter) {
+      list = list.filter(
+        (s) => (s.floorId ?? (s.floor ? (s.floor as { id?: string }).id : '')) === floorFilter,
+      );
+    }
+    // Видимые — сверху, скрытые — в конец.
+    return [...list].sort(
+      (a, b) => Number(b.isVisible !== false) - Number(a.isVisible !== false),
+    );
+  })();
+
+  // Пагинация по 20 элементов.
+  const PAGE_SIZE = 20;
+  const [page, setPage] = useState(1);
+  useEffect(() => {
+    setPage(1);
+  }, [floorFilter, showHidden, filteredStores]);
+  const totalPages = Math.max(1, Math.ceil(shownStores.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedStores = shownStores.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
+
   const coverUrl = storeForm.coverAssetId
     ? resolveAssetUrl(fileAssets.find((a) => a.id === storeForm.coverAssetId)?.url) ?? ''
     : '';
@@ -223,27 +254,53 @@ export default function StoresTab({
           <div>
             <h2 className={styles.panelTitle}>Магазины</h2>
             <span className={styles.panelSubtitle}>
-              Всего {stores.length} · показано {filteredStores.length}
+              Показано {pagedStores.length} из {shownStores.length}
             </span>
           </div>
-          <button
-            className={styles.primaryBtn}
-            type="button"
-            onClick={() => setEditingStoreId('new')}
-            disabled={actionLoading !== null}
-          >
-            <span aria-hidden="true">＋</span>
-            Создать магазин
-          </button>
+          <div className={styles.panelHeaderRight}>
+            <label className={styles.filterLabel}>
+              Этаж
+              <select
+                className={styles.select}
+                value={floorFilter}
+                onChange={(e) => setFloorFilter(e.target.value)}
+                aria-label="Фильтр магазинов по этажу"
+              >
+                <option value="">Все этажи</option>
+                {floors.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={styles.checkbox}>
+              <input
+                type="checkbox"
+                checked={showHidden}
+                onChange={(e) => setShowHidden(e.target.checked)}
+              />
+              <span>Показать скрытые</span>
+            </label>
+            <button
+              className={styles.primaryBtn}
+              type="button"
+              onClick={() => setEditingStoreId('new')}
+              disabled={actionLoading !== null}
+            >
+              <span aria-hidden="true">＋</span>
+              Создать магазин
+            </button>
+          </div>
         </div>
 
         {stores.length === 0 ? (
           <p className={styles.empty}>Магазины не найдены</p>
-        ) : filteredStores.length === 0 ? (
+        ) : shownStores.length === 0 ? (
           <p className={styles.empty}>Ничего не найдено по запросу</p>
         ) : (
           <div className={styles.cardGrid}>
-            {filteredStores.map((store) => {
+            {pagedStores.map((store) => {
               const storeCover = store.coverAsset?.url
                 ? resolveAssetUrl(store.coverAsset.url)
                 : '';
@@ -303,6 +360,38 @@ export default function StoresTab({
             })}
           </div>
         )}
+
+        {shownStores.length > PAGE_SIZE ? (
+          <div className={styles.pagination}>
+            <button
+              type="button"
+              className={styles.smallBtn}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={currentPage <= 1}
+            >
+              ←
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={n === currentPage ? styles.pageBtnActive : styles.pageBtn}
+                onClick={() => setPage(n)}
+                aria-current={n === currentPage ? 'page' : undefined}
+              >
+                {n}
+              </button>
+            ))}
+            <button
+              type="button"
+              className={styles.smallBtn}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={currentPage >= totalPages}
+            >
+              →
+            </button>
+          </div>
+        ) : null}
       </section>
 
       <Modal
@@ -521,7 +610,7 @@ export default function StoresTab({
                   <span className={styles.hint}>Отметьте дни и укажите время. Снятый чекбокс — выходной.</span>
                 </label>
                 <label className={styles.field}>
-                  <span className={styles.label}>Логотип</span>
+                  <span className={styles.label}>Иконка / логотип</span>
                   <div className={styles.coverField}>
                     <select
                       className={styles.input}

@@ -35,6 +35,7 @@ export interface ApiStoreCategory {
   id: string;
   name: string;
   slug: string;
+  icon: string | null;
 }
 
 export interface ApiStore {

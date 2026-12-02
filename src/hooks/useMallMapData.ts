@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchStores } from '@api/categories';
 import { fetchEvacuationStairs } from '@api/evacuationStairs';
-import { fetchPublicFloorIcons } from '@api/floorIcons';
 import { fetchActiveHeaderBanner } from '@api/headerBanners';
 import { fetchPanelByRouteNode } from '@api/panels';
 import { queryKeys } from '@api/queryKeys';
@@ -10,7 +9,6 @@ import { fetchPublicRouteEdges } from '@api/routeEdges';
 import { fetchPublicRouteNodes } from '@api/routeNodes';
 import type {
   ApiFloor,
-  ApiFloorIcon,
   ApiRouteEdge,
   ApiRouteNode,
   ApiSceneStore,
@@ -19,7 +17,6 @@ import type {
 
 const EMPTY_ROUTE_NODES: ApiRouteNode[] = [];
 const EMPTY_ROUTE_EDGES: ApiRouteEdge[] = [];
-const EMPTY_FLOOR_ICONS: ApiFloorIcon[] = [];
 const EMPTY_STORES: ApiStore[] = [];
 
 export function findPanelNodeId(nodes: ApiRouteNode[], edges: ApiRouteEdge[]): string | null {
@@ -72,12 +69,6 @@ export function useMallMapData(
     retry: false,
   });
 
-  const floorIconsQuery = useQuery({
-    queryKey: queryKeys.floorIcons(activeFloorData?.id),
-    queryFn: ({ signal }) => fetchPublicFloorIcons(activeFloorData!.id, signal),
-    enabled: !!activeFloorData,
-  });
-
   const headerBannerQuery = useQuery({
     queryKey: queryKeys.activeHeaderBanner,
     queryFn: ({ signal }) => fetchActiveHeaderBanner(signal),
@@ -89,16 +80,18 @@ export function useMallMapData(
     queryFn: ({ signal }) => fetchStores(200, signal),
   });
 
+  // Скрытые магазины (isVisible === false) не показываем на карте.
+  const allStores = (storesQuery.data ?? (sceneStores as unknown as ApiStore[] | undefined) ?? EMPTY_STORES)
+    .filter((store) => store.isVisible !== false);
+
   return {
     activeFloorData,
     routeNodes,
     routeEdges,
     evacuationStairs: floorGraphQuery.data?.stairs ?? EMPTY_ROUTE_NODES,
-    floorIcons: floorIconsQuery.data ?? EMPTY_FLOOR_ICONS,
     panelId: panelQuery.data?.id ?? null,
     headerBanner: headerBannerQuery.data ?? null,
-    allStores:
-      storesQuery.data ?? (sceneStores as unknown as ApiStore[] | undefined) ?? EMPTY_STORES,
+    allStores,
     graphError: floorGraphQuery.error,
   };
 }

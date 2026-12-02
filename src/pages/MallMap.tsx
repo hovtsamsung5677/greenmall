@@ -176,7 +176,6 @@ export default function MallMap({
     routeNodes,
     routeEdges,
     evacuationStairs,
-    floorIcons,
     panelId,
     headerBanner,
     allStores,
@@ -561,7 +560,6 @@ export default function MallMap({
           shaft={transfer ? transferPlan?.shaft ?? null : null}
           onReachTransfer={handleReachTransfer}
           onTransferComplete={handleTransferComplete}
-          icons={floorIcons}
           evacuationStairs={evacuationStairs}
           onEvacuationRouteStart={() => setShowEvacuationHint(true)}
           controlsRef={controlsRef}
@@ -639,12 +637,6 @@ export default function MallMap({
             Ближайшая пожарная лестница:{' '}
             {activeRoute.evacuation.stair.name ?? 'пожарная лестница'} ·{' '}
             {activeRoute.evacuation.route.totalDistance} ед.
-          </div>
-        ) : null}
-
-        {showRouteToast && !activeRoute && !routeLoading && !routeError ? (
-          <div className={styles.routeToast}>
-            Выберите магазин, чтобы построить маршрут
           </div>
         ) : null}
 

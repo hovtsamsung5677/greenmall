@@ -99,7 +99,8 @@ export async function deleteAdminCategory(id: string): Promise<ApiCategory> {
 }
 
 export async function fetchAdminStores(): Promise<ApiStore[]> {
-  return apiGet<ApiStore[]>('/admin/stores');
+  // Бэкенд по умолчанию отдаёт 20 записей; запрашиваем максимум (100).
+  return apiGet<ApiStore[]>('/admin/stores?limit=100');
 }
 
 export async function createAdminStore(
