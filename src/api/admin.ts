@@ -42,6 +42,8 @@ export interface CreateStoreInput {
   logoAssetId?: string | null;
   coverAssetId?: string | null;
   panoramaAssetId?: string | null;
+  mapX?: number | null;
+  mapY?: number | null;
   isActive?: boolean;
   isVisible?: boolean;
 }
@@ -62,6 +64,8 @@ export interface UpdateStoreInput {
   logoAssetId?: string | null;
   coverAssetId?: string | null;
   panoramaAssetId?: string | null;
+  mapX?: number | null;
+  mapY?: number | null;
   isActive?: boolean;
   isVisible?: boolean;
 }

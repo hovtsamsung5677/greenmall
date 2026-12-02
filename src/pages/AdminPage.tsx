@@ -327,6 +327,8 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
           logoAssetId: storeForm.logoAssetId || null,
           coverAssetId: storeForm.coverAssetId || null,
           panoramaAssetId: storeForm.panoramaAssetId || null,
+          mapX: storeForm.mapX.trim() === '' ? null : Number(storeForm.mapX),
+          mapY: storeForm.mapY.trim() === '' ? null : Number(storeForm.mapY),
           isActive: storeForm.isActive,
           isVisible: storeForm.isVisible,
         };
@@ -351,6 +353,8 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
           logoAssetId: storeForm.logoAssetId || null,
           coverAssetId: storeForm.coverAssetId || null,
           panoramaAssetId: storeForm.panoramaAssetId || null,
+          mapX: storeForm.mapX.trim() === '' ? null : Number(storeForm.mapX),
+          mapY: storeForm.mapY.trim() === '' ? null : Number(storeForm.mapY),
           isActive: storeForm.isActive,
           isVisible: storeForm.isVisible,
         };

@@ -30,11 +30,31 @@ export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, select
   selectedStoreId?: string;
 }) {
   const buttons = useRef(new Map<string, HTMLButtonElement>());
-  const entries = useMemo(() => (STORE_LABELS_BY_FLOOR[floor] ?? []).flatMap(placement => {
-    const store = stores.find(item => item.slug === placement.slug && item.floor?.number === floor && item.isActive && item.isVisible);
-    return store ? [{ placement, store, center: labelCenter(placement) }] : [];
-  }).sort((a, b) => Number(b.store.id === selectedStoreId) - Number(a.store.id === selectedStoreId) ||
-    Number(a.placement.compact) - Number(b.placement.compact)), [stores, floor, selectedStoreId]);
+  const entries = useMemo(() => {
+    const placements = STORE_LABELS_BY_FLOOR[floor] ?? [];
+    const bySlug = new Map<string, (typeof placements)[number]>();
+    for (const p of placements) bySlug.set(p.slug, p);
+    const result: { store: ApiStore; center: { x: number; y: number }; interior: readonly [number, number, number, number]; compact: boolean; fixed: boolean }[] = [];
+    // 1) Магазины из хардкод-карты комнат (fallback-позиция).
+    for (const placement of placements) {
+      const store = stores.find(item => item.slug === placement.slug && item.floor?.number === floor && item.isActive && item.isVisible);
+      if (!store) continue;
+      const hasCoords = store.mapX != null && store.mapY != null;
+      const center = hasCoords ? { x: store.mapX!, y: store.mapY! } : labelCenter(placement);
+      result.push({ store, center, interior: placement.interior, compact: placement.compact, fixed: hasCoords });
+    }
+    // 2) Магазины с координатами из админки, которых нет в хардкоде.
+    for (const store of stores) {
+      if (store.floor?.number !== floor || !store.isActive || !store.isVisible) continue;
+      if (store.mapX == null || store.mapY == null) continue;
+      if (bySlug.has(store.slug)) continue;
+      const x = store.mapX;
+      const y = store.mapY;
+      result.push({ store, center: { x, y }, interior: [x - 18, y - 18, x + 18, y + 18], compact: true, fixed: true });
+    }
+    return result.sort((a, b) => Number(b.store.id === selectedStoreId) - Number(a.store.id === selectedStoreId) ||
+      Number(a.compact) - Number(b.compact));
+  }, [stores, floor, selectedStoreId]);
 
   useFrame(({ camera, size }) => {
     const accepted: LabelBox[] = [];
@@ -47,16 +67,20 @@ export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, select
       return { x: p.x, y: p.y, width: 28, height: 28 };
     });
     const projected = entries.map(entry => {
-      const { placement, center } = entry;
+      const { center, interior, compact, fixed } = entry;
       const p = project(center.x, center.y);
-      const [l, t, r, b] = placement.interior;
+      const [l, t, r, b] = interior;
       const radius = projectedClearance(p, [project(l, t), project(r, t), project(r, b), project(l, b)]);
-      const iconSize = Math.min(placement.compact ? 19 : 26, Math.floor(radius * 1.25));
+      // Магазины с заданной в админке позицией показываем фиксированного
+      // размера и всегда (в пределах экрана), без скрытия по клиренсу.
+      const iconSize = fixed ? 22 : Math.min(compact ? 19 : 26, Math.floor(radius * 1.25));
       const selected = entry.store.id === selectedStoreId;
       const footprint = iconSize * (selected ? 1.4 : 1) + (selected ? 6 : 0);
       const box = { x: p.x, y: p.y, width: footprint, height: footprint };
-      const visible = iconSize >= 9 && p.z > -1 && p.z < 1 && p.x >= 0 && p.x <= size.width && p.y >= 0 && p.y <= size.height &&
-        !visibleIcons.some(other => boxesOverlap(other, box));
+      const inBounds = p.z > -1 && p.z < 1 && p.x >= 0 && p.x <= size.width && p.y >= 0 && p.y <= size.height;
+      const visible = fixed
+        ? inBounds
+        : iconSize >= 9 && inBounds && !visibleIcons.some(other => boxesOverlap(other, box));
       if (visible) visibleIcons.push(box);
       return { ...entry, p, iconSize, visible, box, selected, footprint };
     });
@@ -86,6 +110,7 @@ export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, select
     <button
       ref={element => { if (element) buttons.current.set(store.id, element); else buttons.current.delete(store.id); }}
       className={styles.marker} type="button" aria-label={store.name} title={store.name}
+      data-store-marker="true"
       aria-pressed={store.id === selectedStoreId}
       onPointerDown={event => event.stopPropagation()}
       onClick={event => { event.stopPropagation(); onStoreClick?.(store); }}

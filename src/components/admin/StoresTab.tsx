@@ -4,6 +4,7 @@ import type { ApiStore, ApiCategory, ApiTenant, ApiFloor, ApiFileAsset } from '@
 import type { UpdateStoreInput, CreateStoreInput } from '@api/admin';
 import { resolveAssetUrl } from '@api/fileAssets';
 import Modal from '@components/admin/Modal';
+import StorePositionPicker from '@components/admin/StorePositionPicker';
 import styles from '@styles/AdminPage.module.css';
 
 export type DayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
@@ -36,6 +37,8 @@ export type AdminStoreForm = {
   logoAssetId: string;
   coverAssetId: string;
   panoramaAssetId: string;
+  mapX: string;
+  mapY: string;
   isActive: boolean;
   isVisible: boolean;
 };
@@ -131,6 +134,8 @@ export function storeToForm(store: ApiStore): AdminStoreForm {
     logoAssetId: store.logoAsset?.id ?? '',
     coverAssetId: store.coverAsset?.id ?? '',
     panoramaAssetId: store.panoramaAsset?.id ?? '',
+    mapX: store.mapX != null ? String(store.mapX) : '',
+    mapY: store.mapY != null ? String(store.mapY) : '',
     isActive: store.isActive,
     isVisible: store.isVisible,
   };
@@ -152,6 +157,8 @@ export const emptyStoreForm: AdminStoreForm = {
   logoAssetId: '',
   coverAssetId: '',
   panoramaAssetId: '',
+  mapX: '',
+  mapY: '',
   isActive: true,
   isVisible: true,
 };
@@ -212,6 +219,7 @@ export default function StoresTab({
   const [floorFilter, setFloorFilter] = useState<string>('');
   // Показывать скрытые магазины (isVisible === false); по умолчанию скрыты.
   const [showHidden, setShowHidden] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const shownStores = (() => {
     let list = showHidden ? filteredStores : filteredStores.filter((s) => s.isVisible !== false);
     if (floorFilter) {
@@ -727,6 +735,36 @@ export default function StoresTab({
                     }
                   />
                 </label>
+                <label className={styles.field}>
+                  <span className={styles.label}>Позиция на карте (план 900×600)</span>
+                  <div className={styles.coordRow}>
+                    <input
+                      className={styles.input}
+                      type="number"
+                      placeholder="X"
+                      value={storeForm.mapX}
+                      onChange={(e) =>
+                        setStoreForm((prev) => ({ ...prev, mapX: e.target.value }))
+                      }
+                    />
+                    <input
+                      className={styles.input}
+                      type="number"
+                      placeholder="Y"
+                      value={storeForm.mapY}
+                      onChange={(e) =>
+                        setStoreForm((prev) => ({ ...prev, mapY: e.target.value }))
+                      }
+                    />
+                    <button
+                      type="button"
+                      className={styles.smallBtn}
+                      onClick={() => setPickerOpen(true)}
+                    >
+                      Поставить на карте
+                    </button>
+                  </div>
+                </label>
                 <div className={styles.checkboxRow}>
                   <label className={styles.checkboxField}>
                     <input
@@ -788,6 +826,18 @@ export default function StoresTab({
                 ) : null}
         </div>
       </Modal>
+      <StorePositionPicker
+        open={pickerOpen}
+        floorId={storeForm.floorId}
+        floorNumber={floors.find((f) => f.id === storeForm.floorId)?.number}
+        initialX={storeForm.mapX}
+        initialY={storeForm.mapY}
+        onClose={() => setPickerOpen(false)}
+        onPick={(x, y) => {
+          setStoreForm((prev) => ({ ...prev, mapX: String(x), mapY: String(y) }));
+          setPickerOpen(false);
+        }}
+      />
     </>
   );
 }

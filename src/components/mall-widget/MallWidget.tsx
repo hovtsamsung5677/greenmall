@@ -95,6 +95,7 @@ export interface MallWidgetProps {
   onExpand?: () => void;
   onCollapse?: () => void;
   onPanoramaOpenChange?: (open: boolean) => void;
+  resetToken?: number;
 }
 
 export default function MallWidget({
@@ -108,9 +109,14 @@ export default function MallWidget({
   onExpand,
   onCollapse,
   onPanoramaOpenChange,
+  resetToken,
 }: MallWidgetProps) {
   const [screen, setScreen] = useState<Screen>("categories");
   const [search, setSearch] = useState('');
+  // Сброс строки поиска по клику вне карты (как у иконки магазина).
+  useEffect(() => {
+    if (resetToken) setSearch('');
+  }, [resetToken]);
   const [currentCategory, setCurrentCategory] = useState<Category | null>(null);
   const [selectedStore, setSelectedStore] = useState<ApiStore | null>(null);
   const [storePromotions, setStorePromotions] = useState<PublicPromotion[]>([]);
@@ -118,6 +124,26 @@ export default function MallWidget({
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [panoramaOpen, setPanoramaOpen] = useState(false);
+
+  // При сворачивании сбрасываем состояние только для store-detail: иначе класс
+  // storeDetailSlideWrapper (display:flex !important) перебивает grid-схлопывание
+  // и виджет визуально не закрывается, а при переходе на каталог мелькает контент.
+  // Для "categories"/"detail" экран не трогаем — грид схлопывается плавно.
+  // При повторном открытии из пустого "detail" возвращаем каталог.
+  useEffect(() => {
+    if (!open) {
+      if (screen === "store-detail") {
+        setScreen("detail");
+        setCurrentCategory(null);
+        setSelectedStore(null);
+        setStorePromotions([]);
+        setSearch("");
+        setPanoramaOpen(false);
+      }
+    } else if (screen === "detail" && !currentCategory && !selectedStore) {
+      setScreen("categories");
+    }
+  }, [open, screen, currentCategory, selectedStore]);
 
   const categories = useMemo(
     () => categoriesProp ?? internalCategories,

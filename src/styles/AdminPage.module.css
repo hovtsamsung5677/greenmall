@@ -505,6 +505,17 @@
   flex-wrap: wrap;
 }
 
+.coordRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.coordRow .input {
+  max-width: 120px;
+}
+
 .iconPreview {
   width: 28px;
   height: 28px;

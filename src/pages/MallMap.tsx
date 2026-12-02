@@ -100,6 +100,7 @@ export default function MallMap({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileRouteBuilderOpen, setMobileRouteBuilderOpen] = useState(false);
   const [storeCardRequest, setStoreCardRequest] = useState<{ store: ApiStore } | null>(null);
+  const [searchResetToken, setSearchResetToken] = useState(0);
   const [modelError, setModelError] = useState(false);
   const [canvasError, setCanvasError] = useState(false);
   const [panoramaOpen, setPanoramaOpen] = useState(false);
@@ -129,6 +130,30 @@ export default function MallMap({
   const cameraConfig: CameraConfig = useMemo(() => makeCameraConfig(activeFloor), [activeFloor]);
   const canvasStyle = useMemo(() => ({ background: 'transparent' }), []);
   const floorNumbers = useMemo(() => [...floors].sort((a, b) => a.number - b.number).map((f) => f.number), [floors]);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // Клик по пустому месту карты (не по иконке магазина и не по виджету)
+  // сворачивает виджет и сбрасывает выбор магазина. Панорамирование (drag)
+  // не считается кликом — проверяем смещение указателя.
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let down: { x: number; y: number } | null = null;
+    const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; };
+    const onClick = (e: MouseEvent) => {
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
+      setStoreCardRequest(null);
+      setFiltersOpen(false);
+      setSearchResetToken((t) => t + 1);
+    };
+    canvas.addEventListener('pointerdown', onDown, true);
+    canvas.addEventListener('click', onClick, true);
+    return () => {
+      canvas.removeEventListener('pointerdown', onDown, true);
+      canvas.removeEventListener('click', onClick, true);
+    };
+  }, [filtersOpen]);
 
   useEffect(() => {
     if (!floors.length) return;
@@ -566,6 +591,7 @@ export default function MallMap({
           controlsEnabled={controlsEnabled}
           cameraConfig={cameraConfig}
           transferCameraPosition={transferCameraPosition}
+          canvasRef={canvasRef}
           canvasStyle={canvasStyle}
           justOpened={justOpened}
           zoom={zoom}
@@ -592,6 +618,7 @@ export default function MallMap({
             open={filtersOpen}
             lang={lang}
             refreshKey={widgetRefreshKey}
+            resetToken={searchResetToken}
             onExpand={() => setFiltersOpen(true)}
             onCollapse={() => setFiltersOpen(false)}
             onPanoramaOpenChange={setPanoramaOpen}

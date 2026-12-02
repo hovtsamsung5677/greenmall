@@ -110,6 +110,7 @@ export function SceneCanvas({
   cameraConfig,
   transferCameraPosition,
   canvasStyle,
+  canvasRef,
   justOpened,
   zoom,
   onZoomChange,
@@ -138,6 +139,7 @@ export function SceneCanvas({
   cameraConfig: CameraConfig;
   transferCameraPosition?: [number, number, number];
   canvasStyle: React.CSSProperties;
+  canvasRef?: React.MutableRefObject<HTMLCanvasElement | null>;
   justOpened?: boolean;
   zoom: number;
   onZoomChange?: (zoom: number) => void;
@@ -208,6 +210,7 @@ export function SceneCanvas({
       gl={{ powerPreference: 'high-performance', antialias: true }}
       onCreated={({ gl }) => {
         const canvas = gl.domElement;
+        if (canvasRef) canvasRef.current = canvas;
         canvas.addEventListener(
           'webglcontextlost',
           () => {

@@ -55,6 +55,8 @@ export interface ApiStore {
   logoAsset: Partial<ApiFileAsset> | null;
   coverAsset: Partial<ApiFileAsset> | null;
   panoramaAsset: Partial<ApiFileAsset> | null;
+  mapX: number | null;
+  mapY: number | null;
   tenant: ApiTenant | null;
   tenantId: string | null;
   isActive: boolean;
