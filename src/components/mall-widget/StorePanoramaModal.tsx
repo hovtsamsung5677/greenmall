@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useFocusTrap } from '@hooks/useFocusTrap';
 import styles from '@styles/StorePanoramaModal.module.css';
 
 export interface StorePanoramaModalProps {
@@ -13,11 +14,9 @@ export default function StorePanoramaModal({ open, title, imageUrl, onClose }: S
   const [loadError, setLoadError] = useState(false);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const dragRef = useRef<{ x: number; y: number } | null>(null);
-  const onCloseRef = useRef(onClose);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
+  useFocusTrap(open, overlayRef, onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -29,14 +28,9 @@ export default function StorePanoramaModal({ open, title, imageUrl, onClose }: S
     image.onload = () => setReady(true);
     image.onerror = () => setLoadError(true);
     image.src = imageUrl;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCloseRef.current();
-    };
-    window.addEventListener('keydown', onKeyDown);
     return () => {
       image.onload = null;
       image.onerror = null;
-      window.removeEventListener('keydown', onKeyDown);
     };
   }, [open, imageUrl]);
 
@@ -64,7 +58,7 @@ export default function StorePanoramaModal({ open, title, imageUrl, onClose }: S
   };
 
   return (
-    <div className={styles.overlay} role="dialog" aria-modal="true" aria-label={`Панорама магазина ${title}`}>
+    <div ref={overlayRef} className={styles.overlay} role="dialog" aria-modal="true" aria-label={`Панорама магазина ${title}`}>
       <div className={styles.header}>
         <div>
           <strong>{title}</strong>

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 
 vi.mock('@pages/LoadingScreen', () => ({
@@ -17,6 +17,11 @@ vi.mock('@pages/AdminPage', () => ({
 describe('App navigation', () => {
   beforeEach(() => {
     window.history.replaceState({}, '', '/');
+    vi.stubEnv('VITE_MODE', 'dev');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('closes a directly opened admin page without navigating away from the app', async () => {

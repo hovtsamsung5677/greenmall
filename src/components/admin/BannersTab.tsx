@@ -80,7 +80,7 @@ export default function BannersTab({
         setTotal(data.total);
         setPage(p);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load banners');
+        setError(err instanceof Error ? err.message : 'Не удалось загрузить баннеры');
       }
     },
     [setError],
@@ -135,7 +135,7 @@ export default function BannersTab({
       await onRefresh();
       await load(page);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save banner');
+      setError(err instanceof Error ? err.message : 'Не удалось сохранить баннер');
     } finally {
       setSaving(false);
     }
@@ -152,7 +152,7 @@ export default function BannersTab({
       setBannerForm((prev) => ({ ...prev, assetId: asset.id }));
       setFileAssets((prev) => [asset, ...prev]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to upload image');
+      setError(err instanceof Error ? err.message : 'Не удалось загрузить изображение');
     } finally {
       setUploading(false);
       if (e.target) {
@@ -168,7 +168,7 @@ export default function BannersTab({
       setBanners((prev) => prev.map((b) => (b.id === deleted.id ? deleted : b)));
       await load(page);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete banner');
+      setError(err instanceof Error ? err.message : 'Не удалось удалить баннер');
     }
   }
 

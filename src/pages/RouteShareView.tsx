@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getSharedRoute } from '@api/sharedRoutes';
 import { trackQrScanned } from '@api/tracking';
 import { queryKeys } from '@api/queryKeys';
+import { formatRouteDistance } from '@utils/routeDistance';
 import SharedRouteScene, { type SharedRouteSceneProps } from '@components/SharedRouteScene';
 import logoGreenMall from '@assets/icons/logo2.webp';
 import styles from '@styles/MallMap.module.css';
@@ -52,7 +53,7 @@ export default function RouteShareView({ token }: { token: string }) {
         {route?.targetStore?.name
           ? `Маршрут до «${route.targetStore.name}»`
           : 'Маршрут'}:{' '}
-        {route?.totalDistance} ед. · {route?.instructions.length} шагов
+        {formatRouteDistance(route?.totalDistance, 'ru')} · {route?.instructions.length} шагов
       </span>
     </div>
   ) : null;

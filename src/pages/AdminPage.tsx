@@ -268,7 +268,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       setCategoryForm(emptyCategoryForm);
       setEditingCategoryId(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save category');
+      setError(err instanceof Error ? err.message : 'Не удалось сохранить категорию');
     } finally {
       setActionLoading(null);
     }
@@ -282,7 +282,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       const deleted = await deleteAdminCategory(id);
       setCategories((prev) => prev.map((cat) => (cat.id === deleted.id ? deleted : cat)));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete category');
+      setError(err instanceof Error ? err.message : 'Не удалось удалить категорию');
     } finally {
       setActionLoading(null);
     }
@@ -366,7 +366,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       setStoreForm(emptyStoreForm);
       setEditingStoreId(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save store');
+      setError(err instanceof Error ? err.message : 'Не удалось сохранить магазин');
     } finally {
       setActionLoading(null);
     }
@@ -380,7 +380,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       const deleted = await deleteAdminStore(id);
       setStores((prev) => prev.map((store) => (store.id === deleted.id ? deleted : store)));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete store');
+      setError(err instanceof Error ? err.message : 'Не удалось удалить магазин');
     } finally {
       setActionLoading(null);
     }
@@ -427,7 +427,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       setTenantForm(emptyTenantForm);
       setEditingTenantId(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save tenant');
+      setError(err instanceof Error ? err.message : 'Не удалось сохранить арендатора');
     } finally {
       setActionLoading(null);
     }
@@ -441,7 +441,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       const deleted = await deleteAdminTenant(id);
       setTenants((prev) => prev.map((t) => (t.id === deleted.id ? deleted : t)));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete tenant');
+      setError(err instanceof Error ? err.message : 'Не удалось удалить арендатора');
     } finally {
       setActionLoading(null);
     }
@@ -488,7 +488,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       setEditingPromotionId(null);
       setPromotionForm(emptyPromotionForm);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save promotion');
+      setError(err instanceof Error ? err.message : 'Не удалось сохранить акцию');
     } finally {
       setActionLoading(null);
     }
@@ -502,7 +502,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       const deleted = await deleteAdminPromotion(id);
       setPromotions((prev) => prev.map((p) => (p.id === deleted.id ? deleted : p)));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete promotion');
+      setError(err instanceof Error ? err.message : 'Не удалось удалить акцию');
     } finally {
       setActionLoading(null);
     }
@@ -540,7 +540,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       setFileAssets((prev) => [asset, ...prev]);
       setStoreForm((prev) => ({ ...prev, coverAssetId: asset.id }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to upload cover');
+      setError(err instanceof Error ? err.message : 'Не удалось загрузить обложку');
     } finally {
       setUploadingCover(false);
       if (coverFileInputRef.current) {
@@ -559,7 +559,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       setFileAssets((prev) => [asset, ...prev]);
       setStoreForm((prev) => ({ ...prev, panoramaAssetId: asset.id }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to upload panorama');
+      setError(err instanceof Error ? err.message : 'Не удалось загрузить панораму');
     } finally {
       setUploadingCover(false);
       if (panoramaFileInputRef.current) panoramaFileInputRef.current.value = '';
@@ -577,7 +577,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       setFileAssets((prev) => [asset, ...prev]);
       setStoreForm((prev) => ({ ...prev, logoAssetId: asset.id }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to upload logo');
+      setError(err instanceof Error ? err.message : 'Не удалось загрузить логотип');
     } finally {
       setUploadingCover(false);
       if (logoFileInputRef.current) {
@@ -618,7 +618,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       setFileAssets((prev) => [asset, ...prev]);
       setTenantForm((prev) => ({ ...prev, logoAssetId: asset.id }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to upload logo');
+      setError(err instanceof Error ? err.message : 'Не удалось загрузить логотип');
     } finally {
       setUploadingTenantLogo(false);
       if (tenantLogoFileInputRef.current) {

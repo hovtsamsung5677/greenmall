@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { isUnreachableFromPhone } from '@utils/shareUrl';
+import { useFocusTrap } from '@hooks/useFocusTrap';
 import styles from '@styles/MallMap.module.css';
 
 export interface ShareQrModalProps {
@@ -21,21 +22,16 @@ export function ShareQrModal({
   onClose,
 }: ShareQrModalProps) {
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => {
-    if (!shareToken && !shareLoading && !shareError) return;
-    closeButtonRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [shareToken, shareLoading, shareError, onClose]);
+  const modalRef = useRef<HTMLDivElement | null>(null);
+  const isOpen = Boolean(shareToken) || shareLoading || Boolean(shareError);
+  useFocusTrap(isOpen, modalRef, onClose);
 
   if (!shareToken && !shareLoading && !shareError) return null;
 
   return (
     <div className={styles.qrOverlay} onClick={onClose} role="presentation">
       <div
+        ref={modalRef}
         className={styles.qrModal}
         role="dialog"
         aria-modal="true"

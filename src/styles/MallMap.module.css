@@ -102,7 +102,7 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
-  color: var(--brand);
+  color: var(--brand-text);
   line-height: 1.1;
 }
 
@@ -123,15 +123,15 @@
   gap: 3px;
   background: none;
   border: none;
-  color: var(--brand);
-  font-size: 12px;
+  color: var(--brand-text);
+  font-size: 18px;
   font-weight: 700;
   cursor: pointer;
-  padding: 0;
+  padding: 4px 6px;
 }
 
 .translatorIcon {
-  height: 22px;
+  height: 28px;
   width: auto;
   pointer-events: none;
 }
@@ -141,7 +141,7 @@
   border-radius: 8px;
   padding: 3px 8px;
   background: transparent;
-  color: var(--brand);
+  color: var(--brand-text);
   font-size: 11px;
   font-weight: 800;
   cursor: pointer;
@@ -152,7 +152,6 @@
 .mapArea {
   position: relative;
   flex: 1;
-  margin: 0 16px 16px;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -279,10 +278,10 @@
 }
 
 .modelPlaceholderLabel {
-  color: #fff;
+  color: #2f3a18;
   font-size: 16px;
   font-weight: 700;
-  opacity: 0.85;
+  opacity: 0.9;
   letter-spacing: 0.02em;
 }
 
@@ -291,7 +290,7 @@
 .floorControls {
   position: absolute;
   top: 50%;
-  right: 0;
+  right: 16px;
   transform: translateY(-50%);
   z-index: 10;
   display: flex;
@@ -306,7 +305,7 @@
   border-radius: 50%;
   border: 2px solid var(--brand);
   background-color: #fff;
-  color: var(--brand);
+  color: var(--brand-text);
   font-size: calc(14px * var(--ctrl));
   font-weight: 800;
   cursor: pointer;
@@ -323,7 +322,7 @@
 .floorBtnActive,
 .floorBtnActive:hover {
   background-color: var(--brand);
-  color: #fff;
+  color: var(--brand-ink);
 }
 
 .locationBtn {
@@ -348,8 +347,8 @@
 
 .zoomControls {
   position: absolute;
-  bottom: 6px;
-  right: 0;
+  bottom: 16px;
+  right: 16px;
   z-index: 10;
   display: flex;
   gap: calc(8px * var(--ctrl));
@@ -361,7 +360,7 @@
   border-radius: 50%;
   border: 2px solid var(--brand);
   background-color: #fff;
-  color: var(--brand);
+  color: var(--brand-text);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -599,7 +598,7 @@
   border-radius: 999px;
   padding: 8px 24px;
   background: var(--brand, #C3C353);
-  color: #fff;
+  color: var(--brand-ink);
   font-size: 14px;
   font-weight: 800;
   cursor: pointer;
@@ -655,6 +654,24 @@
 .phoneScreen :global(.page) {
   height: 100%;
   min-height: 0;
+}
+
+.mapHint {
+  position: absolute;
+  left: 50%;
+  bottom: 72px;
+  transform: translateX(-50%);
+  z-index: 6;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  max-width: 90vw;
+  text-align: center;
+  pointer-events: none;
+  white-space: nowrap;
 }
 
 .routeStatus {
@@ -889,7 +906,7 @@
   border-radius: 8px;
   padding: 8px 12px;
   background: var(--brand);
-  color: #fff;
+  color: var(--brand-ink);
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
@@ -952,9 +969,6 @@
     border-radius: calc(8px * var(--k));
   }
 
-  .mapArea {
-    margin: 0 calc(24px * var(--k)) calc(24px * var(--k));
-  }
 
   .searchBar {
     top: calc(16px * var(--k));
@@ -1004,7 +1018,6 @@
 
   .floorControls {
     top: 50%;
-    right: 0;
     transform: translateY(-50%);
     gap: calc(14px * var(--k) * var(--ctrl));
   }
@@ -1026,11 +1039,6 @@
   .locationIcon {
     width: calc(20px * var(--k));
     height: calc(20px * var(--k));
-  }
-
-  .zoomControls {
-    bottom: calc(8px * var(--k));
-    gap: calc(10px * var(--k) * var(--ctrl));
   }
 
   .zoomBtn {
@@ -1249,20 +1257,21 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    border: 0;
-    border-radius: 999px;
-    padding: 0 16px;
-    background: var(--brand);
-    color: #fff;
-    font: inherit;
-    font-size: 14px;
-    font-weight: 800;
-    box-shadow: 0 7px 22px rgba(51, 58, 22, 0.25);
-  }
+  border: 0;
+  border-radius: 999px;
+  padding: 0 16px;
+  background: var(--brand);
+  color: var(--brand-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 0 7px 22px rgba(51, 58, 22, 0.25);
+}
 
-  .mobileActionsToggleOpen {
-    background: #2f3a18;
-  }
+.mobileActionsToggleOpen {
+  background: #2f3a18;
+  color: #fff;
+}
 
   .mobileActionsToggle > span:first-child {
     font-size: 19px;

@@ -30,7 +30,7 @@ export default function PublicAdBanner({
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load ad');
+          setError(err instanceof Error ? err.message : 'Не удалось загрузить рекламу');
         }
       } finally {
         if (!cancelled) {
@@ -83,7 +83,18 @@ export default function PublicAdBanner({
   };
 
   return (
-    <div className={styles.mobileAdBanner} onClick={handleClick} role="button" tabIndex={0}>
+    <div
+      className={styles.mobileAdBanner}
+      onClick={handleClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          handleClick();
+        }
+      }}
+    >
       {imageUrl ? (
         <img
           src={imageUrl}

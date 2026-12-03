@@ -32,7 +32,7 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
-  color: var(--brand);
+  color: var(--brand-text);
   line-height: 1.1;
 }
 
@@ -53,15 +53,16 @@
   gap: 3px;
   background: none;
   border: none;
-  color: var(--brand);
-  font-size: 12px;
+  color: var(--brand-text);
+  font-size: 18px;
   font-weight: 700;
   cursor: pointer;
-  padding: 0;
+  padding: 4px 6px;
 }
 
+
 .translatorIcon {
-  height: 20px;
+  height: 28px;
   width: auto;
   pointer-events: none;
 }
@@ -71,7 +72,7 @@
   border-radius: 8px;
   padding: 3px 8px;
   background: transparent;
-  color: var(--brand);
+  color: var(--brand-text);
   font-size: 11px;
   font-weight: 800;
   cursor: pointer;
@@ -113,18 +114,29 @@
   gap: 8px;
   margin-top: 14vh;
   padding-bottom: 10%;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
   animation: pulse 1.5s ease-in-out infinite;
 }
 
+.footer:focus-visible {
+  outline: 3px solid var(--brand-text);
+  outline-offset: 4px;
+  border-radius: 999px;
+}
+
 .tapText {
-  color: var(--brand);
-  font-size: 14px;
+  color: var(--brand-text);
+  font-size: 36px;
   font-weight: 600;
 }
 
 .fingerIcon {
-  width: 18px;
-  height: 18px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
   object-fit: contain;
   pointer-events: none;
@@ -165,15 +177,6 @@
     margin-top: 14vh;
     padding-bottom: 10%;
   }
-
-  .tapText {
-    font-size: calc(16px * var(--k));
-  }
-
-  .fingerIcon {
-    width: calc(20px * var(--k));
-    height: calc(20px * var(--k));
-  }
 }
 
 @media (max-width: 480px) {
@@ -182,5 +185,11 @@
   }
   .tapText {
     font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .footer {
+    animation: none;
   }
 }

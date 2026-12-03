@@ -2,7 +2,7 @@
   border: 2px solid var(--brand, #c2c353);
   border-radius: 999px;
   background: white;
-  color: #aeb52e;
+  color: var(--brand-text, #6d7058);
 }
 .label {
   padding: 0 14px;
@@ -17,6 +17,6 @@
   place-items: center;
   border-radius: 50%;
   background: var(--brand, #c2c353);
-  color: white;
+  color: var(--brand-ink, #2f3a18);
 }
 .icon svg { width: 60%; height: 60%; }
