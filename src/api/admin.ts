@@ -21,7 +21,7 @@ export interface UpdateCategoryInput {
   name?: string;
   slug?: string;
   description?: string;
-  icon?: string;
+  icon?: string | null;
   sortOrder?: number;
   isActive?: boolean;
 }
@@ -62,6 +62,7 @@ export interface UpdateStoreInput {
   workingHours?: Record<string, unknown>;
   searchKeywords?: string;
   logoAssetId?: string | null;
+  clearLogoAsset?: boolean;
   coverAssetId?: string | null;
   panoramaAssetId?: string | null;
   mapX?: number | null;

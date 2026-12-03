@@ -209,14 +209,16 @@ export default function MallWidget({
             id: category.id,
             title: translateCategory(category.slug, category.name, lang),
             icon: category.icon ?? category.slug,
-            items: categoryStores.map((store) => ({
-              name: category.slug === 'infrastructure' || category.slug === 'toilets'
-                ? `${translateStore(store.slug, store.name, lang)} · ${store.floor?.number ?? '—'} ${lang === 'ru' ? 'этаж' : 'floor'}`
-                : translateStore(store.slug, store.name, lang),
-              count: 1,
-              storeId: store.id,
-              store,
-            })),
+            items: [...categoryStores]
+              .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+              .map((store) => ({
+                name: category.slug === 'infrastructure' || category.slug === 'toilets'
+                  ? `${translateStore(store.slug, store.name, lang)} · ${store.floor?.number ?? '—'} ${lang === 'ru' ? 'этаж' : 'floor'}`
+                  : translateStore(store.slug, store.name, lang),
+                count: 1,
+                storeId: store.id,
+                store,
+              })),
           };
         });
 
@@ -225,12 +227,14 @@ export default function MallWidget({
             id: '__uncategorized',
             title: lang === 'ru' ? 'Другое' : 'Other',
             icon: 'infrastructure',
-            items: storesWithoutCategory.map((store) => ({
-              name: translateStore(store.slug, store.name, lang),
-              count: 1,
-              storeId: store.id,
-              store,
-            })),
+            items: [...storesWithoutCategory]
+              .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+              .map((store) => ({
+                name: translateStore(store.slug, store.name, lang),
+                count: 1,
+                storeId: store.id,
+                store,
+              })),
           };
           mapped.push(uncategorized);
         }
@@ -392,7 +396,7 @@ export default function MallWidget({
                 </button>
                 <span className={styles.title}>{selectedStore.name}</span>
               </div>
-              <button className={styles.collapseBtn} aria-label={lang === 'ru' ? 'Свернуть' : 'Collapse'} onClick={() => { closeDetail(); onCollapse?.(); }}>
+              <button className={styles.collapseBtn} aria-label={lang === 'ru' ? 'К каталогу' : 'Back to catalog'} onClick={closeDetail}>
                 <ChevronUpIcon />
              </button>
           </>
@@ -433,11 +437,14 @@ export default function MallWidget({
           ) : screen === "categories" && search.trim() ? (
             <div className={styles.content}>
               <div className={styles.grid}>
-                {[...storesById.values()].filter(store => matchesStore(store, search)).map(store => (
-                  <button key={store.id} className={styles.catCard} onClick={() => openStore(store)}>
-                    <span>{store.name}</span><small>{lang === 'ru' ? 'Этаж' : 'Floor'} {store.floor?.number}</small>
-                  </button>
-                ))}
+                {[...storesById.values()]
+                  .filter(store => matchesStore(store, search))
+                  .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+                  .map(store => (
+                    <button key={store.id} className={styles.catCard} onClick={() => openStore(store)}>
+                      <span>{store.name}</span><small>{lang === 'ru' ? 'Этаж' : 'Floor'} {store.floor?.number}</small>
+                    </button>
+                  ))}
               </div>
               {![...storesById.values()].some(store => matchesStore(store, search)) && <p role="status">{lang === 'ru' ? 'Магазины не найдены. Попробуйте другое название.' : 'No stores found. Try another name.'}</p>}
             </div>

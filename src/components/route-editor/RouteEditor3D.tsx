@@ -5,7 +5,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useLoader } from '@react-three/fiber';
 import { Object3D, Vector3, Box3, MOUSE } from 'three';
 import type { Group } from 'three';
-import type { ApiRouteNode, ApiRouteEdge, ApiRouteNodeType } from '@api/types';
+import type { ApiRouteNode, ApiRouteEdge, ApiRouteNodeType, ApiStore } from '@api/types';
+import { StoreLabelLayer } from '@components/MallMap/StoreLabelLayer';
+import { InfrastructureLayer } from '@components/MallMap/InfrastructureLayer';
 
 export interface FloorPlanMetrics {
   width: number;
@@ -191,6 +193,56 @@ function RouteGraph({
 
 export type RouteEditorMode = 'select' | 'add' | 'connect' | 'move';
 
+/** Слои иконок магазинов и инфраструктуры — копия главной карты для наглядности.
+ *  Работают только для плана 900×600 (как на публичной карте). */
+function ModelLayers({
+  url,
+  metrics,
+  floorNumber,
+  stores,
+  selectedStoreId,
+  onStoreClick,
+}: {
+  url: string;
+  metrics: FloorPlanMetrics | null;
+  floorNumber: number;
+  stores: ApiStore[];
+  selectedStoreId?: string;
+  onStoreClick?: (store: ApiStore) => void;
+}) {
+  const gltf = useLoader(GLTFLoader, url);
+  const scene = useMemo(() => gltf.scene.clone(true), [gltf]);
+  const elevation = useMemo(() => {
+    const box = new Box3().setFromObject(scene);
+    const size = new Vector3();
+    box.getSize(size);
+    const { scale } = resolveModelScale(scene, metrics);
+    return (size.y * scale) / 2 + 1.5;
+  }, [scene, metrics]);
+
+  if (!metrics || metrics.width !== 900 || metrics.height !== 600) return null;
+  return (
+    <>
+      <InfrastructureLayer
+        floor={floorNumber}
+        elevation={elevation}
+        stores={stores}
+        selectedStoreId={selectedStoreId}
+        onStoreClick={onStoreClick}
+      />
+      {stores.length > 0 ? (
+        <StoreLabelLayer
+          stores={stores}
+          floor={floorNumber}
+          elevation={elevation + 0.5}
+          onStoreClick={onStoreClick}
+          selectedStoreId={selectedStoreId}
+        />
+      ) : null}
+    </>
+  );
+}
+
 /** Подгоняет камеру под габариты плана, чтобы модель занимала максимум
  *  экрана (меньше пустого поля — удобнее ставить точки). */
 function FitCamera({ metrics }: { metrics: FloorPlanMetrics | null }) {
@@ -229,6 +281,10 @@ interface RouteEditor3DProps {
   pendingFromId: string | null;
   mode: RouteEditorMode;
   metrics: FloorPlanMetrics | null;
+  stores?: ApiStore[];
+  floorNumber?: number;
+  selectedStoreId?: string;
+  onStoreClick?: (store: ApiStore) => void;
   onAddNode: (coords: { x: number; y: number; z: number }) => void;
   onMoveNode: (coords: { x: number; y: number; z: number }) => void;
   onNodeClick: (id: string) => void;
@@ -244,6 +300,10 @@ export default function RouteEditor3D({
   pendingFromId,
   mode,
   metrics,
+  stores = [],
+  floorNumber = 0,
+  selectedStoreId,
+  onStoreClick,
   onAddNode,
   onMoveNode,
   onNodeClick,
@@ -316,6 +376,17 @@ export default function RouteEditor3D({
             selectedEdgeId={selectedEdgeId}
             onEdgeClick={onEdgeClick}
           />
+
+          <Suspense fallback={null}>
+            <ModelLayers
+              url={modelUrl}
+              metrics={metrics}
+              floorNumber={floorNumber}
+              stores={stores}
+              selectedStoreId={selectedStoreId}
+              onStoreClick={onStoreClick}
+            />
+          </Suspense>
 
           <FitCamera metrics={metrics} />
 

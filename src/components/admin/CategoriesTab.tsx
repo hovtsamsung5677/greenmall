@@ -188,14 +188,6 @@ export default function CategoriesTab({
           </label>
           <label className={styles.field}>
             <span className={styles.label}>Иконка</span>
-            <input
-              className={styles.input}
-              value={categoryForm.icon}
-              onChange={(e) =>
-                setCategoryForm((prev) => ({ ...prev, icon: e.target.value }))
-              }
-              placeholder="URL или оставьте пустым"
-            />
             <span className={styles.iconUpload}>
               <input
                 ref={iconFileInputRef}
@@ -219,6 +211,15 @@ export default function CategoriesTab({
               >
                 {uploadingIcon ? '…' : 'Загрузить иконку'}
               </button>
+              {categoryForm.icon ? (
+                <button
+                  type="button"
+                  className={styles.smallBtn}
+                  onClick={() => setCategoryForm((prev) => ({ ...prev, icon: '' }))}
+                >
+                  Удалить иконку
+                </button>
+              ) : null}
             </span>
           </label>
           <label className={styles.field}>

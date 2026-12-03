@@ -244,7 +244,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
           name: categoryForm.name.trim(),
           slug: categoryForm.slug.trim() || undefined,
           description: categoryForm.description.trim() || undefined,
-          icon: categoryForm.icon.trim() || undefined,
+          icon: categoryForm.icon.trim() ? categoryForm.icon.trim() : null,
           sortOrder: Number(categoryForm.sortOrder) || 0,
           isActive: categoryForm.isActive,
         };
@@ -325,6 +325,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
           workingHours: workingHoursParsed,
           searchKeywords: storeForm.searchKeywords.trim() || undefined,
           logoAssetId: storeForm.logoAssetId || null,
+          clearLogoAsset: !storeForm.logoAssetId,
           coverAssetId: storeForm.coverAssetId || null,
           panoramaAssetId: storeForm.panoramaAssetId || null,
           mapX: storeForm.mapX.trim() === '' ? null : Number(storeForm.mapX),

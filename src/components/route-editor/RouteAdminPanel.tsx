@@ -14,6 +14,7 @@ import {
 } from '@api/routeEdges';
 import { fetchFloors, fetchFloorScene } from '@api/floors';
 import { fetchMapObjects } from '@api/mapObjects';
+import { fetchStores } from '@api/categories';
 import { resolveModelUrl } from '@utils/floors';
 import type {
   ApiFloor,
@@ -21,6 +22,7 @@ import type {
   ApiRouteEdge,
   ApiRouteNodeType,
   ApiMapObject,
+  ApiStore,
 } from '@api/types';
 import RouteEditor3D, { type RouteEditorMode } from './RouteEditor3D';
 import styles from '@styles/RouteAdminPanel.module.css';
@@ -104,6 +106,7 @@ export default function RouteAdminPanel() {
   const [edges, setEdges] = useState<ApiRouteEdge[]>([]);
   const [allVerticalNodes, setAllVerticalNodes] = useState<ApiRouteNode[]>([]);
   const [mapObjects, setMapObjects] = useState<ApiMapObject[]>([]);
+  const [stores, setStores] = useState<ApiStore[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<RouteEditorMode>('select');
@@ -129,6 +132,12 @@ export default function RouteAdminPanel() {
         if (active) setFloorId(active.id);
       })
       .catch(() => setError('Не удалось загрузить этажи'));
+  }, []);
+
+  useEffect(() => {
+    fetchStores()
+      .then((list) => setStores(list))
+      .catch(() => setStores([]));
   }, []);
 
   useEffect(() => {
@@ -589,6 +598,8 @@ export default function RouteAdminPanel() {
               pendingFromId={pendingFromId}
               mode={mode}
               metrics={planMetrics}
+              stores={stores}
+              floorNumber={floors.find((f) => f.id === floorId)?.number ?? 0}
               onAddNode={handleAddNode}
               onMoveNode={handleMoveNode}
               onNodeClick={handleNodeClick}

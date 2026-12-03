@@ -187,7 +187,12 @@
 
 .slideInner {
   overflow-x: hidden;
-  scrollbar-gutter:stable;
+  scrollbar-gutter: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.slideInner::-webkit-scrollbar {
+  display: none;
 }
 
 .content {

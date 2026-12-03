@@ -620,20 +620,6 @@ export default function StoresTab({
                 <label className={styles.field}>
                   <span className={styles.label}>Иконка / логотип</span>
                   <div className={styles.coverField}>
-                    <select
-                      className={styles.input}
-                      value={storeForm.logoAssetId}
-                      onChange={(e) =>
-                        setStoreForm((prev) => ({ ...prev, logoAssetId: e.target.value }))
-                      }
-                    >
-                      <option value="">— без логотипа —</option>
-                      {fileAssets.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.originalName ?? a.filename}
-                        </option>
-                      ))}
-                    </select>
                     <input
                       ref={logoFileInputRef}
                       type="file"
@@ -641,6 +627,9 @@ export default function StoresTab({
                       onChange={onLogoUpload}
                       style={{ display: 'none' }}
                     />
+                    {logoUrl ? (
+                      <img className={styles.iconPreview} src={logoUrl} alt="" />
+                    ) : null}
                     <button
                       type="button"
                       className={styles.uploadBtn}
@@ -649,6 +638,17 @@ export default function StoresTab({
                     >
                       Загрузить лого
                     </button>
+                    {storeForm.logoAssetId ? (
+                      <button
+                        type="button"
+                        className={styles.uploadBtn}
+                        onClick={() =>
+                          setStoreForm((prev) => ({ ...prev, logoAssetId: '' }))
+                        }
+                      >
+                        Удалить лого
+                      </button>
+                    ) : null}
                   </div>
                 </label>
                 <label className={styles.field}>
