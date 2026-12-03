@@ -6,7 +6,8 @@ const MallMap = lazy(() => import('@pages/MallMap'));
 const AdminPage = lazy(() => import('@pages/AdminPage'));
 const RouteShareView = lazy(() => import('@pages/RouteShareView'));
 
-const IDLE_TIMEOUT = 60000;
+const IDLE_TIMEOUT = 180000;
+const IDLE_WARNING_LEAD = 15000;
 
 function getRouteTokenFromHash(): string | null {
   const hash = window.location.hash.replace(/^#/, '');
@@ -43,6 +44,8 @@ function RouteLoadingSplash() {
 }
 
 function App() {
+  // Кнопка Admin доступна только в dev-сборке (VITE_MODE=dev).
+  const isDev = import.meta.env.VITE_MODE === 'dev';
   const [showMap, setShowMap] = useState(false);
   const [widgetRefreshKey, setWidgetRefreshKey] = useState(0);
   const [shareToken, setShareToken] = useState<string | null>(
@@ -50,17 +53,33 @@ function App() {
   );
   const [isAdmin, setIsAdmin] = useState(() => isAdminPath(window.location.pathname));
   const [justOpened, setJustOpened] = useState(false);
+  const [showIdleWarning, setShowIdleWarning] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const warningRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const resetTimer = useCallback(() => {
+  const clearTimers = useCallback(() => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
+      timerRef.current = null;
     }
+    if (warningRef.current) {
+      clearTimeout(warningRef.current);
+      warningRef.current = null;
+    }
+  }, []);
+
+  const resetTimer = useCallback(() => {
+    clearTimers();
+    setShowIdleWarning(false);
+    warningRef.current = setTimeout(() => {
+      setShowIdleWarning(true);
+    }, IDLE_TIMEOUT - IDLE_WARNING_LEAD);
     timerRef.current = setTimeout(() => {
+      setShowIdleWarning(false);
       setShowMap(false);
       setJustOpened(false);
     }, IDLE_TIMEOUT);
-  }, []);
+  }, [clearTimers]);
 
   useEffect(() => {
     resetTimer();
@@ -81,16 +100,14 @@ function App() {
     window.addEventListener('popstate', onPopState);
 
     return () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-      }
+      clearTimers();
       events.forEach((event) => {
         document.removeEventListener(event, resetTimer);
       });
       window.removeEventListener('hashchange', onHashChange);
       window.removeEventListener('popstate', onPopState);
     };
-  }, [resetTimer]);
+  }, [resetTimer, clearTimers]);
 
   // Prefetch: пока пользователь читает LoadingScreen, браузер в фоне
   // скачивает MallMap + three.js (311 kB gzip). К моменту тапа чанки
@@ -135,15 +152,40 @@ function App() {
   }
 
   return showMap ? (
-    <Suspense fallback={<RouteLoadingSplash />}>
-      <MallMap
-        onOpenAdmin={openAdmin}
-        widgetRefreshKey={widgetRefreshKey}
-        justOpened={justOpened}
-      />
-    </Suspense>
+    <>
+      <Suspense fallback={<RouteLoadingSplash />}>
+        <MallMap
+          onOpenAdmin={isDev ? openAdmin : undefined}
+          widgetRefreshKey={widgetRefreshKey}
+          justOpened={justOpened}
+        />
+      </Suspense>
+      {showIdleWarning ? (
+        <button
+          type="button"
+          onClick={resetTimer}
+          style={{
+            position: 'fixed',
+            left: '50%',
+            bottom: 24,
+            transform: 'translateX(-50%)',
+            zIndex: 9999,
+            border: 'none',
+            borderRadius: 999,
+            padding: '14px 28px',
+            background: '#2f3a18',
+            color: '#fff',
+            font: '700 16px Inter, system-ui, sans-serif',
+            cursor: 'pointer',
+            boxShadow: '0 12px 34px rgba(0,0,0,0.28)',
+          }}
+        >
+          Вы ещё здесь? Коснитесь, чтобы продолжить
+        </button>
+      ) : null}
+    </>
   ) : (
-    <LoadingScreen onContinue={openMap} onOpenAdmin={openAdmin} />
+    <LoadingScreen onContinue={openMap} onOpenAdmin={isDev ? openAdmin : undefined} />
   );
 }
 

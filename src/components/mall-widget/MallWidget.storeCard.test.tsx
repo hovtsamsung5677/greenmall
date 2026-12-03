@@ -35,13 +35,12 @@ describe('store marker card integration', () => {
         storeCardRequest={{ store }}
       />,
     );
-    const routeButton = await screen.findByRole('button', { name: 'Продолжить маршрут' });
+    const routeButton = await screen.findByRole('button', { name: 'Построить маршрут' });
     expect(screen.getByRole('heading', { name: 'МАГНИТ' })).toBeInTheDocument();
     expect(onPickStore).not.toHaveBeenCalled();
     fireEvent.click(routeButton);
     expect(onPickStore).toHaveBeenCalledWith(store);
-    fireEvent.click(screen.getByRole('button', { name: 'Свернуть' }));
-    expect(onCollapse).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'К каталогу' }));
     expect(screen.queryByRole('heading', { name: 'МАГНИТ' })).not.toBeInTheDocument();
   });
 

@@ -11,7 +11,7 @@
 
   position: absolute;
   top: 12px;
-  left: 0;
+  left: 16px;
   width: min(92%, 520px);
   max-width: 520px;
   background: var(--bg);
@@ -369,6 +369,23 @@
   font-size: 13px;
 }
 
+.retryBtn {
+  margin-top: 12px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 2px solid var(--brand);
+  background: #fff;
+  color: var(--brand-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.retryBtn:hover {
+  background: #f4f5e3;
+}
+
 .storeCard {
   background: transparent;
   border-radius: 0;
@@ -552,8 +569,8 @@
   padding: 6px 12px;
   border: none;
   border-radius: 16px;
-  background: #9FA044;
-  color: #fff;
+  background: #C2C353;
+  color: #2f3a18;
   font-weight: 700;
   cursor: pointer;
 }
@@ -565,7 +582,7 @@
   border: none;
   border-radius: 32px;
   background: #C2C353;
-  color: #fff;
+  color: #2f3a18;
   font-weight: 800;
   font-size: 13px;
   cursor: pointer;
@@ -585,7 +602,7 @@
   border: 2px solid #C2C353;
   border-radius: 32px;
   background: #fff;
-  color: #B6B845;
+  color: #6d7058;
   font-family: inherit;
   font-size: 15px;
   font-weight: 800;
@@ -601,7 +618,7 @@
   height: 30px;
   border-radius: 16px;
   background: #C2C353;
-  color: #fff;
+  color: #2f3a18;
   font-size: 15px;
   font-weight: 800;
 }

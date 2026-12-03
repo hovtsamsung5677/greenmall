@@ -1,11 +1,10 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import styles from '@styles/LoadingScreen.module.css';
+import { loadLang, type Lang } from '@utils/lang';
 
 import logoGreenMall from '@assets/icons/logo_greenmall.webp';
 import fingerIcon from '@assets/icons/finger_icon.webp';
 import bgPattern from '@assets/fons/fon_ecran_loading.webp';
-import translatorRu from '@assets/icons/переводчик рус.svg';
-import translatorEn from '@assets/icons/переводчик англ.svg';
 
 const WEEKDAYS_RU = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 const MONTHS_RU = [
@@ -18,8 +17,6 @@ const MONTHS_EN = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
-
-type Lang = 'ru' | 'en';
 
 interface LoadingScreenProps {
   /** вызывается при тапе/клике по экрану */
@@ -42,9 +39,9 @@ function formatDate(date: Date, lang: 'ru' | 'en'): string {
   return `${weekday}, ${day} ${month}`;
 }
 
-export default function LoadingScreen({ onContinue, onOpenAdmin }: LoadingScreenProps) {
+export default function LoadingScreen({ onContinue }: LoadingScreenProps) {
   const [now, setNow] = useState(() => new Date());
-  const [lang, setLang] = useState<Lang>('ru');
+  const [lang] = useState<Lang>(() => loadLang());
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000 * 15);
@@ -69,71 +66,37 @@ export default function LoadingScreen({ onContinue, onOpenAdmin }: LoadingScreen
     };
   }, []);
 
-  const toggleLang = useCallback((e: React.MouseEvent) => {
-    e.stopPropagation();
-    setLang((prev) => (prev === 'en' ? 'ru' : 'en'));
-  }, []);
-
   return (
     <div
       className={styles.screen}
       style={{ backgroundImage: `url(${bgPattern})` }}
       onClick={onContinue}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onContinue?.();
-        }
-      }}
-      role="button"
-      tabIndex={0}
-      aria-label={lang === 'ru' ? 'Открыть карту торгового центра' : 'Open the mall map'}
     >
       <header className={styles.topBar}>
         <div className={styles.dateTime}>
           <span className={styles.time}>{formatTime(now)}</span>
           <span className={styles.date}>{formatDate(now, lang)}</span>
         </div>
-
-         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-            {onOpenAdmin ? (
-              <button
-                className={styles.adminBtn}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenAdmin();
-                }}
-                type="button"
-              >
-                Admin
-              </button>
-            ) : null}
-            <button
-              className={styles.langSwitch}
-              onClick={toggleLang}
-              type="button"
-              aria-label={lang === 'ru' ? 'Переключить на английский' : 'Switch to Russian'}
-            >
-            <img
-              src={lang === 'ru' ? translatorRu : translatorEn}
-              alt={lang === 'ru' ? 'Переключить на английский' : 'Switch to Russian'}
-              className={styles.translatorIcon}
-              draggable={false}
-            />
-          </button>
-          </div>
       </header>
 
       <main className={styles.center}>
         <img src={logoGreenMall} alt="GreenMall" className={styles.logo} draggable={false} />
       </main>
 
-      <footer className={styles.footer}>
+      <button
+        type="button"
+        className={styles.footer}
+        onClick={(e) => {
+          e.stopPropagation();
+          onContinue?.();
+        }}
+        aria-label={lang === 'ru' ? 'Открыть карту торгового центра' : 'Open the mall map'}
+      >
         <span className={styles.tapText}>
           {lang === 'ru' ? 'Коснитесь' : 'Tap to continue'}
         </span>
         <img src={fingerIcon} alt="" className={styles.fingerIcon} draggable={false} />
-      </footer>
+      </button>
     </div>
   );
 }

@@ -13,6 +13,7 @@ export interface RouteBuilderWindowProps {
   onBuild: () => void;
   mobileOpen?: boolean;
   onMobileClose?: () => void;
+  lang?: 'ru' | 'en';
 }
 
 export function RouteBuilderWindow({
@@ -26,11 +27,13 @@ export function RouteBuilderWindow({
   onBuild,
   mobileOpen = false,
   onMobileClose,
+  lang = 'ru',
 }: RouteBuilderWindowProps) {
   const [fromOpen, setFromOpen] = useState(false);
   const [toOpen, setToOpen] = useState(false);
-  const fromName = stores.find((store) => store.id === fromStoreId)?.name ?? 'Откуда';
-  const toName = stores.find((store) => store.id === toStoreId)?.name ?? 'Куда';
+  const isEn = lang === 'en';
+  const fromName = stores.find((store) => store.id === fromStoreId)?.name ?? (isEn ? 'From' : 'Откуда');
+  const toName = stores.find((store) => store.id === toStoreId)?.name ?? (isEn ? 'To' : 'Куда');
   const buildDisabled = !fromStoreId || !toStoreId || fromStoreId === toStoreId || loading;
 
   function renderStoreOptions(
@@ -39,7 +42,7 @@ export function RouteBuilderWindow({
     close: () => void,
   ) {
     if (!stores.length) {
-      return <div className={styles.routeBuilderDropdownItem}>Нет магазинов</div>;
+      return <div className={styles.routeBuilderDropdownItem}>{isEn ? 'No stores' : 'Нет магазинов'}</div>;
     }
     return stores.map((store) => (
       <button
@@ -61,13 +64,15 @@ export function RouteBuilderWindow({
   return (
     <div className={`${styles.routeBuilderWindow} ${mobileOpen ? styles.routeBuilderWindowMobileOpen : ''}`}>
       <div className={styles.routeBuilderHeader}>
-        <span className={styles.routeBuilderTitle}>Маршрут между магазинами</span>
+        <span className={styles.routeBuilderTitle}>
+          {isEn ? 'Route between stores' : 'Маршрут между магазинами'}
+        </span>
         {onMobileClose ? (
           <button
             type="button"
             className={styles.routeBuilderMobileClose}
             onClick={onMobileClose}
-            aria-label="Закрыть маршрут между магазинами"
+            aria-label={isEn ? 'Close route between stores' : 'Закрыть маршрут между магазинами'}
           >
             ×
           </button>
@@ -116,7 +121,7 @@ export function RouteBuilderWindow({
         onClick={onBuild}
         disabled={buildDisabled}
       >
-        {loading ? 'Построение…' : 'Построить маршрут'}
+        {loading ? (isEn ? 'Building…' : 'Построение…') : (isEn ? 'Build route' : 'Построить маршрут')}
       </button>
     </div>
   );

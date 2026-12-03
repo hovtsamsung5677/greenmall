@@ -451,7 +451,16 @@ export default function MallWidget({
           ) : screen === "categories" ? (
             <div className={styles.content}>
                 {loadError ? (
-                  <div className={styles.emptyState}>{lang === 'ru' ? 'Не удалось загрузить категории' : 'Failed to load categories'}</div>
+                  <div className={styles.emptyState}>
+                    <p>{lang === 'ru' ? 'Не удалось загрузить категории' : 'Failed to load categories'}</p>
+                    <button
+                      type="button"
+                      className={styles.retryBtn}
+                      onClick={() => loadDataRef.current()}
+                    >
+                      {lang === 'ru' ? 'Повторить' : 'Retry'}
+                    </button>
+                  </div>
                 ) : null}
               <div className={styles.grid}>
                 {categories.map((cat) => {
@@ -575,7 +584,7 @@ export default function MallWidget({
                       if (selectedStore) onPickStore?.(selectedStore);
                     }}
                   >
-                    {lang === 'ru' ? 'Продолжить маршрут' : 'Continue route'}
+                    {lang === 'ru' ? 'Построить маршрут' : 'Build route'}
                   </button>
                 </div>
               </div>

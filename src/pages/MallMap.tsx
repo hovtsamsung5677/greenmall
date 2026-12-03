@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import styles from '@styles/MallMap.module.css';
 
@@ -26,6 +26,8 @@ import { resolveStoreRouteEndpoints } from '@utils/storeRouteEndpoints';
 import { findRouteStartNode } from '@utils/routeStartNode';
 import { getNextRouteFloor, getRouteSegment } from '@utils/routeProgress';
 import { buildShareUrl } from '@utils/shareUrl';
+import { loadLang, saveLang } from '@utils/lang';
+import { formatRouteDistance } from '@utils/routeDistance';
 import type {
   ApiRouteToStoreResponse,
   ApiFloorChange,
@@ -93,7 +95,11 @@ export default function MallMap({
     return () => clearInterval(timer);
   }, []);
 
-  const [lang, setLang] = useState<'ru' | 'en'>('ru');
+  const [lang, setLang] = useState<'ru' | 'en'>(() => loadLang());
+  const changeLang = useCallback((next: 'ru' | 'en') => {
+    setLang(next);
+    saveLang(next);
+  }, []);
   const [activeFloor, setActiveFloor] = useState<number>(1);
   const [zoom, setZoom] = useState<number>(2.3);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -104,6 +110,7 @@ export default function MallMap({
   const [modelError, setModelError] = useState(false);
   const [canvasError, setCanvasError] = useState(false);
   const [panoramaOpen, setPanoramaOpen] = useState(false);
+  const [showMapHint, setShowMapHint] = useState(false);
 
   const {
     floors,
@@ -351,7 +358,7 @@ export default function MallMap({
     if (!floors.length) return;
     const firstFloor = floors.find((floor) => floor.number === 1);
     if (!firstFloor) {
-      setRouteError('Первый этаж не найден');
+      setRouteError(lang === 'en' ? 'First floor not found' : 'Первый этаж не найден');
       return;
     }
 
@@ -369,7 +376,11 @@ export default function MallMap({
       ]);
       const startNode = findRouteStartNode(firstFloorNodes, firstFloorEdges);
       if (!startNode) {
-        throw new Error('Не найдена стартовая панель на первом этаже');
+        throw new Error(
+          lang === 'en'
+            ? 'Start panel not found on the first floor'
+            : 'Не найдена стартовая панель на первом этаже',
+        );
       }
 
       console.log('[MallMap] first-floor startNode', {
@@ -401,7 +412,7 @@ export default function MallMap({
     } catch (err) {
       console.log('[MallMap] buildRouteToStore failed', err);
       setActiveRoute(null);
-      setRouteError(err instanceof Error ? err.message : 'Не удалось построить маршрут');
+      setRouteError(err instanceof Error ? err.message : (lang === 'en' ? 'Failed to build route' : 'Не удалось построить маршрут'));
     } finally {
       setRouteLoading(false);
      }
@@ -413,7 +424,7 @@ export default function MallMap({
     const fromStoreId = routeBetweenFromStoreId;
     const toStoreId = routeBetweenToStoreId;
     if (!fromStoreId || !toStoreId || fromStoreId === toStoreId) {
-      setRouteBetweenError('Выберите оба магазина');
+      setRouteBetweenError(lang === 'en' ? 'Select both stores' : 'Выберите оба магазина');
       return;
     }
     setRouteBetweenError(null);
@@ -427,7 +438,9 @@ export default function MallMap({
         fetchFloorScene,
       );
       if (!endpoints) {
-        setRouteBetweenError('Маршрутные точки магазинов не найдены');
+        setRouteBetweenError(
+          lang === 'en' ? 'Store route points not found' : 'Маршрутные точки магазинов не найдены',
+        );
         return;
       }
       const route = await buildRoute({
@@ -451,7 +464,7 @@ export default function MallMap({
       setRouteBetweenFromStoreId(null);
       setRouteBetweenToStoreId(null);
     } catch (err) {
-      setRouteBetweenError(err instanceof Error ? err.message : 'Не удалось построить маршрут');
+      setRouteBetweenError(err instanceof Error ? err.message : (lang === 'en' ? 'Failed to build route' : 'Не удалось построить маршрут'));
       setActiveRoute(null);
     } finally {
       setRouteLoading(false);
@@ -497,6 +510,13 @@ export default function MallMap({
     const t = setTimeout(() => setControlsEnabled(true), 500);
     return () => clearTimeout(t);
   }, [justOpened]);
+
+  // Подсказка по управлению 3D-картой — показываем один раз при открытии.
+  useEffect(() => {
+    setShowMapHint(true);
+    const t = setTimeout(() => setShowMapHint(false), 4500);
+    return () => clearTimeout(t);
+  }, []);
 
   // ---------- модель ----------
 
@@ -608,7 +628,7 @@ export default function MallMap({
 
   return (
     <div className={styles.page}>
-      <MapHeader lang={lang} onLangChange={setLang} onOpenAdmin={onOpenAdmin} now={now} banner={headerBanner} />
+      <MapHeader lang={lang} onLangChange={changeLang} onOpenAdmin={onOpenAdmin} now={now} banner={headerBanner} />
 
       <div className={styles.mapArea}>
         <div className={`${styles.widgetShell} ${filtersOpen ? styles.widgetShellOpen : ''}`}>
@@ -652,8 +672,12 @@ export default function MallMap({
               <span className={styles.routeError}>{routeError}</span>
             ) : activeRoute ? (
               <span>
-                Маршрут до «{activeRoute.targetStore?.name ?? 'магазина'}»:{' '}
-                {activeRoute.totalDistance} ед. · {activeRoute.instructions.length} шагов
+                {lang === 'en'
+                  ? `Route to “${activeRoute.targetStore?.name ?? 'store'}”: `
+                  : `Маршрут до «${activeRoute.targetStore?.name ?? 'магазина'}»: `}
+                {formatRouteDistance(activeRoute.totalDistance, lang)} ·{' '}
+                {activeRoute.instructions.length}{' '}
+                {lang === 'en' ? 'steps' : 'шагов'}
               </span>
             ) : null}
           </div>
@@ -661,9 +685,11 @@ export default function MallMap({
 
         {showEvacuationHint && activeRoute?.evacuation?.route ? (
           <div className={styles.evacuationStatus}>
-            Ближайшая пожарная лестница:{' '}
-            {activeRoute.evacuation.stair.name ?? 'пожарная лестница'} ·{' '}
-            {activeRoute.evacuation.route.totalDistance} ед.
+            {lang === 'en'
+              ? 'Nearest fire staircase: '
+              : 'Ближайшая пожарная лестница: '}
+            {activeRoute.evacuation.stair.name ?? (lang === 'en' ? 'fire staircase' : 'пожарная лестница')}{' '}
+            · {formatRouteDistance(activeRoute.evacuation.route.totalDistance, lang)}
           </div>
         ) : null}
 
@@ -693,6 +719,14 @@ export default function MallMap({
 
         <MapFloorControls floors={floorNumbers} activeFloor={activeFloor} onFloorChange={handleFloorChange} />
 
+        {showMapHint && !activeRoute ? (
+          <div className={styles.mapHint} role="status">
+            {lang === 'en'
+              ? 'Drag to rotate · Pinch or use +/− to zoom'
+              : 'Перетаскивайте — вращение · Жест или +/− — масштаб'}
+          </div>
+        ) : null}
+
         <MapZoomControls
           lang={lang}
           onZoomIn={() => handleZoom(0.2)}
@@ -714,7 +748,7 @@ export default function MallMap({
             setMobileMenuOpen(false);
             setMobileRouteBuilderOpen(false);
           }}
-          onToggleLanguage={() => setLang((current) => current === 'ru' ? 'en' : 'ru')}
+          onToggleLanguage={() => changeLang(lang === 'ru' ? 'en' : 'ru')}
           onOpenRouteBuilder={() => {
             setFiltersOpen(false);
             setMobileMenuOpen(false);
@@ -734,6 +768,7 @@ export default function MallMap({
         onBuild={handleBuildRouteBetween}
         mobileOpen={mobileRouteBuilderOpen}
         onMobileClose={() => setMobileRouteBuilderOpen(false)}
+        lang={lang}
       />
 
       <ShareQrModal
