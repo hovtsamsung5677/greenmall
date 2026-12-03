@@ -104,6 +104,7 @@ export function SceneCanvas({
   onStoreClick,
   selectedStoreId,
   evacuationStairs,
+  panelMarkers = [],
   onEvacuationRouteStart,
   controlsRef,
   controlsEnabled,
@@ -133,6 +134,7 @@ export function SceneCanvas({
   onStoreClick?: (store: ApiStore) => void;
   selectedStoreId?: string;
   evacuationStairs?: ApiRouteNode[];
+  panelMarkers?: ApiRouteNode[];
   onEvacuationRouteStart?: () => void;
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
   controlsEnabled: boolean;
@@ -186,6 +188,7 @@ export function SceneCanvas({
       onStoreClick={onStoreClick}
       selectedStoreId={selectedStoreId}
       evacuationStairs={evacuationStairs}
+      panelMarkers={panelMarkers}
       onEvacuationRouteStart={onEvacuationRouteStart}
       textures={textures}
     />
@@ -242,7 +245,7 @@ export function SceneCanvas({
         enableDamping
         dampingFactor={0.08}
         enableZoom
-        minDistance={(activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT) * (2 / 3)}
+        minDistance={(activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT) * 0.1}
         maxDistance={(activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT) * 5}
         minPolarAngle={0}
         maxPolarAngle={Math.PI / 6}
@@ -256,7 +259,7 @@ export function SceneCanvas({
           const baseHeight = activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
           const distance = controls.object.position.distanceTo(controls.target);
           if (distance <= 0) return;
-          const nextZoom = Math.min(3, Math.max(0.4, baseHeight * 2 / distance));
+          const nextZoom = Math.min(15, Math.max(0.4, baseHeight * 2 / distance));
           onZoomChange(+nextZoom.toFixed(2));
         }}
         mouseButtons={{

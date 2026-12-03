@@ -53,11 +53,11 @@ export type { PlanMetrics } from '@components/MallMap/FloorScene';
 
 // Расстояние между этажами при переходе, доля от габарита этажа. Задаёт и
 // скорость «уезда» модели из кадра, и высоту вертикальной шахты лифта.
-const FLOOR_GAP_RATIO = 0.25;
+const FLOOR_GAP_RATIO = 1;
 
 // Общая длительность перехода между этажами (с). Используется и для
 // анимации камеры сверху→сбоке→сверху, и для таймаута страховки.
-const TRANSFER_DURATION = 2.0;
+const TRANSFER_DURATION = 2.8;
 
 const TRANSFER_TYPE_LABELS: Record<string, { ru: string; en: string }> = {
   ELEVATOR: { ru: 'Подъём на лифте', en: 'Elevator' },
@@ -212,6 +212,12 @@ export default function MallMap({
     headerBanner,
     allStores,
   } = useMallMapData(floors, activeFloor, scene?.stores);
+
+  // Стойки/инфо-стойки этажа — показываем map-pin маркером на карте.
+  const panelMarkers = useMemo(
+    () => routeNodes.filter((n) => n.type === 'PANEL' || n.type === 'INFO_DESK'),
+    [routeNodes],
+  );
 
   // Начало сессии на панели — один раз за загрузку страницы.
   useEffect(() => {
@@ -474,7 +480,7 @@ export default function MallMap({
   // ---------- зум ----------
 
   const handleZoom = (delta: number) => {
-    setZoom((prev) => Math.min(3, Math.max(0.4, +(prev + delta).toFixed(2))));
+    setZoom((prev) => Math.min(15, Math.max(0.4, +(prev + delta).toFixed(2))));
   };
 
   // ---------- шаринг ----------
@@ -606,6 +612,7 @@ export default function MallMap({
           onReachTransfer={handleReachTransfer}
           onTransferComplete={handleTransferComplete}
           evacuationStairs={evacuationStairs}
+          panelMarkers={panelMarkers}
           onEvacuationRouteStart={() => setShowEvacuationHint(true)}
           controlsRef={controlsRef}
           controlsEnabled={controlsEnabled}

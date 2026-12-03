@@ -54,7 +54,7 @@ const EVACUATION_STAIRS_COLOR = '#DC2626';
 export const EVACUATION_ROUTE_DELAY_MS = 3000;
 
 const DASH_LENGTH = 10;
-const GAP_LENGTH = 5;
+const GAP_LENGTH = 0;
 
 const UP = new Vector3(0, 1, 0);
 
@@ -226,7 +226,7 @@ export function AnimatedRouteLine({
   points,
   onComplete,
   speed = ROUTE_TRAVEL_SPEED,
-  dashSize = 2.5,
+  dashSize = 1.4,
   color = ROUTE_COLOR,
   casingColor = ROUTE_CASING_COLOR,
 }: {
@@ -354,6 +354,34 @@ function EvacuationStairsMarker({ position }: { position: [number, number, numbe
           color={EVACUATION_STAIRS_COLOR}
           emissive={EVACUATION_STAIRS_COLOR}
           emissiveIntensity={0.6}
+          roughness={0.4}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+// ==================== Маркер стойки (PANEL) ====================
+
+/** Map-pin маркер стойки/инфо-стойки: конус остриём в пол + шар сверху. */
+function PanelMarker({ position }: { position: [number, number, number] }) {
+  return (
+    <group position={position}>
+      <mesh position={[0, 7, 0]} rotation-x={Math.PI}>
+        <coneGeometry args={[4.5, 14, 16]} />
+        <meshStandardMaterial
+          color="#F59E0B"
+          emissive="#F59E0B"
+          emissiveIntensity={0.55}
+          roughness={0.4}
+        />
+      </mesh>
+      <mesh position={[0, 16, 0]}>
+        <sphereGeometry args={[5.5, 16, 16]} />
+        <meshStandardMaterial
+          color="#F59E0B"
+          emissive="#F59E0B"
+          emissiveIntensity={0.55}
           roughness={0.4}
         />
       </mesh>
@@ -489,6 +517,7 @@ export function FloorScene({
   onStoreClick,
   selectedStoreId,
   evacuationStairs = [],
+  panelMarkers = [],
   onEvacuationRouteStart,
 }: {
   gltf: GLTF;
@@ -505,6 +534,7 @@ export function FloorScene({
   onStoreClick?: (store: ApiStore) => void;
   selectedStoreId?: string;
   evacuationStairs?: ApiRouteNode[];
+  panelMarkers?: ApiRouteNode[];
   onEvacuationRouteStart?: () => void;
 }) {
   const scene = useMemo(() => gltf.scene.clone(true), [gltf]);
@@ -735,13 +765,13 @@ export function FloorScene({
     [],
   );
 
-  // Маршрут рисуется ПОВЕРХ модели: поднимаем его над верхней границей плиты
-  // перекрытия, иначе линия оказывается внутри геометрии пола и не видна.
+  // Координаты узла z отсчитываются от НИЗА модели (как в редакторе), поэтому
+  // опускаем группу маршрута на -halfHeight: точки стоят на заданных
+  // координатах (на полу), а не левитируют. +2 исключает z-fighting.
   const routeLiftY = useMemo(() => {
     const halfHeight = modelWorldSize.y / 2;
-    const clearance = Math.max(6, (metrics?.width ?? 900) * 0.01);
-    return halfHeight + clearance;
-  }, [modelWorldSize.y, metrics?.width]);
+    return -halfHeight + 2;
+  }, [modelWorldSize.y]);
 
   const routeOverlay = useMemo(() => {
     if (!route || route.routePath.length < 1) return null;
@@ -776,11 +806,11 @@ export function FloorScene({
       <group>
         <AnimatedRouteLine points={points} onComplete={handleComplete} />
         <mesh position={start}>
-          <sphereGeometry args={[8, 16, 16]} />
+          <sphereGeometry args={[3, 16, 16]} />
           <meshStandardMaterial color="#F59E0B" emissive="#F59E0B" emissiveIntensity={0.6} />
         </mesh>
         <mesh position={end}>
-          <sphereGeometry args={[8, 16, 16]} />
+          <sphereGeometry args={[3, 16, 16]} />
           <meshStandardMaterial color="#EF4444" emissive="#EF4444" emissiveIntensity={0.6} />
         </mesh>
       </group>
@@ -815,10 +845,13 @@ export function FloorScene({
 {metrics?.width === 900 && metrics?.height === 600 && stores.length > 0 && (
   <StoreLabelLayer stores={stores} floor={activeFloor} elevation={modelWorldSize.y / 2 + 1} onStoreClick={onStoreClick} selectedStoreId={selectedStoreId} />
 )}
-      {routeOverlay || shaft || evacuationStairMarkers.length > 0 ? (
+      {routeOverlay || shaft || panelMarkers.length > 0 || evacuationStairMarkers.length > 0 ? (
         <group position={[0, routeLiftY, 0]}>
           {routeOverlay}
           {shaft}
+          {panelMarkers.map((marker) => (
+            <PanelMarker key={marker.id} position={planToScene(marker)} />
+          ))}
           {evacuationRouteVisible && evacuationStairMarkers.map((marker) => (
             <EvacuationStairsMarker key={marker.id} position={marker.position} />
           ))}

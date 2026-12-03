@@ -44,6 +44,31 @@
   font-size: 13px;
 }
 
+.input {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  font-size: 13px;
+  min-width: 0;
+}
+
+.coordRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.coordRow .field {
+  flex: 1 1 60px;
+  min-width: 0;
+}
+
+.coordRow .input {
+  width: 100%;
+}
+
 .modes {
   display: flex;
   gap: 6px;
@@ -144,6 +169,27 @@
   flex: 0 0 auto;
   margin: 0 0 6px;
   font-size: 13px;
+}
+
+.sideToggle {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  color: inherit;
+}
+
+.caret {
+  font-size: 11px;
+  opacity: 0.6;
 }
 
 .list {

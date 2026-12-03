@@ -10,8 +10,14 @@ function easeInOutCubic(t: number): number {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
 
-const CAMERA_IN_RATIO = 0.2;
-const CAMERA_OUT_RATIO = 0.2;
+// Более мягкий, «кинематографичный» профиль без резких стыков на 0.5.
+function easeInOutQuint(t: number): number {
+  const x = THREE.MathUtils.clamp(t, 0, 1);
+  return x < 0.5 ? 16 * x * x * x * x * x : 1 - Math.pow(-2 * x + 2, 5) / 2;
+}
+
+const CAMERA_IN_RATIO = 0.28;
+const CAMERA_OUT_RATIO = 0.28;
 
 export interface FloorStackStageProps {
   current: React.ReactNode;
@@ -56,8 +62,10 @@ export default function FloorStackStage({
   const endCamera = normalCameraPosition ?? [0, CAMERA_HEIGHT_DEFAULT, 0.001];
 
   // Keep the camera on the same azimuth as the initial top view (positive Z).
-  // Moving it along X made the floor appear to yaw/turn right during transfer.
-  const sidePos = new THREE.Vector3(0, gap * 1.05, gap * 4.6);
+  // Top view = 0° (camera straight above, looking down). For the transfer we
+  // tilt to a full 90° profile: camera at target height (Y≈0) and far along Z,
+  // so it looks horizontally at the floors passing each other.
+  const sidePos = new THREE.Vector3(0, gap * 0.02, gap * 6.5);
   // Keep the stacked pair centred while the floors pass each other. Targeting
   // +/- gap/2 made the camera drift toward one floor and then snap back.
   const sideTarget = new THREE.Vector3(0, 0, 0);
@@ -121,9 +129,9 @@ export default function FloorStackStage({
     let cameraInT = 0;
     let cameraOutT = 0;
     if (t < CAMERA_IN_RATIO) {
-      cameraInT = easeInOutCubic(t / CAMERA_IN_RATIO);
+      cameraInT = easeInOutQuint(t / CAMERA_IN_RATIO);
     } else if (t > 1 - CAMERA_OUT_RATIO) {
-      cameraOutT = easeInOutCubic((t - (1 - CAMERA_OUT_RATIO)) / CAMERA_OUT_RATIO);
+      cameraOutT = easeInOutQuint((t - (1 - CAMERA_OUT_RATIO)) / CAMERA_OUT_RATIO);
     }
 
     if (t < CAMERA_IN_RATIO) {
@@ -141,7 +149,7 @@ export default function FloorStackStage({
     // the glowing route marker arrive as the destination floor settles in.
     const travelStart = CAMERA_IN_RATIO;
     const travelEnd = 1 - CAMERA_OUT_RATIO;
-    const floorT = easeInOutCubic((t - travelStart) / (travelEnd - travelStart));
+    const floorT = easeInOutQuint((t - travelStart) / (travelEnd - travelStart));
     moving.position.y = (isUp ? -1 : 1) * gap * THREE.MathUtils.clamp(floorT, 0, 1);
 
     if (controls?.object) {
