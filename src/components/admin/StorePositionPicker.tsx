@@ -8,6 +8,9 @@ import { fetchFloorScene } from '@api/floors';
 import { resolveModelUrl } from '@utils/floors';
 import styles from '@styles/AdminPage.module.css';
 
+// Модели этажей сжаты Draco — локальный декодер (офлайн-киоск).
+useGLTF.setDecoderPath('/draco/');
+
 const PLAN_W = 900;
 const PLAN_H = 600;
 

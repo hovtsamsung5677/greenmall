@@ -1,9 +1,8 @@
 import type { HeaderBanner } from '@api/headerBanners';
 import HeaderAdvertisement from './HeaderAdvertisement';
 import logoGreenMall from '@assets/icons/logo2.webp';
+import globeIcon from '@assets/icons/переводчик рус.svg';
 import qrStyles from './ShareMapButton.module.css';
-import translatorRu from '@assets/icons/переводчик рус.svg';
-import translatorEn from '@assets/icons/переводчик англ.svg';
 import styles from '@styles/MallMap.module.css';
 import headerStyles from './HeaderControls.module.css';
 
@@ -51,13 +50,16 @@ export function MallMapHeader({
             className={`${styles.langSwitch} ${headerStyles.language}`}
             type="button"
             onClick={() => onLangChange(lang === 'en' ? 'ru' : 'en')}
+            aria-label={lang === 'ru' ? 'Переключить на английский' : 'Switch to Russian'}
           >
             <img
-              src={lang === 'ru' ? translatorRu : translatorEn}
-              alt={lang === 'ru' ? 'Переключить на английский' : 'Switch to Russian'}
-              className={`${styles.translatorIcon} ${headerStyles.icon}`}
+              src={globeIcon}
+              className={styles.langGlobe}
+              alt=""
+              aria-hidden="true"
               draggable={false}
             />
+            <span className={styles.langLabel}>{lang === 'ru' ? 'РУС' : 'ENG'}</span>
           </button>
         </div>
       </div>

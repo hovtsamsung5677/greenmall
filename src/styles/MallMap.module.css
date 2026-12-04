@@ -140,6 +140,19 @@
   pointer-events: none;
 }
 
+.langGlobe {
+  height: 34px;
+  width: auto;
+  flex-shrink: 0;
+}
+
+.langLabel {
+  line-height: 1;
+  color: var(--brand-dark);
+  font-size: 20px;
+  font-weight: 700;
+}
+
 .adminBtn {
   border: 1px solid var(--brand);
   border-radius: 8px;
@@ -965,6 +978,15 @@
 
   .translatorIcon {
     height: calc(24px * var(--k));
+  }
+
+  .langGlobe {
+    height: calc(38px * var(--k));
+    width: auto;
+  }
+
+  .langLabel {
+    font-size: calc(16px * var(--k));
   }
 
   .adminBtn {

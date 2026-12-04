@@ -7,14 +7,15 @@ import {
   useLayoutEffect,
 } from 'react';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
-import { OrbitControls, Line, Grid, TransformControls } from '@react-three/drei';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { useLoader } from '@react-three/fiber';
+import { OrbitControls, Line, Grid, TransformControls, useGLTF } from '@react-three/drei';
 import { Object3D, Vector3, Box3, MOUSE } from 'three';
 import type { Mesh } from 'three';
 import type { ApiRouteNode, ApiRouteEdge, ApiRouteNodeType, ApiStore } from '@api/types';
 import { StoreLabelLayer } from '@components/MallMap/StoreLabelLayer';
 import { InfrastructureLayer } from '@components/MallMap/InfrastructureLayer';
+
+// Модели этажей сжаты Draco — используем локальный декодер (офлайн-киоск).
+useGLTF.setDecoderPath('/draco/');
 
 export interface FloorPlanMetrics {
   width: number;
@@ -235,7 +236,7 @@ function ModelLayers({
   selectedStoreId?: string;
   onStoreClick?: (store: ApiStore) => void;
 }) {
-  const gltf = useLoader(GLTFLoader, url);
+  const gltf = useGLTF(url);
   const scene = useMemo(() => gltf.scene.clone(true), [gltf]);
   const elevation = useMemo(() => {
     const box = new Box3().setFromObject(scene);
@@ -342,7 +343,7 @@ function Scene({
   snapEnabled,
   showGrid,
 }: SceneProps) {
-  const gltf = useLoader(GLTFLoader, modelUrl);
+  const gltf = useGLTF(modelUrl);
   const scene = useMemo(() => gltf.scene.clone(true), [gltf]);
 
   const { scale, center, worldSize } = useMemo(() => {
