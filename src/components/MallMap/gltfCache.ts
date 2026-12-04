@@ -1,9 +1,14 @@
 import { useEffect, useReducer } from 'react';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const gltfPromiseCache = new Map<string, Promise<GLTF>>();
 const MAX_CACHED_MODELS = 3;
+
+// Draco-декодер (бинарники в public/draco/) — модели этажей сжаты Draco.
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath('/draco/');
 
 // Результаты и ошибки хранятся ОТДЕЛЬНО от промисов. Хук читает их синхронно во
 // время рендера, поэтому уже загруженная модель доступна в том же кадре, в котором
@@ -38,6 +43,7 @@ export function loadGLTFCached(url: string): Promise<GLTF> {
   if (!promise) {
     promise = new Promise<GLTF>((resolve, reject) => {
       const loader = new GLTFLoader();
+      loader.setDRACOLoader(dracoLoader);
       loader.load(url, resolve, undefined, reject);
     });
     gltfPromiseCache.set(url, promise);
