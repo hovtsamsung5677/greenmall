@@ -53,8 +53,12 @@
 }
 
 .header {
-  position: relative;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: 5;
+  background: transparent;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -171,7 +175,7 @@
 
 .searchBar {
   position: absolute;
-  top: 12px;
+  top: 64px;
   left: 0;
   z-index: 10;
   display: flex;
@@ -971,7 +975,7 @@
 
 
   .searchBar {
-    top: calc(16px * var(--k));
+    top: calc(72px * var(--k));
     gap: calc(12px * var(--k));
     padding: calc(14px * var(--k));
     border-radius: calc(16px * var(--k));

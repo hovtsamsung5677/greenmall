@@ -4,15 +4,18 @@ import * as THREE from 'three';
 import {
   BackSide,
   Box3,
+  CatmullRomCurve3,
   ConeGeometry,
   CylinderGeometry,
   FrontSide,
   InstancedMesh,
   Matrix4,
+  Mesh,
   MeshStandardMaterial,
   Object3D,
   SphereGeometry,
   TextureLoader,
+  TubeGeometry,
   Vector3,
 } from 'three';
 import type { Group } from 'three';
@@ -222,6 +225,66 @@ function PointMarker({ position, color, radius }: { position: [number, number, n
 
 // ==================== AnimatedRouteLine ====================
 
+interface RouteTube {
+  core: Mesh;
+  casing: Mesh;
+  curve: CatmullRomCurve3;
+  totalIndices: number;
+}
+
+/**
+ * Гладкая «полоса» маршрута: трубка по сглаженной кривой (CatmullRom
+ * centripetal) с тёмным кожухом. В отличие от набора цилиндров-штрихов,
+ * линия непрерывная и не рвётся на резких поворотах.
+ */
+function buildRouteTube(
+  points: Vector3[],
+  radius: number,
+  color: string,
+  casingColor: string,
+): RouteTube | null {
+  if (points.length < 2) return null;
+  const totalLength = polylineLength(points);
+  if (!(totalLength > 0)) return null;
+
+  // Кривая почти по ломаной, но с лёгким скруглением поворотов (tension 0.1),
+  // чтобы линия не выглядела слишком резкой, но и не «заезжала» S-образно.
+  const curve = new CatmullRomCurve3(points, false, 'catmullrom', 0.1);
+
+  const tubularSegments = Math.max(24, Math.min(4000, Math.ceil(totalLength / 1.2)));
+  const radialSegments = 10;
+  const casingRadius = radius * ROUTE_CASING_RATIO;
+
+  const coreGeo = new TubeGeometry(curve, tubularSegments, radius, radialSegments, false);
+  const casingGeo = new TubeGeometry(curve, tubularSegments, casingRadius, radialSegments, false);
+
+  const coreMat = new MeshStandardMaterial({
+    color,
+    emissive: color,
+    emissiveIntensity: 0.85,
+    roughness: 0.3,
+    metalness: 0.05,
+    // Яркий сердечник не должен приглушаться tone mapping.
+    toneMapped: false,
+  });
+  const casingMat = new MeshStandardMaterial({
+    color: casingColor,
+    emissive: casingColor,
+    emissiveIntensity: 0.08,
+    roughness: 0.55,
+    metalness: 0,
+    side: BackSide,
+  });
+
+  const core = new Mesh(coreGeo, coreMat);
+  const casing = new Mesh(casingGeo, casingMat);
+  // Стартуем с полностью скрытой линии — прорисовка идёт через drawRange.
+  coreGeo.setDrawRange(0, 0);
+  casingGeo.setDrawRange(0, 0);
+
+  return { core, casing, curve, totalIndices: coreGeo.index?.count ?? 0 };
+}
+
 export function AnimatedRouteLine({
   points,
   onComplete,
@@ -255,21 +318,43 @@ export function AnimatedRouteLine({
 
   const totalLength = useMemo(() => polylineLength(vectors), [vectors]);
 
-  const dashMeshes = useMemo(
-    () => buildDashedBundle(vectors, Math.max(0.1, dashSize), color, casingColor),
+  const tube = useMemo(
+    () => buildRouteTube(vectors, Math.max(0.1, dashSize), color, casingColor),
     [vectors, dashSize, color, casingColor],
   );
 
   useEffect(() => {
     traveledDistance.current = 0;
     completedRef.current = false;
-  }, [pointsKey, dashMeshes]);
+  }, [pointsKey, tube]);
+
+  // Освобождаем геометрию/материалы при пересоздании или размонтировании.
+  useEffect(() => {
+    if (!tube) return;
+    return () => {
+      tube.core.geometry.dispose();
+      (tube.core.material as THREE.Material).dispose();
+      tube.casing.geometry.dispose();
+      (tube.casing.material as THREE.Material).dispose();
+    };
+  }, [tube]);
+
+  // Сегмент из одной точки (этаж-прослойка, напр. остановка лифта) —
+  // линию рисовать не из чего (buildRouteTube → null), поэтому
+  // сразу сообщаем о завершении, чтобы маршрут перешёл на следующий
+  // этаж, а не «завис» на промежуточном.
+  useEffect(() => {
+    if (points.length >= 2) return;
+    const raf = requestAnimationFrame(() => onComplete?.());
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pointsKey]);
 
   useFrame((state, delta) => {
-    if (!dashMeshes) return;
+    if (!tube) return;
 
     // Лёгкое дыхание свечения продолжается после построения маршрута.
-    const lineMaterial = dashMeshes.line.material;
+    const lineMaterial = tube.core.material;
     if (lineMaterial instanceof MeshStandardMaterial) {
       lineMaterial.emissiveIntensity =
         0.72 + 0.24 * (0.5 + 0.5 * Math.sin(state.clock.elapsedTime * 5.5));
@@ -283,17 +368,17 @@ export function AnimatedRouteLine({
     );
     const progress = totalLength > 0 ? traveledDistance.current / totalLength : 1;
 
-    const visibleCount = Math.max(
+    // Прорисовка: открываем всё больше индексов трубки.
+    const visibleIndices = Math.max(
       0,
-      Math.min(dashMeshes.count, Math.floor(progress * dashMeshes.count)),
+      Math.min(tube.totalIndices, Math.floor(progress * tube.totalIndices)),
     );
-    if (dashMeshes.line.count !== visibleCount) {
-      dashMeshes.line.count = visibleCount;
-      dashMeshes.casing.count = visibleCount;
-    }
+    tube.core.geometry.setDrawRange(0, visibleIndices);
+    tube.casing.geometry.setDrawRange(0, visibleIndices);
 
-    const markerPos = getPointOnPolyline(vectors, totalLength, traveledDistance.current);
-    if (markerRef.current && markerPos) {
+    // Маркер едет по той же сглаженной кривой, что и полоса.
+    if (markerRef.current) {
+      const markerPos = tube.curve.getPointAt(THREE.MathUtils.clamp(progress, 0, 1));
       markerRef.current.position.copy(markerPos);
       // Двигающийся маркер мягко пульсирует, выделяя текущую точку построения.
       markerRef.current.scale.setScalar(
@@ -307,12 +392,12 @@ export function AnimatedRouteLine({
     }
   });
 
-  if (!dashMeshes) return null;
+  if (!tube) return null;
 
   return (
     <group>
-      <primitive object={dashMeshes.casing} />
-      <primitive object={dashMeshes.line} />
+      <primitive object={tube.casing} />
+      <primitive object={tube.core} />
       <group ref={markerRef}>
         <MovingMarker radius={dashSize * 1.2} color={color} casingColor={casingColor} />
       </group>
@@ -687,17 +772,20 @@ export function FloorScene({
   // 1) Считаем bbox, масштаб и итоговый размер модели в МИРОВЫХ единицах.
   //    Модель приводится к plan-габаритам (width x height) и центрируется,
   //    поэтому её мировые габариты равны size * uniformScale.
-  const { uniformScale, modelWorldSize } = useMemo(() => {
+  const { uniformScale, modelWorldSize, sizeValid } = useMemo(() => {
+    // Мировые матрицы могли ещё не пересчитаться (первый кадр после HMR-ремоунта)
+    // → Box3 вернул бы size 0 → фолбэк uniformScale = 1 → модель x100. Форсируем.
+    scene.updateMatrixWorld(true);
     const box = new Box3().setFromObject(scene);
     const size = new Vector3();
     box.getSize(size);
     if (metrics && size.x > 0 && size.z > 0) {
       const s = Math.min(metrics.width / size.x, metrics.height / size.z);
       if (isFinite(s) && s > 0) {
-        return { uniformScale: s, modelWorldSize: size.clone().multiplyScalar(s) };
+        return { uniformScale: s, modelWorldSize: size.clone().multiplyScalar(s), sizeValid: true };
       }
     }
-    return { uniformScale: 1, modelWorldSize: size.clone() };
+    return { uniformScale: 1, modelWorldSize: size.clone(), sizeValid: false };
   }, [scene, metrics]);
 
   // 2) Центрирование делаем ВНУТРИ группы, ПОСЛЕ её масштаба.
@@ -830,6 +918,11 @@ export function FloorScene({
       />
     );
   }, [upwardShaft]);
+
+  // Без габаритов этажа (metrics) или с невалидным size масштаб модели уходит
+  // в фолбэк = 1, и она на кадр становится «сырой» (x100) — например, при
+  // HMR-ремоунте. Поэтому не рендерим модель, пока данные не готовы.
+  if (!metrics || !sizeValid) return null;
 
   return (
     <>

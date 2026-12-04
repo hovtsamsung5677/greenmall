@@ -638,7 +638,7 @@
 /* Крупные инфопанели / киоски 1920×1080 и выше 16:9 */
 @media (min-width: 1920px) and (min-aspect-ratio: 16/9) {
   .widget {
-    top: calc(24px * var(--k));
+    top: calc(104px * var(--k));
     width: clamp(520px, 22vw, 880px);
     max-width: 880px;
     border-radius: calc(24px * var(--k));

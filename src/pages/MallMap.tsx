@@ -1,3 +1,4 @@
+// @refresh reset
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import styles from '@styles/MallMap.module.css';
@@ -53,24 +54,16 @@ export type { PlanMetrics } from '@components/MallMap/FloorScene';
 
 // Расстояние между этажами при переходе, доля от габарита этажа. Задаёт и
 // скорость «уезда» модели из кадра, и высоту вертикальной шахты лифта.
-const FLOOR_GAP_RATIO = 1;
+const FLOOR_GAP_RATIO = 0.7;
 
 // Общая длительность перехода между этажами (с). Используется и для
 // анимации камеры сверху→сбоке→сверху, и для таймаута страховки.
-const TRANSFER_DURATION = 2.8;
+const TRANSFER_DURATION = 5.0;
 
 const TRANSFER_TYPE_LABELS: Record<string, { ru: string; en: string }> = {
   ELEVATOR: { ru: 'Подъём на лифте', en: 'Elevator' },
   ESCALATOR: { ru: 'Подъём по эскалатору', en: 'Escalator' },
   STAIRS: { ru: 'Подъём по лестнице', en: 'Stairs' },
-};
-
-const FLOOR_PLACEHOLDER_COLOR: Record<number, string> = {
-  0: '#9BA0AB',
-  1: '#9BA0AB',
-  2: '#8B93A6',
-  3: '#A3907C',
-  4: '#7C97A3',
 };
 
 // Включите для диагностики: покажет оси X/Y/Z в начале координат.
@@ -312,7 +305,10 @@ export default function MallMap({
   }, [transferPlan, nextGltf, transferTarget]);
 
   function handleReachTransfer(nextFloor: number) {
-    setTransferTarget(nextFloor);
+    // Мгновенный переход между этажами без анимации.
+    setTransferTarget(null);
+    setActiveFloor(nextFloor);
+    setRouteSegmentIndex((index) => index + 1);
   }
 
   function handleTransferComplete() {
@@ -467,6 +463,12 @@ export default function MallMap({
           : null,
         evacuation: null,
       });
+      // Маршрут «откуда → куда» может стартовать не на 1-м этаже —
+      // переключаемся на стартовый этаж, иначе линия не совпадёт с активным
+      // этажом и маршрут «не начнёт строиться».
+      setTransferTarget(null);
+      setRouteSegmentIndex(0);
+      setActiveFloor(route.segments?.[0]?.floorNumber ?? activeFloor);
       setRouteBetweenFromStoreId(null);
       setRouteBetweenToStoreId(null);
     } catch (err) {
@@ -569,7 +571,6 @@ export default function MallMap({
     viewport = (
       <div
         className={styles.modelPlaceholder}
-        style={{ backgroundColor: FLOOR_PLACEHOLDER_COLOR[activeFloor] }}
       >
         <span className={styles.modelPlaceholderLabel}>
           {loading ? 'Загрузка...' : `3D-модель · этаж ${activeFloor}`}
@@ -582,7 +583,6 @@ export default function MallMap({
     viewport = (
       <div
         className={styles.modelPlaceholder}
-        style={{ backgroundColor: FLOOR_PLACEHOLDER_COLOR[activeFloor] }}
       >
         <span className={styles.modelPlaceholderLabel}>
           {gltfLoading ? 'Загрузка модели…' : `3D-модель · этаж ${activeFloor}`}

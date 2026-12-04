@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { HeaderBanner } from '@api/headerBanners';
 import { resolveAssetUrl } from '@api/fileAssets';
-import fallback from '@assets/greenmall-banner-wide.png';
+import fallback from '@assets/greenmall-banner-wide.webp';
 import styles from './HeaderAdvertisement.module.css';
 
 export default function HeaderAdvertisement({ banner }: { banner: HeaderBanner | null }) {

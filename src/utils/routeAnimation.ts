@@ -1,4 +1,4 @@
-export const ROUTE_TRAVEL_SPEED = 180;
+export const ROUTE_TRAVEL_SPEED = 90;
 
 export function advanceRouteDistance(
   currentDistance: number,
