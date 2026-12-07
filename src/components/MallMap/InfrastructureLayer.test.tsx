@@ -1,41 +1,55 @@
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import type { ApiStore } from '@api/types';
 import { InfrastructureLayer } from './InfrastructureLayer';
-import { INFRASTRUCTURE_BY_FLOOR } from './infrastructurePlacements';
+import type { InfrastructureIcon } from '@api/infrastructureIcons';
 
-vi.mock('@react-three/drei', () => ({ Html: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
+const { iconsByFloor } = vi.hoisted(() => ({ iconsByFloor: new Map<number, InfrastructureIcon[]>() }));
+vi.mock('@api/infrastructureIcons', () => ({
+  useInfrastructureIcons: (floor: number) => ({ data: iconsByFloor.get(floor) }),
+}));
+
+beforeEach(() => {
+  iconsByFloor.clear();
+  iconsByFloor.set(1, [
+    { id: 'toilet', type: 'TOILET', name: 'Туалет', storeId: null, x: 200, y: 300 },
+    { id: 'lift', type: 'ELEVATOR', name: 'Лифт 1', storeId: 'lift-store', x: 300, y: 400 },
+  ]);
+  iconsByFloor.set(4, [
+    { id: 'stairs', type: 'STAIRS', name: 'Лестница', storeId: null, x: 600, y: 400 },
+    { id: 'escalator', type: 'ESCALATOR', name: 'Эскалатор', storeId: null, x: 600, y: 300 },
+  ]);
+});
+
+vi.mock('@react-three/drei', () => ({ Html: ({ children, position }: { children: ReactNode; position: number[] }) => <div data-position={position.join(',')}>{children}</div> }));
 vi.mock('@react-three/fiber', () => ({ useFrame: () => undefined }));
 afterEach(cleanup);
 
 describe('infrastructure floor markers', () => {
   it('switches floors without retaining another floor’s lifts or toilets', () => {
     const { rerender } = render(<InfrastructureLayer floor={1} elevation={10} stores={[]} />);
-    expect(screen.getAllByRole('button', { name: 'Туалет' })).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Туалет' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Лифт 1' })).toBeInTheDocument();
     rerender(<InfrastructureLayer floor={4} elevation={10} stores={[]} />);
-    expect(screen.getAllByRole('button', { name: 'Туалет' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Туалет' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Лифт 1' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Лифт 2' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Эскалатор' }).querySelector('svg')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Лестница' })).toHaveLength(1);
     rerender(<InfrastructureLayer floor={-1} elevation={10} stores={[]} />);
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
-  it('has unique visual placements within each verified plan', () => {
-    for (const points of Object.values(INFRASTRUCTURE_BY_FLOOR)) {
-      expect(new Set(points.map(p => p.id)).size).toBe(points.length);
-      expect(new Set(points.map(p => `${p.x},${p.y}`)).size).toBe(points.length);
-      for (const p of points) {
-        expect(p.x).toBeGreaterThan(0);
-        expect(p.x).toBeLessThan(900);
-        expect(p.y).toBeGreaterThan(0);
-        expect(p.y).toBeLessThan(600);
-      }
-    }
+  it('uses the saved coordinates and removes a deleted marker', () => {
+    const { rerender } = render(<InfrastructureLayer floor={4} elevation={10} stores={[]} />);
+    const escalator = () => screen.getByRole('button', { name: 'Эскалатор' });
+    expect(escalator().parentElement).toHaveAttribute('data-position', '150,10,0');
+    iconsByFloor.set(4, [{ ...iconsByFloor.get(4)![1], x: 650, y: 330 }]);
+    rerender(<InfrastructureLayer floor={4} elevation={10} stores={[]} />);
+    expect(escalator().parentElement).toHaveAttribute('data-position', '200,10,30');
+    expect(screen.queryByRole('button', { name: 'Лестница' })).not.toBeInTheDocument();
   });
   it('opens the matching infrastructure card and exposes its selected state', () => {
-    const store = { id: 'lift-store', slug: 'lift-1-floor-1', name: 'Лифт 1', floor: { number: 1 }, isActive: true, isVisible: true } as ApiStore;
+    const store = { id: 'lift-store', slug: 'renamed-lift', name: 'Лифт 1', floor: { number: 1 }, isActive: true, isVisible: true } as ApiStore;
     const onStoreClick = vi.fn();
     render(<InfrastructureLayer floor={1} elevation={10} stores={[store]} selectedStoreId={store.id} onStoreClick={onStoreClick} />);
     const lift = screen.getByRole('button', { name: 'Лифт 1' });

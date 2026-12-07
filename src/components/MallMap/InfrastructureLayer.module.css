@@ -15,7 +15,7 @@
   cursor: pointer;
   transition: transform 180ms ease, box-shadow 180ms ease;
 }
-.marker:disabled { cursor: default; opacity: .72; }
+.marker[aria-disabled='true'] { cursor: default; }
 .marker[aria-pressed='true'] { transform: scale(1.15); box-shadow: 0 0 0 2px #60802b, 0 0 0 5px #b9c65755; }
 .marker img, .marker svg { width: 100%; height: 100%; }
 .number {

@@ -6,7 +6,7 @@ import {
   type AdminUser,
   type LoginResponse,
 } from './client';
-import type { ApiCategory, ApiStore, ApiTenant } from './types';
+import type { ApiCategory, ApiFloor, ApiStore, ApiTenant } from './types';
 
 export interface CreateCategoryInput {
   name: string;
@@ -165,4 +165,8 @@ export async function updateAdminTenant(id: string, dto: UpdateTenantInput): Pro
 
 export async function deleteAdminTenant(id: string): Promise<ApiTenant> {
   return apiDelete<ApiTenant>(`/admin/tenants/${id}`);
+}
+
+export async function fetchAdminFloors(): Promise<ApiFloor[]> {
+  return apiGet<ApiFloor[]>('/admin/floors');
 }

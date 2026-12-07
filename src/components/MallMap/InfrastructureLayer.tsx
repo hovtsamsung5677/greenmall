@@ -1,10 +1,10 @@
-import { useMemo, useRef } from 'react';
+import { useRef } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { Vector3 } from 'three';
-import toiletIcon from '@assets/icons/туалеты.svg';
+import { useInfrastructureIcons } from '@api/infrastructureIcons';
 import type { ApiStore } from '@api/types';
-import { INFRASTRUCTURE_BY_FLOOR } from './infrastructurePlacements';
+import InfrastructureGlyph from './InfrastructureGlyph';
 import styles from './InfrastructureLayer.module.css';
 
 // Мировой размер, который должен занимать значок. Пересчитывается в пиксели
@@ -16,7 +16,7 @@ const MAX_ICON_PX = 26;
 export function InfrastructureLayer({ floor, elevation, stores, selectedStoreId, onStoreClick }: { floor: number; elevation: number; stores: ApiStore[]; selectedStoreId?: string; onStoreClick?: (store: ApiStore) => void }) {
   const buttons = useRef(new Map<string, HTMLButtonElement>());
 
-  const points = useMemo(() => INFRASTRUCTURE_BY_FLOOR[floor] ?? [], [floor]);
+  const { data: points = [] } = useInfrastructureIcons(floor);
 
   useFrame(({ camera, size }) => {
     const project = (x: number, y: number) => {
@@ -39,29 +39,20 @@ export function InfrastructureLayer({ floor, elevation, stores, selectedStoreId,
   });
 
   return <>{points.map(point => {
-    const store = stores.find(item => item.slug === point.storeSlug && item.floor?.number === floor && item.isActive && item.isVisible);
-    const selected = store?.id === selectedStoreId;
+    const store = stores.find(item => item.id === point.storeId && item.floor?.number === floor && item.isActive && item.isVisible);
+    const selected = !!store && store.id === selectedStoreId;
+    const number = point.type === 'ELEVATOR' ? /^Лифт (\d+)$/i.exec(point.name)?.[1] : undefined;
     return (
     <Html key={point.id} center position={[point.x - 450, elevation, point.y - 300]} zIndexRange={[31, 0]} style={{ pointerEvents: 'none' }}>
       <button
         ref={element => { if (element) buttons.current.set(point.id, element); else buttons.current.delete(point.id); }}
-        className={styles.marker} type="button" aria-label={point.label} title={point.label} aria-pressed={selected} disabled={!store}
+        className={styles.marker} type="button" aria-label={point.name} title={point.name} aria-pressed={store ? selected : undefined} aria-disabled={!store}
         onPointerDown={event => event.stopPropagation()}
         onClick={event => { event.stopPropagation(); if (store) onStoreClick?.(store); }}
       >
-        {point.kind === 'toilet' ? <img src={toiletIcon} alt="" /> : (
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            {point.kind === 'stairs' ? <>
-              <path d="M3 20h5v-5h5v-5h5V5h3" />
-              <path d="M3 13 13 3M8 3h5v5" />
-            </> : <>
-              <rect x="5" y="8" width="14" height="13" rx="1.5" />
-              <path d="M12 9v11M3 6V2M1 4l2-2 2 2M21 2v4m-2-2 2 2 2-2" />
-            </>}
-          </svg>
-        )}
-        {point.number != null && <span className={styles.number} aria-hidden="true">{point.number}</span>}
-        <span className={styles.tooltip} aria-hidden="true">{point.label}</span>
+        <InfrastructureGlyph type={point.type} />
+        {number && <span className={styles.number} aria-hidden="true">{number}</span>}
+        <span className={styles.tooltip} aria-hidden="true">{point.name}</span>
       </button>
     </Html>
   );})}</>;

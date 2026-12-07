@@ -1,6 +1,6 @@
-import { Suspense, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
-import { OrbitControls, useGLTF } from '@react-three/drei';
+import { Html, OrbitControls, useGLTF } from '@react-three/drei';
 import { MOUSE, Box3, Vector3 } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import Modal from '@components/admin/Modal';
@@ -61,6 +61,9 @@ export default function StorePositionPicker({
   floorNumber,
   initialX,
   initialY,
+  title = 'Позиция магазина на карте',
+  marker,
+  referenceMarkers = [],
   onClose,
   onPick,
 }: {
@@ -69,25 +72,34 @@ export default function StorePositionPicker({
   floorNumber?: number;
   initialX: string;
   initialY: string;
+  title?: string;
+  marker?: ReactNode;
+  referenceMarkers?: { id: string; x: number; y: number; content: ReactNode }[];
   onClose: () => void;
   onPick: (x: number, y: number) => void;
 }) {
   const [modelUrl, setModelUrl] = useState<string | null>(null);
   const [picked, setPicked] = useState<{ x: number; y: number } | null>(null);
-  const loadedFor = useRef<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
-  if (open && floorId && loadedFor.current !== floorId) {
-    loadedFor.current = floorId;
-    setPicked(
-      initialX && initialY
-        ? { x: Number(initialX), y: Number(initialY) }
-        : null,
-    );
+  useEffect(() => {
+    if (!open || !floorId) return;
+    const controller = new AbortController();
+    setPicked(initialX && initialY ? { x: Number(initialX), y: Number(initialY) } : null);
     setModelUrl(null);
-    fetchFloorScene(floorId)
-      .then((scene) => setModelUrl(resolveModelUrl(floorNumber, scene.floor.modelAsset?.url ?? null)))
-      .catch(() => setModelUrl(null));
-  }
+    setLoadError(false);
+    fetchFloorScene(floorId, controller.signal)
+      .then((scene) => {
+        if (controller.signal.aborted) return;
+        const url = resolveModelUrl(floorNumber, scene.floor.modelAsset?.url ?? null);
+        setModelUrl(url);
+        setLoadError(!url);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadError(true);
+      });
+    return () => controller.abort();
+  }, [open, floorId, floorNumber, initialX, initialY]);
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
@@ -97,7 +109,7 @@ export default function StorePositionPicker({
   };
 
   return (
-    <Modal open={open} title="Позиция магазина на карте" onClose={onClose}>
+    <Modal open={open} title={title} onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <p className={styles.muted}>
           Кликните по полу этажа, чтобы поставить маркер. Координаты плана 900×600.
@@ -115,7 +127,16 @@ export default function StorePositionPicker({
                 <planeGeometry args={[PLAN_W, PLAN_H]} />
                 <meshBasicMaterial transparent opacity={0} depthWrite={false} />
               </mesh>
-              {picked ? (
+              {referenceMarkers.map(({ id, x, y, content }) => (
+                <Html key={id} center position={planToScene(x, y, 14)} zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}>
+                  {content}
+                </Html>
+              ))}
+              {picked && marker ? (
+                <Html center position={planToScene(picked.x, picked.y, 14)} zIndexRange={[32, 32]} style={{ pointerEvents: 'none' }}>
+                  {marker}
+                </Html>
+              ) : picked ? (
                 <mesh position={planToScene(picked.x, picked.y, 14)}>
                   <sphereGeometry args={[6, 16, 16]} />
                   <meshStandardMaterial color="#22c55e" emissive="#22c55e" emissiveIntensity={0.6} />
@@ -132,7 +153,7 @@ export default function StorePositionPicker({
               />
             </Canvas>
           ) : (
-            <div className={styles.loading}>Загрузка модели этажа…</div>
+            <div className={styles.loading}>{loadError ? 'Не удалось загрузить модель этажа.' : 'Загрузка модели этажа…'}</div>
           )}
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>

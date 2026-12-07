@@ -1,7 +1,6 @@
 import { useMemo, useState, lazy, Suspense } from 'react';
 import React from 'react';
 import { fetchCategories, fetchStores } from '@api/categories';
-import { fetchFloors } from '@api/floors';
 import { fetchFileAssets, uploadFileAsset, resolveAssetUrl } from '@api/fileAssets';
 import {
   fetchAdminPromotions,
@@ -20,6 +19,7 @@ import {
   deleteAdminStore,
   deleteAdminTenant,
   fetchAdminCategories,
+  fetchAdminFloors,
   fetchAdminStores,
   fetchAdminTenants,
   updateAdminCategory,
@@ -63,6 +63,7 @@ import { AdminErrorBoundary } from '@components/admin/AdminErrorBoundary';
 import styles from '@styles/AdminPage.module.css';
 import { rankByTrigram } from '@utils/trigram';
 
+const InfrastructureIconsTab = lazy(() => import('@components/admin/InfrastructureIconsTab'));
 const RouteAdminPanel = lazy(() => import('@components/route-editor/RouteAdminPanel'));
 const PromotionsTab = lazy(() => import('@components/admin/PromotionsTab'));
 const RouteSharePreview = lazy(() => import('./RouteSharePreview'));
@@ -84,7 +85,7 @@ const emptyPromotionForm: CreatePromotionInput & { id?: string | null } = {
   metadata: null,
 };
 
-type Tab = 'categories' | 'stores' | 'tenants' | 'routes' | 'mobile' | 'banners' | 'statistics' | 'promotions';
+type Tab = 'categories' | 'stores' | 'tenants' | 'routes' | 'icons' | 'mobile' | 'banners' | 'statistics' | 'promotions';
 
 type AdminIconName = 'grid' | 'store' | 'users' | 'route' | 'phone' | 'image' | 'pin' | 'chart' | 'tag';
 
@@ -93,6 +94,7 @@ const SECTION_INFO: Record<Tab, { title: string; description: string; icon: Admi
   stores: { title: 'Магазины', description: 'Карточки, расположение, медиа и часы работы.', icon: 'store' },
   tenants: { title: 'Арендаторы', description: 'Контакты и данные компаний торгового центра.', icon: 'users' },
   routes: { title: 'Маршруты', description: 'Точки, рёбра и переходы между этажами.', icon: 'route' },
+  icons: { title: 'Иконки на карте', description: 'Лифты, лестницы, эскалаторы и туалеты на плане этажей.', icon: 'pin' },
   mobile: { title: 'QR-страница', description: 'Мобильная карта для посетителей GreenMall.', icon: 'phone' },
   banners: { title: 'Баннеры', description: 'Рекламные изображения, форматы и расписание.', icon: 'image' },
   statistics: { title: 'Аналитика', description: 'Использование навигации и ключевые показатели.', icon: 'chart' },
@@ -102,7 +104,7 @@ const SECTION_INFO: Record<Tab, { title: string; description: string; icon: Admi
 const NAV_GROUPS: Array<{ label: string; items: Tab[] }> = [
   { label: 'Каталог', items: ['stores', 'categories', 'tenants'] },
   { label: 'Контент', items: ['banners', 'promotions'] },
-  { label: 'Навигация', items: ['routes', 'mobile'] },
+  { label: 'Навигация', items: ['routes', 'icons', 'mobile'] },
   { label: 'Отчёты', items: ['statistics'] },
 ];
 
@@ -196,7 +198,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       const [cats, storesList, floorsList, tenantsList, assets, promotionsList] = await Promise.all([
         fetchAdminCategories(),
         fetchAdminStores(),
-        fetchFloors(),
+        fetchAdminFloors(),
         fetchAdminTenants(),
         fetchFileAssets(),
         fetchAdminPromotions(),
@@ -862,6 +864,12 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
             <RouteAdminPanel />
           </Suspense>
             </AdminErrorBoundary>
+      ) : tab === 'icons' ? (
+        <AdminErrorBoundary>
+          <Suspense fallback={<div className={styles.loading}>Загрузка редактора…</div>}>
+            <InfrastructureIconsTab floors={floors} stores={stores} />
+          </Suspense>
+        </AdminErrorBoundary>
       ) : tab === 'mobile' ? (
         <Suspense fallback={<div className={styles.loading}>Загрузка QR-страницы…</div>}>
           <RouteSharePreview />
