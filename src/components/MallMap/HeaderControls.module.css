@@ -4,10 +4,13 @@
 .controls .time { font-size: 20px; }
 .controls .date { font-size: 14px; }
 .controls .language {
-  min-height: 48px;
-  min-width: 48px;
-  padding: 6px;
-  justify-content: center;
+    min-height: 48px;
+    min-width: 48px;
+    padding: 6px;
+    justify-content: center;
+    display: flex;
+    flex-direction: column;
+
 }
 .controls .icon { height: 36px; width: 36px; }
 
