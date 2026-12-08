@@ -170,6 +170,7 @@ export function SceneCanvas({
   evacuationStairs,
   panelMarkers = [],
   onEvacuationRouteStart,
+  routeAnimationPaused = false,
   controlsRef,
   controlsEnabled,
   cameraConfig,
@@ -200,6 +201,7 @@ export function SceneCanvas({
   evacuationStairs?: ApiRouteNode[];
   panelMarkers?: ApiRouteNode[];
   onEvacuationRouteStart?: () => void;
+  routeAnimationPaused?: boolean;
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
   controlsEnabled: boolean;
   cameraConfig: CameraConfig;
@@ -254,6 +256,7 @@ export function SceneCanvas({
       evacuationStairs={evacuationStairs}
       panelMarkers={panelMarkers}
       onEvacuationRouteStart={onEvacuationRouteStart}
+      routeAnimationPaused={routeAnimationPaused}
       textures={textures}
     />
   ) : null;
@@ -266,6 +269,7 @@ export function SceneCanvas({
       activeFloor={activeFloor}
       upwardShaft={null}
       debug={debug}
+      routeAnimationPaused={routeAnimationPaused}
     />
   ) : null;
 

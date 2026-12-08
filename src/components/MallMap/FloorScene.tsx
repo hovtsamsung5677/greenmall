@@ -292,6 +292,7 @@ export function AnimatedRouteLine({
   dashSize = 1.4,
   color = ROUTE_COLOR,
   casingColor = ROUTE_CASING_COLOR,
+  pausedRef,
 }: {
   points: [number, number, number][];
   onComplete?: () => void;
@@ -299,6 +300,7 @@ export function AnimatedRouteLine({
   dashSize?: number;
   color?: string;
   casingColor?: string;
+  pausedRef?: React.RefObject<boolean>;
 }) {
   const markerRef = useRef<Group>(null);
   const traveledDistance = useRef(0);
@@ -313,7 +315,8 @@ export function AnimatedRouteLine({
 
   const vectors = useMemo(
     () => points.map((p) => new Vector3(p[0], p[1], p[2])),
-    [points],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pointsKey],
   );
 
   const totalLength = useMemo(() => polylineLength(vectors), [vectors]);
@@ -353,6 +356,27 @@ export function AnimatedRouteLine({
   useFrame((state, delta) => {
     if (!tube) return;
 
+    // После завершения сегмента фиксируем линию и маркер (без пульсации),
+    // чтобы при переходе между этажами анимация маршрута действительно останавливалась.
+    if (completedRef.current) {
+      tube.core.geometry.setDrawRange(0, tube.totalIndices);
+      tube.casing.geometry.setDrawRange(0, tube.totalIndices);
+      const lineMaterial = tube.core.material;
+      if (lineMaterial instanceof MeshStandardMaterial) {
+        lineMaterial.emissiveIntensity = 0.72;
+      }
+      if (markerRef.current) {
+        markerRef.current.position.copy(tube.curve.getPointAt(1));
+        markerRef.current.scale.setScalar(1);
+      }
+      return;
+    }
+
+    // Внешняя пауза (например, переход между этажами).
+    if (pausedRef?.current) {
+      return;
+    }
+
     // Лёгкое дыхание свечения продолжается после построения маршрута.
     const lineMaterial = tube.core.material;
     if (lineMaterial instanceof MeshStandardMaterial) {
@@ -387,6 +411,13 @@ export function AnimatedRouteLine({
     }
 
     if (progress >= 1 && !completedRef.current) {
+      // Фиксируем конечное состояние до переключения на переход между этажами.
+      tube.core.geometry.setDrawRange(0, tube.totalIndices);
+      tube.casing.geometry.setDrawRange(0, tube.totalIndices);
+      if (markerRef.current) {
+        markerRef.current.position.copy(tube.curve.getPointAt(1));
+        markerRef.current.scale.setScalar(1);
+      }
       completedRef.current = true;
       onComplete?.();
     }
@@ -604,6 +635,7 @@ export function FloorScene({
   evacuationStairs = [],
   panelMarkers = [],
   onEvacuationRouteStart,
+  routeAnimationPaused = false,
 }: {
   gltf: GLTF;
   groupRef?: React.RefObject<Group | null>;
@@ -621,8 +653,11 @@ export function FloorScene({
   evacuationStairs?: ApiRouteNode[];
   panelMarkers?: ApiRouteNode[];
   onEvacuationRouteStart?: () => void;
+  routeAnimationPaused?: boolean;
 }) {
   const scene = useMemo(() => gltf.scene.clone(true), [gltf]);
+  const routeAnimationPausedRef = useRef(routeAnimationPaused);
+  routeAnimationPausedRef.current = routeAnimationPaused;
 
   const meshByName = useMemo(() => {
     const map = new Map<string, THREE.Mesh[]>();
@@ -892,7 +927,7 @@ export function FloorScene({
 
     return (
       <group>
-        <AnimatedRouteLine points={points} onComplete={handleComplete} />
+        <AnimatedRouteLine points={points} onComplete={handleComplete} pausedRef={routeAnimationPausedRef} />
         <mesh position={start}>
           <sphereGeometry args={[3, 16, 16]} />
           <meshStandardMaterial color="#F59E0B" emissive="#F59E0B" emissiveIntensity={0.6} />
@@ -932,10 +967,10 @@ export function FloorScene({
           <primitive object={scene} />
         </group>
       </group>
-{metrics?.width === 900 && metrics?.height === 600 && (
+{metrics?.width === 900 && metrics?.height === 600 && !routeAnimationPaused && (
   <InfrastructureLayer floor={activeFloor} elevation={modelWorldSize.y / 2 + 1.5} stores={stores} selectedStoreId={selectedStoreId} onStoreClick={onStoreClick} />
 )}
-{metrics?.width === 900 && metrics?.height === 600 && stores.length > 0 && (
+{metrics?.width === 900 && metrics?.height === 600 && stores.length > 0 && !routeAnimationPaused && (
   <StoreLabelLayer stores={stores} floor={activeFloor} elevation={modelWorldSize.y / 2 + 1} onStoreClick={onStoreClick} selectedStoreId={selectedStoreId} />
 )}
       {routeOverlay || shaft || panelMarkers.length > 0 || evacuationStairMarkers.length > 0 ? (

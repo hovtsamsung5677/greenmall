@@ -18,6 +18,7 @@ function easeInOutQuint(t: number): number {
 
 const CAMERA_IN_RATIO = 0.28;
 const CAMERA_OUT_RATIO = 0.28;
+const NEXT_FLOOR_DELAY_SEC = 1.0;
 
 export interface FloorStackStageProps {
   current: React.ReactNode;
@@ -55,17 +56,22 @@ export default function FloorStackStage({
   const finished = useRef(false);
   const wasActive = useRef(false);
   const dampingBeforeTransfer = useRef<boolean | null>(null);
+  const angleLimitsBeforeTransfer = useRef<{
+    minPolarAngle: number;
+    maxPolarAngle: number;
+    minAzimuthAngle: number;
+    maxAzimuthAngle: number;
+  } | null>(null);
   const startCameraPosition = useRef(new THREE.Vector3(0, CAMERA_HEIGHT_DEFAULT, 0.001));
   const startCameraTarget = useRef(new THREE.Vector3(0, 0, 0));
 
   const isUp = direction === 'up';
   const endCamera = normalCameraPosition ?? [0, CAMERA_HEIGHT_DEFAULT, 0.001];
 
-  // Keep the camera on the same azimuth as the initial top view (positive Z).
-  // Top view = 0° (camera straight above, looking down). For the transfer we
-  // tilt to a full 90° profile: camera at target height (Y≈0) and far along Z,
-  // so it looks horizontally at the floors passing each other.
-  const sidePos = new THREE.Vector3(0, gap * 0.02, gap * 6.5);
+  // Профильный вид: камера уходит вбок и чуть выше центра этажей, чтобы было
+  // видно ребро/толщину карты и вертикальный разнос этажей во время перехода.
+  // Дистанция уменьшена, чтобы карта была ближе в момент перехода.
+  const sidePos = new THREE.Vector3(0, gap * 0.2, gap * 1);
   // Keep the stacked pair centred while the floors pass each other. Targeting
   // +/- gap/2 made the camera drift toward one floor and then snap back.
   const sideTarget = new THREE.Vector3(0, 0, 0);
@@ -86,30 +92,51 @@ export default function FloorStackStage({
     if (active && !wasActive.current) {
       elapsed.current = 0;
       finished.current = false;
+      upcoming.visible = false;
       if (controls?.object) {
         startCameraPosition.current.copy(controls.object.position);
         startCameraTarget.current.copy(controls.target);
       }
       if (controls) {
         dampingBeforeTransfer.current = Boolean(controls.enableDamping);
+        angleLimitsBeforeTransfer.current = {
+          minPolarAngle: controls.minPolarAngle,
+          maxPolarAngle: controls.maxPolarAngle,
+          minAzimuthAngle: controls.minAzimuthAngle,
+          maxAzimuthAngle: controls.maxAzimuthAngle,
+        };
         controls.enabled = false;
-        // OrbitControls damping fights direct camera interpolation and creates
-        // a small wobble at the start/end of the transfer.
+        // OrbitControls damping/angle clamps fight direct camera interpolation
+        // during the transfer and prevent the intended profile view.
         controls.enableDamping = false;
+        controls.minPolarAngle = 0;
+        controls.maxPolarAngle = Math.PI;
+        controls.minAzimuthAngle = -Infinity;
+        controls.maxAzimuthAngle = Infinity;
         controls.update();
       }
-    } else if (!active && wasActive.current && controls) {
-      controls.target.copy(normalTarget);
-      if (controls.object) {
-        controls.object.position.copy(normalPos);
-        controls.object.updateProjectionMatrix();
+    } else if (!active && wasActive.current) {
+      upcoming.visible = true;
+      if (controls) {
+        controls.target.copy(normalTarget);
+        if (controls.object) {
+          controls.object.position.copy(normalPos);
+          controls.object.updateProjectionMatrix();
+        }
+        controls.enabled = true;
+        if (dampingBeforeTransfer.current !== null) {
+          controls.enableDamping = dampingBeforeTransfer.current;
+        }
+        if (angleLimitsBeforeTransfer.current) {
+          controls.minPolarAngle = angleLimitsBeforeTransfer.current.minPolarAngle;
+          controls.maxPolarAngle = angleLimitsBeforeTransfer.current.maxPolarAngle;
+          controls.minAzimuthAngle = angleLimitsBeforeTransfer.current.minAzimuthAngle;
+          controls.maxAzimuthAngle = angleLimitsBeforeTransfer.current.maxAzimuthAngle;
+        }
+        dampingBeforeTransfer.current = null;
+        angleLimitsBeforeTransfer.current = null;
+        controls.update();
       }
-      controls.enabled = true;
-      if (dampingBeforeTransfer.current !== null) {
-        controls.enableDamping = dampingBeforeTransfer.current;
-      }
-      dampingBeforeTransfer.current = null;
-      controls.update();
     }
 
     wasActive.current = active;
@@ -123,6 +150,10 @@ export default function FloorStackStage({
     elapsed.current = Math.min(Math.max(0, duration), elapsed.current + Math.min(delta, 0.05));
     const t = duration > 0 ? elapsed.current / duration : 1;
     const controls = controlsRef?.current;
+
+    // Целевой этаж показываем с задержкой, чтобы в первые секунды перехода
+    // не было видно "следующий" этаж поверх/вместо текущего.
+    upcoming.visible = elapsed.current >= NEXT_FLOOR_DELAY_SEC;
 
     // Camera moves to a profile view, holds while the route travels between
     // levels, then eases back to the exact top view used by the target floor.

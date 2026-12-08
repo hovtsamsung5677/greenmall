@@ -252,12 +252,12 @@ export default function MallMap({
     return resolveModelUrl(nextFloorNumber, nextSceneQuery.data?.floor.modelAsset?.url ?? null);
   }, [nextFloorNumber, nextSceneQuery.data]);
 
-  const { gltf: nextGltf } = useCachedGLTF(nextModelUrl);
+  const { gltf: nextGltf, loading: nextGltfLoading, error: nextGltfError } = useCachedGLTF(nextModelUrl);
 
   // Геометрия перехода: вертикальная шахта от конца линии текущего этажа
   // к началу линии следующего.
   const transferPlan = useMemo(() => {
-    if (transferTarget == null || !activeRoute) return null;
+    if (transferTarget == null) return null;
     const direction = transferTarget > activeFloor ? 'up' : 'down';
 
     const fromFloorData = floors.find((f) => f.number === activeFloor);
@@ -273,12 +273,6 @@ export default function MallMap({
       height: toFloorData.height ?? 600,
     };
 
-    const fromSegment = getRouteSegment(activeRoute, routeSegmentIndex);
-    const toSegment = getRouteSegment(activeRoute, routeSegmentIndex + 1);
-    const fromPoint = fromSegment?.points[fromSegment.points.length - 1];
-    const toPoint = toSegment?.points[0];
-    if (!fromPoint || !toPoint) return null;
-
     const gap =
       Math.max(
         fromMetrics.width,
@@ -287,14 +281,23 @@ export default function MallMap({
         toMetrics.height,
       ) * FLOOR_GAP_RATIO;
 
-    const shaft: UpwardShaft = {
-      fromPoint: makePlanToScene(fromMetrics)(fromPoint),
-      toPoint: makePlanToScene(toMetrics)(toPoint),
-      gap,
-      direction,
-      duration: TRANSFER_DURATION * 0.6,
-      delay: TRANSFER_DURATION * 0.2,
-    };
+    // Шахта (вертикальная линия лифта) опциональна: если точек сегментов нет,
+    // всё равно проигрываем сам переход камеры/этажей.
+    let shaft: UpwardShaft | null = null;
+    const fromSegment = getRouteSegment(activeRoute, routeSegmentIndex);
+    const toSegment = getRouteSegment(activeRoute, routeSegmentIndex + 1);
+    const fromPoint = fromSegment?.points[fromSegment.points.length - 1];
+    const toPoint = toSegment?.points[0];
+    if (fromPoint && toPoint) {
+      shaft = {
+        fromPoint: makePlanToScene(fromMetrics)(fromPoint),
+        toPoint: makePlanToScene(toMetrics)(toPoint),
+        gap,
+        direction,
+        duration: TRANSFER_DURATION * 0.6,
+        delay: TRANSFER_DURATION * 0.2,
+      };
+    }
 
     return { gap, nextMetrics: toMetrics, shaft, direction };
   }, [transferTarget, activeFloor, floors, activeRoute, routeSegmentIndex]);
@@ -313,10 +316,16 @@ export default function MallMap({
   }, [transferPlan, nextGltf, transferTarget]);
 
   function handleReachTransfer(nextFloor: number) {
-    // Мгновенный переход между этажами без анимации.
-    setTransferTarget(null);
-    setActiveFloor(nextFloor);
-    setRouteSegmentIndex((index) => index + 1);
+    // Стопаем анимацию маршрута (сегмент уже дорисован) и запускаем
+    // анимацию перехода: камера уходит в боковой вид, этажи «уезжают» по
+    // вертикали, затем камера возвращается в вид сверху на целевом этаже.
+    // Продолжение маршрута произойдёт в handleTransferComplete.
+    if (transferTarget != null) return;
+    if (nextFloor === activeFloor) {
+      setRouteSegmentIndex((index) => index + 1);
+      return;
+    }
+    setTransferTarget(nextFloor);
   }
 
   function handleTransferComplete() {
@@ -345,11 +354,18 @@ export default function MallMap({
     window.history.replaceState({}, '', `${url.pathname}?${url.searchParams.toString()}`);
   }, [activeFloor]);
 
-  // Страховка: если следующая модель так и не загрузилась или в маршруте нет
-  // сегмента целевого этажа, переход не запустится — тогда просто меняем этаж
-  // без анимации, чтобы посетитель не остался намертво на текущем.
+  // Страховка: если следующую модель не удалось загрузить (или её URL не
+  // определился), анимированный переход не стартует — тогда просто меняем этаж
+  // без анимации, чтобы посетитель не остался намертво на текущем. Пока модель
+  // грузится — ждём дольше, чтобы переход всё-таки проигрался.
   useEffect(() => {
     if (transferTarget == null || transfer) return;
+
+    const noModelUrl = nextModelUrl == null;
+    const loadFailed = Boolean(nextGltfError);
+    const canWaitForLoad = !noModelUrl && !loadFailed && nextGltfLoading;
+    const timeoutMs = canWaitForLoad ? 30000 : 1500;
+
     const timer = setTimeout(() => {
       const target = transferTarget;
       setTransferTarget(null);
@@ -357,9 +373,9 @@ export default function MallMap({
         setActiveFloor(target);
         setRouteSegmentIndex((index) => index + 1);
       }
-    }, TRANSFER_DURATION * 1000);
+    }, timeoutMs);
     return () => clearTimeout(timer);
-  }, [transferTarget, transfer]);
+  }, [transferTarget, transfer, nextModelUrl, nextGltfError, nextGltfLoading]);
 
   // ---------- построение маршрута ----------
 
@@ -640,7 +656,8 @@ export default function MallMap({
           routeSegmentIndex={routeSegmentIndex}
           activeFloor={activeFloor}
           transfer={transfer}
-          shaft={transfer ? transferPlan?.shaft ?? null : null}
+          shaft={null}
+          routeAnimationPaused={transferTarget != null}
           onReachTransfer={handleReachTransfer}
           onTransferComplete={handleTransferComplete}
           evacuationStairs={evacuationStairs}
