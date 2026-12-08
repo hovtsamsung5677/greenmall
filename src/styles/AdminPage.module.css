@@ -1359,6 +1359,51 @@ select.input:focus {
   .statsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+@media (max-width: 768px) {
+  .header { padding: 16px 18px; gap: 14px; }
+  .content { padding: 16px 16px 28px; }
+  .panel { padding: 16px; }
+  .heading { font-size: 22px; }
+  .layout { grid-template-columns: 1fr; }
+  .fullWidth { grid-column: 1; }
+  .analyticsGrid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 425px) {
+  .header { padding: 14px 12px; }
+  .heading { font-size: 18px; }
+  .content { padding: 12px 10px 20px; }
+  .panel { padding: 14px; border-radius: 10px; }
+  .loginCard { padding: 18px 16px; }
+  .loginIntro h2 { font-size: 18px; }
+  .loginPage { padding: 12px; }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .header { padding: 18px 20px; }
+  .content { padding: 18px 20px 30px; }
+  .layout { grid-template-columns: 1fr; }
+  .fullWidth { grid-column: 1; }
+  .statsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1025px) and (max-width: 1440px) {
+  .layout { grid-template-columns: minmax(340px, 0.95fr) minmax(380px, 1.05fr); }
+}
+
+@media (min-width: 2560px) {
+  .header { padding: 24px 40px; min-height: 100px; }
+  .content { padding: 28px 40px 48px; }
+  .heading { font-size: 34px; }
+  .panel { padding: 24px; }
+  .loginCard { width: min(100%, 480px); padding: 36px 32px; }
+}
+
 @media (max-width: 620px) {
   .page { height: auto; min-height: 100dvh; overflow: visible; }
   .sidebar { position: sticky; top: 0; padding: 0 12px; }

@@ -83,3 +83,21 @@
   font-size: 12px;
   color: var(--muted, #64748b);
 }
+
+@media (max-width: 425px) {
+  .toolbar { gap: 6px; padding: 6px; }
+  .iconBtn { width: 32px; height: 32px; }
+  .select { font-size: 12px; padding: 5px 6px; max-width: 100%; }
+  .hint { width: 100%; font-size: 11px; }
+}
+
+@media (min-width: 426px) and (max-width: 768px) {
+  .toolbar { gap: 6px; }
+  .select { max-width: 100%; }
+}
+
+@media (min-width: 2560px) {
+  .iconBtn { width: 42px; height: 42px; }
+  .iconBtn svg { width: 22px; height: 22px; }
+  .select, .hint { font-size: 15px; }
+}

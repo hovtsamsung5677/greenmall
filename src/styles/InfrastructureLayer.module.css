@@ -45,3 +45,12 @@
 }
 .marker:hover .tooltip, .marker:focus-visible .tooltip { display: block; }
 .marker:focus-visible { outline: 2px solid #557135; outline-offset: 2px; }
+
+@media (max-width: 425px) {
+  .tooltip { font-size: 10px; }
+  .number { min-width: 16px; height: 16px; font-size: 10px; line-height: 16px; }
+}
+
+@media (min-width: 2560px) {
+  .tooltip { font-size: 13px; padding: 4px 8px; }
+}

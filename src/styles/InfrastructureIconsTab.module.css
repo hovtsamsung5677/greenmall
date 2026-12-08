@@ -272,7 +272,7 @@
 }
 .emptyGlyph { font-size: 38px; opacity: 0.45; }
 
-@media (max-width: 620px) {
+@media (max-width: 768px) {
   .toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
 
   .floorField { width: 100%; }
@@ -282,7 +282,24 @@
   .search { min-width: 0; max-width: none; width: 100%; }
   .count { order: -1; width: 100%; text-align: left; margin-bottom: 4px; }
   .row { flex-direction: column; align-items: flex-start; gap: 10px; }
-  .rowActions { width: 100%; justify-content: flex-start; }
-  .meta { width: 100%; justify-content: space-between; }
+  .rowActions { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
+  .meta { width: 100%; justify-content: space-between; flex-wrap: wrap; }
   .confirmText { margin-right: 8px; }
+}
+
+@media (max-width: 425px) {
+  .form, .row { padding: 10px; }
+  .glyph { width: 30px; height: 30px; }
+  .name strong { font-size: 12px; }
+  .deleteBtn { padding: 10px; }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .row { gap: 10px; padding: 10px 12px; }
+}
+
+@media (min-width: 2560px) {
+  .name strong { font-size: 16px; }
+  .meta { font-size: 13px; }
+  .row { padding: 14px 18px; }
 }

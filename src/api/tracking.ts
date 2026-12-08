@@ -132,9 +132,9 @@ export function trackMobileOpenedSource(): void {
   });
 }
 
-/** Панель: маршрут до магазина построен. Панель обязательна для source=PANEL. */
+/** Панель/киоск: маршрут до магазина построен. */
 export function trackRouteBuilt(
-  panelId: string,
+  panelId: string | null,
   storeId: string | null,
   payload?: Record<string, unknown>,
 ): void {
@@ -142,8 +142,8 @@ export function trackRouteBuilt(
     type: 'ROUTE_BUILT',
     source: 'PANEL',
     sessionId: getSessionId(),
-    panelId,
-    storeId,
+    ...(panelId ? { panelId } : {}),
+    ...(storeId ? { storeId } : {}),
     ...(payload ? { payload } : {}),
   });
 }

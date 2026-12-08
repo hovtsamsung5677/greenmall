@@ -402,15 +402,20 @@ export default function MallMap({
       });
       setActiveRoute(route);
       const routePanel = await fetchPanelByRouteNode(startNode.id).catch(() => null);
-      if (routePanel?.id) {
-        trackPanelUsed(routePanel.id);
-        trackRouteBuilt(routePanel.id, route.targetStore?.id ?? null, {
-          fromNodeId: startNode.id,
-          storeSlug,
-          totalDistance: route.totalDistance,
-          instructionsCount: route.instructions.length,
-        });
+      const resolvedPanelId = routePanel?.id ?? panelId ?? null;
+      const resolvedStoreId =
+        route.targetStore?.id ??
+        allStores.find((store) => store.slug === storeSlug)?.id ??
+        null;
+      if (resolvedPanelId) {
+        trackPanelUsed(resolvedPanelId);
       }
+      trackRouteBuilt(resolvedPanelId, resolvedStoreId, {
+        fromNodeId: startNode.id,
+        storeSlug,
+        totalDistance: route.totalDistance,
+        instructionsCount: route.instructions.length,
+      });
     } catch (err) {
       console.log('[MallMap] buildRouteToStore failed', err);
       setActiveRoute(null);
@@ -469,6 +474,19 @@ export default function MallMap({
       setTransferTarget(null);
       setRouteSegmentIndex(0);
       setActiveFloor(route.segments?.[0]?.floorNumber ?? activeFloor);
+
+      const resolvedPanelId = panelId ?? null;
+      if (resolvedPanelId) {
+        trackPanelUsed(resolvedPanelId);
+      }
+      trackRouteBuilt(resolvedPanelId, toStoreId, {
+        fromStoreId,
+        toStoreId,
+        mode: 'store-to-store',
+        totalDistance: route.totalDistance,
+        instructionsCount: route.instructions.length,
+      });
+
       setRouteBetweenFromStoreId(null);
       setRouteBetweenToStoreId(null);
     } catch (err) {

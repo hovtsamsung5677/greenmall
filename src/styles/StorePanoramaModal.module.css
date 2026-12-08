@@ -64,3 +64,20 @@
   background: #111;
   pointer-events: auto;
 }
+
+@media (max-width: 425px) {
+  .header { padding: max(12px, env(safe-area-inset-top)) 12px 12px 12px; gap: 12px; }
+  .header strong { font-size: 18px; }
+  .header span { font-size: 12px; }
+  .closeButton { width: 42px; height: 42px; font-size: 28px; right: 12px; }
+}
+
+@media (min-width: 426px) and (max-width: 768px) {
+  .closeButton { width: 46px; height: 46px; }
+}
+
+@media (min-width: 2560px) {
+  .header strong { font-size: 34px; }
+  .header span { font-size: 18px; }
+  .closeButton { width: 64px; height: 64px; font-size: 40px; }
+}

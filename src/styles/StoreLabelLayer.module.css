@@ -69,3 +69,11 @@
 .marker:not([data-label='true']) .name { display: none; }
 .marker:hover .name, .marker:focus-visible .name { display: -webkit-box; background: #fffffff2; border-radius: 3px; }
 .marker:focus-visible { outline: 2px solid #187a32; outline-offset: 3px; border-radius: 4px; }
+
+@media (max-width: 425px) {
+  .name { width: min(var(--store-label-width, 140px), 110px); font-size: 10px; line-height: 12px; }
+}
+
+@media (min-width: 2560px) {
+  .name { width: min(var(--store-label-width, 140px), 180px); font-size: 13px; line-height: 16px; }
+}

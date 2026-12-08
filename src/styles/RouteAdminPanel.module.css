@@ -327,3 +327,30 @@
     font-size: calc(14px * var(--k-admin));
   }
 }
+
+@media (max-width: 425px) {
+  .toolbar { gap: 8px; }
+  .select, .input { font-size: 12px; }
+  .modeBtn { padding: 7px 10px; font-size: 12px; }
+  .canvasWrap { min-height: 260px; }
+  .sideBlock { padding: 8px; }
+}
+
+@media (max-width: 768px) {
+  .toolbar { flex-direction: column; align-items: stretch; }
+  .modes { flex-wrap: wrap; }
+  .body { grid-template-columns: 1fr; }
+  .hint { align-self: flex-start; }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .body { grid-template-columns: 1fr; }
+  .canvasWrap { min-height: 340px; }
+}
+
+@media (min-width: 2560px) {
+  .field, .hint { font-size: 15px; }
+  .select, .input, .modeBtn { font-size: 16px; }
+  .sideTitle { font-size: 16px; }
+  .listItem { font-size: 15px; }
+}

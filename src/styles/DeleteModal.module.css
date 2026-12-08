@@ -137,3 +137,22 @@
   color: #404741;
   background: #fff;
 }
+
+@media (max-width: 425px) {
+  .modalOverlay { padding: 16px 12px; }
+  .modal { width: 100%; max-height: calc(100dvh - 32px); }
+  .modalHeader { padding: 16px; }
+  .modalFooter { padding: 14px 16px; }
+  .modalTitle { font-size: 16px; }
+}
+
+@media (min-width: 426px) and (max-width: 768px) {
+  .modalOverlay { padding: 24px 16px; }
+  .modal { width: min(100%, 420px); }
+}
+
+@media (min-width: 2560px) {
+  .modal { width: min(100%, 520px); }
+  .modalTitle { font-size: 22px; }
+  .smallBtn, .dangerBtn { font-size: 14px; min-height: 44px; }
+}
