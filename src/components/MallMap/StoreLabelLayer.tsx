@@ -6,7 +6,7 @@ import type { ApiStore } from '@api/types';
 import { boxesOverlap, labelCenter, projectedClearance, type LabelBox } from './firstFloorStoreLabels';
 import { STORE_LABELS_BY_FLOOR } from './storeLabelPlacements';
 import { useInfrastructureIcons } from '@api/infrastructureIcons';
-import styles from './StoreLabelLayer.module.css';
+import styles from '@styles/StoreLabelLayer.module.css';
 
 /** URL иконки магазина: загруженный файл категории/магазина либо пусто. */
 function storeIconUrl(store: ApiStore): string | null {

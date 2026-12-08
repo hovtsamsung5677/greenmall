@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
+import { Plane, Raycaster, Vector2, Vector3 } from 'three';
 import type { Group } from 'three';
 import { FloorScene, type PlanMetrics } from '@pages/MallMap';
 import { useCachedGLTF } from '@components/MallMap/gltfCache';
@@ -52,6 +53,73 @@ function TopDownControls({
   return null;
 }
 
+function WheelZoom({
+  targetRef,
+  zoomRef,
+  setZoom,
+  minZoom = 0.4,
+  maxZoom = 3,
+}: {
+  targetRef: React.RefObject<{ x: number; z: number }>;
+  zoomRef: React.MutableRefObject<number>;
+  setZoom: React.Dispatch<React.SetStateAction<number>>;
+  minZoom?: number;
+  maxZoom?: number;
+}) {
+  const { camera, gl } = useThree();
+
+  useEffect(() => {
+    const el = gl.domElement;
+    const raycaster = new Raycaster();
+    const pointer = new Vector2();
+    const ground = new Plane(new Vector3(0, 1, 0), 0);
+    const before = new Vector3();
+    const after = new Vector3();
+
+    const syncCamera = (zoom: number) => {
+      const height = MIN_HEIGHT + (MAX_HEIGHT - MIN_HEIGHT) * (zoom / 3);
+      camera.position.set(targetRef.current.x, height, targetRef.current.z);
+      camera.up.set(0, 0, -1);
+      camera.lookAt(targetRef.current.x, 0, targetRef.current.z);
+      camera.updateMatrixWorld();
+      camera.updateProjectionMatrix();
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      syncCamera(zoomRef.current);
+      raycaster.setFromCamera(pointer, camera);
+      if (!raycaster.ray.intersectPlane(ground, before)) return;
+
+      const direction = e.deltaY < 0 ? 1 : -1;
+      const factor = e.ctrlKey ? 0.06 : 0.12;
+      const nextZoom = Math.min(maxZoom, Math.max(minZoom, +(zoomRef.current + direction * factor).toFixed(2)));
+      if (nextZoom === zoomRef.current) return;
+
+      syncCamera(nextZoom);
+      raycaster.setFromCamera(pointer, camera);
+      if (raycaster.ray.intersectPlane(ground, after)) {
+        targetRef.current.x += before.x - after.x;
+        targetRef.current.z += before.z - after.z;
+        syncCamera(nextZoom);
+      }
+
+      zoomRef.current = nextZoom;
+      setZoom(nextZoom);
+    };
+
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [camera, gl, targetRef, zoomRef, setZoom, minZoom, maxZoom]);
+
+  return null;
+}
+
 export interface SharedRouteSceneProps {
   route: ApiRouteToStoreResponse | null;
   phoneFrame?: boolean;
@@ -73,6 +141,7 @@ export default function SharedRouteScene({
   const [canvasError, setCanvasError] = useState(false);
   const modelGroupRef = useRef<Group | null>(null);
   const [zoom, setZoom] = useState<number>(2);
+  const zoomRef = useRef<number>(2);
   const targetRef = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
   const dragRef = useRef<{
     active: boolean;
@@ -148,7 +217,11 @@ export default function SharedRouteScene({
   }, [activeFloor, floors]);
 
   const handleZoom = (delta: number) => {
-    setZoom((prev) => Math.min(3, Math.max(0.4, +(prev + delta).toFixed(2))));
+    setZoom((prev) => {
+      const next = Math.min(3, Math.max(0.4, +(prev + delta).toFixed(2)));
+      zoomRef.current = next;
+      return next;
+    });
   };
 
   const retryFloors = () => {
@@ -161,6 +234,7 @@ export default function SharedRouteScene({
 
   const onPointerDown = (e: React.PointerEvent) => {
     dragRef.current = { active: true, lastX: e.clientX, lastY: e.clientY };
+    (e.currentTarget as HTMLElement).style.cursor = 'grabbing';
     (e.target as Element).setPointerCapture?.(e.pointerId);
   };
 
@@ -177,6 +251,7 @@ export default function SharedRouteScene({
 
   const endDrag = (e: React.PointerEvent) => {
     dragRef.current.active = false;
+    (e.currentTarget as HTMLElement).style.cursor = '';
     (e.target as Element).releasePointerCapture?.(e.pointerId);
   };
 
@@ -230,6 +305,7 @@ export default function SharedRouteScene({
             onReachTransfer={(nextFloor) => setActiveFloor(nextFloor)}
           />
           <TopDownControls zoom={zoom} targetRef={targetRef} />
+          <WheelZoom targetRef={targetRef} zoomRef={zoomRef} setZoom={setZoom} minZoom={0.4} maxZoom={3} />
         </Canvas>
       )}
     </>

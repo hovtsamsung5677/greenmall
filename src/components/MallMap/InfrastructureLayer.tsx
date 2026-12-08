@@ -5,7 +5,7 @@ import { Vector3 } from 'three';
 import { useInfrastructureIcons } from '@api/infrastructureIcons';
 import type { ApiStore } from '@api/types';
 import InfrastructureGlyph from './InfrastructureGlyph';
-import styles from './InfrastructureLayer.module.css';
+import styles from '@styles/InfrastructureLayer.module.css';
 
 // Мировой размер, который должен занимать значок. Пересчитывается в пиксели
 // каждый кадр (как у иконок магазинов), поэтому значок масштабируется с зумом.

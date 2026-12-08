@@ -29,6 +29,54 @@ export function makeCameraConfig(activeFloor: number): CameraConfig {
   };
 }
 
+function CursorStyleManager() {
+  const { gl } = useThree();
+
+  useEffect(() => {
+    const el = gl.domElement;
+    const container = (el.parentElement as HTMLElement) ?? el;
+    let dragging = false;
+
+    const setCursor = (value: string) => {
+      if (value) container.style.setProperty('cursor', value, 'important');
+      else container.style.removeProperty('cursor');
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      dragging = true;
+      if (e.button === 2) setCursor('crosshair');
+      else if (e.button === 0) setCursor('grabbing');
+      else if (e.button === 1) setCursor('ns-resize');
+    };
+
+    const resetCursor = () => {
+      dragging = false;
+      setCursor('');
+    };
+
+    const onPointerLeave = () => {
+      if (!dragging) resetCursor();
+    };
+
+    el.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointerup', resetCursor);
+    window.addEventListener('blur', resetCursor);
+    el.addEventListener('pointerleave', onPointerLeave);
+    el.addEventListener('pointercancel', resetCursor);
+
+    return () => {
+      el.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', resetCursor);
+      window.removeEventListener('blur', resetCursor);
+      el.removeEventListener('pointerleave', onPointerLeave);
+      el.removeEventListener('pointercancel', resetCursor);
+      resetCursor();
+    };
+  }, [gl]);
+
+  return null;
+}
+
 export function CameraController({
   activeFloor,
   controlsRef,
@@ -41,6 +89,22 @@ export function CameraController({
   zoom: number;
 }) {
   const { camera } = useThree();
+
+  // Зум колесом — к точке под курсором; +/- кнопки остаются зумом к центру (target).
+  useEffect(() => {
+    const apply = () => {
+      const controls = controlsRef.current;
+      if (!controls) return false;
+      // three-stdlib supports zoomToCursor; keep it on so wheel zoom anchors to pointer.
+      (controls as unknown as { zoomToCursor?: boolean }).zoomToCursor = true;
+      return true;
+    };
+    if (apply()) return;
+    const raf = requestAnimationFrame(() => {
+      apply();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [controlsRef, justOpened]);
 
   // 1) Первичный сброс камеры — только при justOpened.
   useEffect(() => {
@@ -278,6 +342,7 @@ export function SceneCanvas({
         justOpened={justOpened}
         zoom={zoom}
       />
+      <CursorStyleManager />
     </Canvas>
   );
 }

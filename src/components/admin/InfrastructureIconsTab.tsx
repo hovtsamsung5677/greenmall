@@ -17,7 +17,7 @@ import StorePositionPicker from './StorePositionPicker';
 import DeleteConfirmModal from './DeleteConfirmModal';
 import Modal from './Modal';
 import styles from '@styles/AdminPage.module.css';
-import iconStyles from './InfrastructureIconsTab.module.css';
+import iconStyles from '@styles/InfrastructureIconsTab.module.css';
 
 type Draft = Omit<InfrastructureIcon, 'x' | 'y'> & {
   position: { x: number; y: number } | null;

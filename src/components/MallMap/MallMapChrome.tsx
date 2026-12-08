@@ -2,9 +2,9 @@ import type { HeaderBanner } from '@api/headerBanners';
 import HeaderAdvertisement from './HeaderAdvertisement';
 import logoGreenMall from '@assets/icons/logo2.webp';
 import globeIcon from '@assets/icons/переводчик рус.svg';
-import qrStyles from './ShareMapButton.module.css';
+import qrStyles from '@styles/ShareMapButton.module.css';
 import styles from '@styles/MallMap.module.css';
-import headerStyles from './HeaderControls.module.css';
+import headerStyles from '@styles/HeaderControls.module.css';
 
 type Language = 'ru' | 'en';
 const WEEKDAYS = {

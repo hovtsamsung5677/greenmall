@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { ApiFloor } from '@api/types';
 import type { RouteEditorMode } from './RouteEditor3D';
-import styles from './RouteToolbar.module.css';
+import styles from '@styles/RouteToolbar.module.css';
 
 const GRID_STEP_OPTIONS = [5, 10, 25, 50] as const;
 
