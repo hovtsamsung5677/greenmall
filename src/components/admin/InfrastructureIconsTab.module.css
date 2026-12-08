@@ -2,21 +2,19 @@
   display: grid;
   gap: 12px;
 }
-.editor > label {
-  max-width: 280px;
-}
+/* Правило .editor > label удалено — селект этажа больше не прямой потомок .editor */
+
 .form, .row {
   padding: 14px;
   border: 1px solid var(--admin-line);
   border-radius: 10px;
 }
 .form {
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px 14px;
 }
 .actions {
   grid-column: 1 / -1;
-}
-.actions, .row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -26,28 +24,267 @@
   padding: 0;
   margin: 0;
   list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--admin-line);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-bottom: 1px solid #ecefec;
+  background: #fff;
+  transition: background-color 140ms ease;
+}
+.row:last-child { border-bottom: 0; }
+.row:hover { background: #fafbfa; }
+.rowActive {
+  background: var(--admin-brand-soft);
+  border-right: 3px solid var(--admin-brand-dark);
 }
 .name {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
   flex: 1;
-  gap: 3px;
-  min-width: 120px;
 }
+.name strong {
+  color: var(--admin-ink);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--admin-muted);
+}
+
+.coords {
+  font-variant-numeric: tabular-nums;
+}
+.storeTag { opacity: 0.8; }
+.rowActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.confirmText {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--admin-danger);
+  white-space: nowrap;
+  margin-right: 6px;
+}
+.deleteBtn {
+  border: 1px solid #e8c7c7;
+  color: var(--admin-danger);
+  background: #fffafa;
+  padding: 10px;
+  border-radius: 8px;
+}
+.deleteBtn:hover:not(:disabled) { border-color: #dca5a5; background: #fff2f2; cursor: pointer; }
+
 .glyph {
-  width: 30px;
-  height: 30px;
-  display: inline-flex;
-  box-sizing: border-box;
-  padding: 4px;
-  border-radius: 5px;
-  color: #557135;
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  border: 1.5px solid var(--admin-line-strong);
   background: #fff;
+  color: var(--admin-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 6px;
   flex-shrink: 0;
 }
 .glyph > svg, .glyph > img {
-  width: 100%;
-  height: 100%;
+  width: 20px;
+  height: 20px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--admin-line-strong);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--admin-muted);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 .picked {
   outline: 2px solid #557135;
+}
+.preview {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  border: 1px solid var(--admin-line-strong);
+  background: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+}
+.preview > svg, .preview > img {
+  width: 18px;
+  height: 18px;
+}
+.typeRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-bottom: 1px solid var(--admin-line);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+
+/* Селект этажа — компактный, выровнен по центру строки с поиском */
+.floorField {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  flex: 0 0 auto;
+}
+.floorLabel {
+  margin: 0;
+  white-space: nowrap;
+  color: var(--admin-muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+/* Повышенная специфичность, чтобы перебить width: 100% из styles.input */
+.floorField .floorSelect {
+  width: auto;
+  min-width: 130px;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 210px;
+  max-width: 340px;
+}
+
+.searchWrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #7e8781;
+  pointer-events: none; /* клики проходят в инпут */
+}
+
+/* padding-left перебивает styles.input через специфичность двух классов */
+.searchWrap .searchInput {
+  width: 100%;
+  padding-left: 30px; /* 10px отступ + 14px иконка + 6px зазор */
+}
+
+/* Скрываем нативный крестик браузера у input[type="search"] */
+.searchInput::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Для старых версий Edge/IE, если поддерживаете */
+.searchInput::-ms-clear {
+  display: none;
+}
+.searchIcon { color: #7e8781; }
+.clearBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--admin-line-strong);
+  border-radius: 6px;
+  color: #626a64;
+  background: #fff;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.clearBtn:hover { border-color: #bec5c0; color: var(--admin-ink); background: #f7f8f7; }
+.count {
+  flex: 0 0 auto;
+  color: var(--admin-muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+/* Подсказка про заблокированную смену этажа — теперь inline-элемент тулбара */
+.hint {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  color: var(--admin-muted);
+  font-size: 11px;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--admin-muted);
+}
+.emptyGlyph { font-size: 38px; opacity: 0.45; }
+
+@media (max-width: 620px) {
+  .toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
+
+  .floorField { width: 100%; }
+  .floorField .floorSelect { flex: 1 1 auto; min-width: 0; width: auto; }
+  .hint { width: 100%; white-space: normal; }
+
+  .search { min-width: 0; max-width: none; width: 100%; }
+  .count { order: -1; width: 100%; text-align: left; margin-bottom: 4px; }
+  .row { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .rowActions { width: 100%; justify-content: flex-start; }
+  .meta { width: 100%; justify-content: space-between; }
+  .confirmText { margin-right: 8px; }
 }

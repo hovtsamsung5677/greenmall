@@ -8,6 +8,13 @@ export const INFRASTRUCTURE_ICON_LABELS = {
   TOILET: 'Туалет',
 } as const;
 
+export const INFRASTRUCTURE_ICON_COLORS: Record<InfrastructureIconType, string> = {
+  ELEVATOR: '#557135',
+  STAIRS: '#b45309',
+  ESCALATOR: '#1d4ed8',
+  TOILET: '#be185d',
+} as const;
+
 export type InfrastructureIconType = keyof typeof INFRASTRUCTURE_ICON_LABELS;
 
 export interface InfrastructureIcon {
