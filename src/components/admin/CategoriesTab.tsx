@@ -1,6 +1,7 @@
-import type React from 'react';
+import React, { useState } from 'react';
 import type { ApiCategory } from '@api/types';
 import Modal from '@components/admin/Modal';
+import DeleteConfirmModal from '@components/admin/DeleteConfirmModal';
 import styles from '@styles/AdminPage.module.css';
 
 export type AdminCategoryForm = {
@@ -66,6 +67,8 @@ export default function CategoriesTab({
   uploadingIcon,
 }: CategoriesTabProps) {
   const isOpen = editingCategoryId !== null;
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   return (
     <>
@@ -117,8 +120,11 @@ export default function CategoriesTab({
                   <button
                     className={styles.dangerBtn}
                     type="button"
-                    onClick={() => onRemove(category.id)}
-                    disabled={actionLoading === `delete-category-${category.id}`}
+                    onClick={() => {
+                      setDeleteTarget({ id: category.id, name: category.name });
+                      setDeleteOpen(true);
+                    }}
+                    disabled={actionLoading === `delete-category-${category.id}` || deleteOpen}
                   >
                     {actionLoading === `delete-category-${category.id}` ? '...' : 'Удалить'}
                   </button>
@@ -128,6 +134,24 @@ export default function CategoriesTab({
           )}
         </div>
       </section>
+
+      <DeleteConfirmModal
+        open={deleteOpen}
+        title="Удалить категорию"
+        message={`Подтвердите удаление категории «${deleteTarget?.name ?? ''}».`}
+        confirmLabel="Удалить"
+        cancelLabel="Отмена"
+        busy={actionLoading === `delete-category-${deleteTarget?.id ?? ''}`}
+        onConfirm={() => {
+          if (deleteTarget) onRemove(deleteTarget.id);
+          setDeleteOpen(false);
+          setDeleteTarget(null);
+        }}
+        onCancel={() => {
+          setDeleteOpen(false);
+          setDeleteTarget(null);
+        }}
+      />
 
       <Modal
         open={isOpen}
@@ -162,7 +186,7 @@ export default function CategoriesTab({
               className={styles.input}
               value={categoryForm.name}
               onChange={(e) =>
-                setCategoryForm((prev) => ({ ...prev, name: e.target.value }))
+                setCategoryForm((prev: AdminCategoryForm) => ({ ...prev, name: e.target.value }))
               }
             />
           </label>
@@ -172,7 +196,7 @@ export default function CategoriesTab({
               className={styles.input}
               value={categoryForm.slug}
               onChange={(e) =>
-                setCategoryForm((prev) => ({ ...prev, slug: e.target.value }))
+                setCategoryForm((prev: AdminCategoryForm) => ({ ...prev, slug: e.target.value }))
               }
             />
           </label>
@@ -182,7 +206,7 @@ export default function CategoriesTab({
               className={styles.textarea}
               value={categoryForm.description}
               onChange={(e) =>
-                setCategoryForm((prev) => ({ ...prev, description: e.target.value }))
+                setCategoryForm((prev: AdminCategoryForm) => ({ ...prev, description: e.target.value }))
               }
             />
           </label>
@@ -215,7 +239,7 @@ export default function CategoriesTab({
                 <button
                   type="button"
                   className={styles.smallBtn}
-                  onClick={() => setCategoryForm((prev) => ({ ...prev, icon: '' }))}
+                  onClick={() => setCategoryForm((prev: AdminCategoryForm) => ({ ...prev, icon: '' }))}
                 >
                   Удалить иконку
                 </button>
@@ -230,7 +254,7 @@ export default function CategoriesTab({
               min={0}
               value={categoryForm.sortOrder}
               onChange={(e) =>
-                setCategoryForm((prev) => ({ ...prev, sortOrder: e.target.value }))
+                setCategoryForm((prev: AdminCategoryForm) => ({ ...prev, sortOrder: e.target.value }))
               }
             />
           </label>
@@ -239,7 +263,7 @@ export default function CategoriesTab({
               type="checkbox"
               checked={categoryForm.isActive}
               onChange={(e) =>
-                setCategoryForm((prev) => ({ ...prev, isActive: e.target.checked }))
+                setCategoryForm((prev: AdminCategoryForm) => ({ ...prev, isActive: e.target.checked }))
               }
             />
             <span>Активна</span>

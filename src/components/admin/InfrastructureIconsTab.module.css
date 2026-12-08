@@ -1,8 +1,7 @@
-.editor, .form, .list {
+.editor, .list {
   display: grid;
   gap: 12px;
 }
-/* Правило .editor > label удалено — селект этажа больше не прямой потомок .editor */
 
 .form, .row {
   padding: 14px;
@@ -44,10 +43,6 @@
 }
 .row:last-child { border-bottom: 0; }
 .row:hover { background: #fafbfa; }
-.rowActive {
-  background: var(--admin-brand-soft);
-  border-right: 3px solid var(--admin-brand-dark);
-}
 .name {
   display: flex;
   flex-direction: column;
@@ -92,8 +87,10 @@
   border: 1px solid #e8c7c7;
   color: var(--admin-danger);
   background: #fffafa;
-  padding: 10px;
+  padding: 12px 13px;
   border-radius: 8px;
+  font-size: 11px;
+  font-weight: 650;
 }
 .deleteBtn:hover:not(:disabled) { border-color: #dca5a5; background: #fff2f2; cursor: pointer; }
 
@@ -131,6 +128,7 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
+
 .picked {
   outline: 2px solid #557135;
 }

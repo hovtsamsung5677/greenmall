@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { ApiStore, ApiFileAsset } from '@api/types';
 import Modal from '@components/admin/Modal';
+import DeleteConfirmModal from '@components/admin/DeleteConfirmModal';
 import styles from '@styles/AdminPage.module.css';
 import {
   createHeaderBanner,
@@ -190,6 +191,8 @@ export default function BannersTab({
   }, [bannerForm.targetStoreId, stores]);
 
   const isOpen = editingBannerId !== null;
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const closeForm = () => {
     setBannerForm(emptyBannerForm);
     setEditingBannerId(null);
@@ -244,8 +247,11 @@ export default function BannersTab({
                   <button
                     className={styles.dangerBtn}
                     type="button"
-                    onClick={() => removeBanner(banner.id)}
-                    disabled={actionLoading === `delete-banner-${banner.id}`}
+                    onClick={() => {
+                      setDeleteTarget({ id: banner.id, name: banner.title });
+                      setDeleteOpen(true);
+                    }}
+                    disabled={actionLoading === `delete-banner-${banner.id}` || deleteOpen}
                   >
                     {actionLoading === `delete-banner-${banner.id}` ? '...' : 'Удалить'}
                   </button>
@@ -267,6 +273,24 @@ export default function BannersTab({
           </div>
         </section>
       ) : null}
+
+      <DeleteConfirmModal
+        open={deleteOpen}
+        title="Удалить баннер"
+        message={`Подтвердите удаление баннера «${deleteTarget?.name ?? ''}».`}
+        confirmLabel="Удалить"
+        cancelLabel="Отмена"
+        busy={actionLoading === `delete-banner-${deleteTarget?.id ?? ''}`}
+        onConfirm={() => {
+          if (deleteTarget) removeBanner(deleteTarget.id);
+          setDeleteOpen(false);
+          setDeleteTarget(null);
+        }}
+        onCancel={() => {
+          setDeleteOpen(false);
+          setDeleteTarget(null);
+        }}
+      />
 
       <Modal
         open={isOpen}

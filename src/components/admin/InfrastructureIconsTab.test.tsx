@@ -80,30 +80,36 @@ describe('InfrastructureIconsTab', () => {
     expect(screen.getByText(/1 из 2 иконок/)).toBeInTheDocument();
   });
 
-  it('adds an icon via form and position picker', () => {
+  it('adds an icon via modal and position picker', () => {
     renderTab();
     fireEvent.click(screen.getByRole('button', { name: 'Добавить иконку' }));
+    expect(screen.getByText('Добавление иконки')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Поставить на Pläne'.replace('Pläne', 'плане') }));
     fireEvent.click(screen.getByTestId('position-picker').querySelector('button[type="button"]:last-child')!);
+    const nameInput = screen.getByRole('textbox', { name: /Подпись на карте/ });
+    fireEvent.change(nameInput, { target: { value: 'Новый лифт' } });
     fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
     expect(vi.mocked(saveInfrastructureIcon)).toHaveBeenCalled();
   });
 
-  it('asks for confirmation before deleting an icon', () => {
+  it('asks for deletion confirmation in a modal', () => {
     renderTab();
     fireEvent.click(screen.getAllByRole('button', { name: 'Удалить' })[0]);
-    expect(screen.getByText('Удалить иконку?')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Отмена' })).toBeInTheDocument();
+    expect(screen.getByText('Удалить иконку')).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Отмена' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Удалить' })).toBeInTheDocument();
     expect(vi.mocked(deleteInfrastructureIcon)).not.toHaveBeenCalled();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Удалить' })[0]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
     expect(vi.mocked(deleteInfrastructureIcon)).toHaveBeenCalledWith('f1', 'i1');
   });
 
-  it('disables floor switch while a draft is open', () => {
+  it('edits an icon via modal', () => {
     renderTab();
-    fireEvent.click(screen.getByRole('button', { name: 'Добавить иконку' }));
-    const select = screen.getByRole('combobox', { name: /Этаж/ });
-    expect(select).toHaveAttribute('disabled');
-    expect(screen.getByText('Завершите правку иконки перед сменой этажа.')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Изменить' })[0]);
+    expect(screen.getByText('Редактирование иконки')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
+    expect(vi.mocked(saveInfrastructureIcon)).toHaveBeenCalled();
   });
 });

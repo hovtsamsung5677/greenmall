@@ -1,7 +1,8 @@
-import type React from 'react';
+import React, { useState } from 'react';
 import type { ApiTenant, ApiFileAsset } from '@api/types';
 import { resolveAssetUrl } from '@api/fileAssets';
 import Modal from '@components/admin/Modal';
+import DeleteConfirmModal from '@components/admin/DeleteConfirmModal';
 import styles from '@styles/AdminPage.module.css';
 
 export type AdminTenantForm = {
@@ -75,6 +76,8 @@ export default function TenantsTab({
   tenantLogoFileInputRef,
 }: TenantsTabProps) {
   const isOpen = editingTenantId !== null;
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   return (
     <>
@@ -137,8 +140,11 @@ export default function TenantsTab({
                   <button
                     className={styles.dangerBtn}
                     type="button"
-                    onClick={() => onRemove(tenant.id)}
-                    disabled={actionLoading === `delete-tenant-${tenant.id}`}
+                    onClick={() => {
+                      setDeleteTarget({ id: tenant.id, name: tenant.name });
+                      setDeleteOpen(true);
+                    }}
+                    disabled={actionLoading === `delete-tenant-${tenant.id}` || deleteOpen}
                   >
                     {actionLoading === `delete-tenant-${tenant.id}` ? '...' : 'Удалить'}
                   </button>
@@ -148,6 +154,24 @@ export default function TenantsTab({
           )}
         </div>
       </section>
+
+      <DeleteConfirmModal
+        open={deleteOpen}
+        title="Удалить арендатора"
+        message={`Подтвердите удаление арендатора «${deleteTarget?.name ?? ''}».`}
+        confirmLabel="Удалить"
+        cancelLabel="Отмена"
+        busy={actionLoading === `delete-tenant-${deleteTarget?.id ?? ''}`}
+        onConfirm={() => {
+          if (deleteTarget) onRemove(deleteTarget.id);
+          setDeleteOpen(false);
+          setDeleteTarget(null);
+        }}
+        onCancel={() => {
+          setDeleteOpen(false);
+          setDeleteTarget(null);
+        }}
+      />
 
       <Modal
         open={isOpen}
@@ -182,7 +206,7 @@ export default function TenantsTab({
               className={styles.input}
               value={tenantForm.name}
               onChange={(e) =>
-                setTenantForm((prev) => ({ ...prev, name: e.target.value }))
+                setTenantForm((prev: AdminTenantForm) => ({ ...prev, name: e.target.value }))
               }
             />
           </label>
@@ -192,7 +216,7 @@ export default function TenantsTab({
               className={styles.input}
               value={tenantForm.legalName}
               onChange={(e) =>
-                setTenantForm((prev) => ({ ...prev, legalName: e.target.value }))
+                setTenantForm((prev: AdminTenantForm) => ({ ...prev, legalName: e.target.value }))
               }
             />
           </label>
@@ -202,7 +226,7 @@ export default function TenantsTab({
               className={styles.input}
               value={tenantForm.phone}
               onChange={(e) =>
-                setTenantForm((prev) => ({ ...prev, phone: e.target.value }))
+                setTenantForm((prev: AdminTenantForm) => ({ ...prev, phone: e.target.value }))
               }
             />
           </label>
@@ -213,7 +237,7 @@ export default function TenantsTab({
               type="email"
               value={tenantForm.email}
               onChange={(e) =>
-                setTenantForm((prev) => ({ ...prev, email: e.target.value }))
+                setTenantForm((prev: AdminTenantForm) => ({ ...prev, email: e.target.value }))
               }
             />
           </label>
@@ -223,7 +247,7 @@ export default function TenantsTab({
               className={styles.input}
               value={tenantForm.website}
               onChange={(e) =>
-                setTenantForm((prev) => ({ ...prev, website: e.target.value }))
+                setTenantForm((prev: AdminTenantForm) => ({ ...prev, website: e.target.value }))
               }
             />
           </label>
@@ -233,7 +257,7 @@ export default function TenantsTab({
               className={styles.textarea}
               value={tenantForm.description}
               onChange={(e) =>
-                setTenantForm((prev) => ({ ...prev, description: e.target.value }))
+                setTenantForm((prev: AdminTenantForm) => ({ ...prev, description: e.target.value }))
               }
             />
           </label>
@@ -271,7 +295,7 @@ export default function TenantsTab({
                   className={styles.dangerBtn}
                   type="button"
                   onClick={() =>
-                    setTenantForm((prev) => ({ ...prev, logoAssetId: '' }))
+                    setTenantForm((prev: AdminTenantForm) => ({ ...prev, logoAssetId: '' }))
                   }
                 >
                   Удалить
@@ -284,7 +308,7 @@ export default function TenantsTab({
               type="checkbox"
               checked={tenantForm.isActive}
               onChange={(e) =>
-                setTenantForm((prev) => ({ ...prev, isActive: e.target.checked }))
+                setTenantForm((prev: AdminTenantForm) => ({ ...prev, isActive: e.target.checked }))
               }
             />
             <span>Активен</span>

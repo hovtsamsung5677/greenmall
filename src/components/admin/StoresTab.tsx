@@ -4,6 +4,7 @@ import type { ApiStore, ApiCategory, ApiTenant, ApiFloor, ApiFileAsset } from '@
 import type { UpdateStoreInput, CreateStoreInput } from '@api/admin';
 import { resolveAssetUrl } from '@api/fileAssets';
 import Modal from '@components/admin/Modal';
+import DeleteConfirmModal from '@components/admin/DeleteConfirmModal';
 import StorePositionPicker from '@components/admin/StorePositionPicker';
 import styles from '@styles/AdminPage.module.css';
 
@@ -214,6 +215,8 @@ export default function StoresTab({
   panoramaFileInputRef,
 }: StoresTabProps) {
   const isOpen = editingStoreId !== null;
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   // Фильтр по этажу: '' — все этажи.
   const [floorFilter, setFloorFilter] = useState<string>('');
@@ -356,8 +359,11 @@ export default function StoresTab({
                       <button
                         className={styles.dangerBtn}
                         type="button"
-                        onClick={() => onRemove(store.id)}
-                        disabled={actionLoading === `delete-store-${store.id}`}
+                        onClick={() => {
+                          setDeleteTarget({ id: store.id, name: store.name });
+                          setDeleteOpen(true);
+                        }}
+                        disabled={actionLoading === `delete-store-${store.id}` || deleteOpen}
                       >
                         {actionLoading === `delete-store-${store.id}` ? '...' : 'Удалить'}
                       </button>
@@ -401,6 +407,24 @@ export default function StoresTab({
           </div>
         ) : null}
       </section>
+
+      <DeleteConfirmModal
+        open={deleteOpen}
+        title="Удалить магазин"
+        message={`Подтвердите удаление магазина «${deleteTarget?.name ?? ''}».`}
+        confirmLabel="Удалить"
+        cancelLabel="Отмена"
+        busy={actionLoading === `delete-store-${deleteTarget?.id ?? ''}`}
+        onConfirm={() => {
+          if (deleteTarget) onRemove(deleteTarget.id);
+          setDeleteOpen(false);
+          setDeleteTarget(null);
+        }}
+        onCancel={() => {
+          setDeleteOpen(false);
+          setDeleteTarget(null);
+        }}
+      />
 
       <Modal
         open={isOpen}
