@@ -5,6 +5,7 @@ import { isAdminPath } from '@hooks/useAdminRoute';
 const MallMap = lazy(() => import('@pages/MallMap'));
 const AdminPage = lazy(() => import('@pages/AdminPage'));
 const RouteShareView = lazy(() => import('@pages/RouteShareView'));
+const PanoramaRoute = lazy(() => import('@pages/PanoramaRoute'));
 
 const IDLE_TIMEOUT = 180000;
 const IDLE_WARNING_LEAD = 15000;
@@ -13,6 +14,17 @@ function getRouteTokenFromHash(): string | null {
   const hash = window.location.hash.replace(/^#/, '');
   const match = /^\/route\/([A-Za-z0-9]+)$/.exec(hash);
   return match ? match[1] : null;
+}
+
+function getPanoramaStoreIdFromLocation(): string | null {
+  const params = new URLSearchParams(window.location.search);
+  const direct = params.get('panorama');
+  if (direct) return direct;
+  const mode = params.get('mode');
+  if (!mode) return null;
+  if (mode.startsWith('panorama=')) return mode.slice('panorama='.length) || null;
+  if (mode === 'panorama') return params.get('id');
+  return null;
 }
 
 function RouteLoadingSplash() {
@@ -50,6 +62,9 @@ function App() {
   const [widgetRefreshKey, setWidgetRefreshKey] = useState(0);
   const [shareToken, setShareToken] = useState<string | null>(
     () => getRouteTokenFromHash(),
+  );
+  const [panoramaStoreId, setPanoramaStoreId] = useState<string | null>(
+    () => getPanoramaStoreIdFromLocation(),
   );
   const [isAdmin, setIsAdmin] = useState(() => isAdminPath(window.location.pathname));
   const [justOpened, setJustOpened] = useState(false);
@@ -90,6 +105,7 @@ function App() {
 
     const onPopState = () => {
       setIsAdmin(isAdminPath(window.location.pathname));
+      setPanoramaStoreId(getPanoramaStoreIdFromLocation());
     };
 
     const events = ['mousedown', 'mousemove', 'keydown', 'touchstart', 'scroll'];
@@ -135,10 +151,27 @@ function App() {
     setWidgetRefreshKey((prev) => prev + 1);
   }
 
+  function closePanorama() {
+    const params = new URLSearchParams(window.location.search);
+    const floor = params.get('floor');
+    const next = floor ? `/?floor=${encodeURIComponent(floor)}` : '/';
+    window.history.pushState({}, '', next);
+    setPanoramaStoreId(null);
+    setShowMap(true);
+  }
+
   if (shareToken) {
     return (
       <Suspense fallback={<RouteLoadingSplash />}>
         <RouteShareView token={shareToken} />
+      </Suspense>
+    );
+  }
+
+  if (panoramaStoreId) {
+    return (
+      <Suspense fallback={<RouteLoadingSplash />}>
+        <PanoramaRoute storeId={panoramaStoreId} onClose={closePanorama} />
       </Suspense>
     );
   }

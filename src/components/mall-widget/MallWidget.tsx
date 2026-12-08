@@ -96,6 +96,7 @@ export interface MallWidgetProps {
   onCollapse?: () => void;
   onPanoramaOpenChange?: (open: boolean) => void;
   resetToken?: number;
+  activeFloor?: number;
 }
 
 export default function MallWidget({
@@ -110,6 +111,7 @@ export default function MallWidget({
   onCollapse,
   onPanoramaOpenChange,
   resetToken,
+  activeFloor,
 }: MallWidgetProps) {
   const [screen, setScreen] = useState<Screen>("categories");
   const [search, setSearch] = useState('');
@@ -569,8 +571,11 @@ export default function MallWidget({
                       type="button"
                       className={styles.panoramaBtn}
                       onClick={() => {
+                        const floorParam = activeFloor !== undefined ? `&floor=${encodeURIComponent(String(activeFloor))}` : '';
+                        const url = `/?mode=panorama=${encodeURIComponent(selectedStore.id)}${floorParam}`;
+                        window.history.pushState({}, '', url);
+                        window.dispatchEvent(new PopStateEvent('popstate'));
                         onPanoramaOpenChange?.(true);
-                        setPanoramaOpen(true);
                       }}
                     >
                       <span aria-hidden="true">360°</span>

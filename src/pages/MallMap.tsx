@@ -73,6 +73,14 @@ const DEBUG_3D = false;
 
 // ==================== MallMap ====================
 
+function getFloorFromUrl(): number | null {
+  const params = new URLSearchParams(window.location.search);
+  const raw = params.get('floor');
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
 export default function MallMap({
   onOpenAdmin,
   widgetRefreshKey,
@@ -93,7 +101,7 @@ export default function MallMap({
     setLang(next);
     saveLang(next);
   }, []);
-  const [activeFloor, setActiveFloor] = useState<number>(1);
+  const [activeFloor, setActiveFloor] = useState<number>(() => getFloorFromUrl() ?? 1);
   const [zoom, setZoom] = useState<number>(2.3);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -330,6 +338,12 @@ export default function MallMap({
     setTransferTarget(null);
     setRouteSegmentIndex(0);
   }, [activeRoute]);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('floor', String(activeFloor));
+    window.history.replaceState({}, '', `${url.pathname}?${url.searchParams.toString()}`);
+  }, [activeFloor]);
 
   // Страховка: если следующая модель так и не загрузилась или в маршруте нет
   // сегмента целевого этажа, переход не запустится — тогда просто меняем этаж
@@ -664,6 +678,7 @@ export default function MallMap({
             lang={lang}
             refreshKey={widgetRefreshKey}
             resetToken={searchResetToken}
+            activeFloor={activeFloor}
             onExpand={() => setFiltersOpen(true)}
             onCollapse={() => setFiltersOpen(false)}
             onPanoramaOpenChange={setPanoramaOpen}

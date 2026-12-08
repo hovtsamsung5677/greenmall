@@ -11,15 +11,17 @@
   position: absolute;
   inset: 0;
   z-index: 0;
-  background-color: #111;
-  background-repeat: repeat-x;
-  background-size: auto 140%;
-  cursor: grab;
+  background: #111;
   touch-action: none;
   user-select: none;
 }
 
-.viewer:active { cursor: grabbing; }
+.viewer canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  outline: none;
+}
 
 .header {
   position: absolute;

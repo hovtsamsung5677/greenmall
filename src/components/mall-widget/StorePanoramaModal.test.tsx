@@ -7,6 +7,10 @@ const texture = vi.hoisted(() => ({ colorSpace: '' }));
 
 vi.mock('@react-three/fiber', () => ({
   Canvas: ({ children }: PropsWithChildren) => <div data-testid="panorama-canvas">{children}</div>,
+  useThree: () => ({
+    camera: { fov: 75, updateProjectionMatrix: vi.fn() },
+    gl: { domElement: document.createElement('canvas') },
+  }),
 }));
 
 vi.mock('@react-three/drei', () => ({
