@@ -233,6 +233,70 @@ interface RouteTube {
 }
 
 /**
+ * Скругляет углы ломаной фиксированным радиусом (филет).
+ * Даёт плавный поворот без "дрифта"/перелёта, который даёт Catmull-Rom
+ * на резких (в т.ч. 90°) углах.
+ */
+function roundPolylineCorners(points: Vector3[], radius: number, arcSteps = 6): Vector3[] {
+  if (points.length < 3 || radius <= 0) return points;
+
+  const out: Vector3[] = [points[0].clone()];
+
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = out[out.length - 1];
+    const curr = points[i];
+    const next = points[i + 1];
+
+    const inVec = curr.clone().sub(prev);
+    const outVec = next.clone().sub(curr);
+    const lenIn = inVec.length();
+    const lenOut = outVec.length();
+
+    if (lenIn < 1e-4 || lenOut < 1e-4) {
+      out.push(curr.clone());
+      continue;
+    }
+
+    const inDir = inVec.clone().divideScalar(lenIn);
+    const outDir = outVec.clone().divideScalar(lenOut);
+    const turnAngle = inDir.angleTo(outDir);
+
+    // Почти прямая или разворот — оставляем точку как есть.
+    if (turnAngle < 0.01 || Math.abs(Math.PI - turnAngle) < 0.01) {
+      out.push(curr.clone());
+      continue;
+    }
+
+    const cut = Math.min(radius, lenIn * 0.45, lenOut * 0.45);
+    if (cut < 0.5) {
+      out.push(curr.clone());
+      continue;
+    }
+
+    const pA = curr.clone().addScaledVector(inDir, -cut);
+    const pB = curr.clone().addScaledVector(outDir, cut);
+
+    out.push(pA);
+    // Квадратичная Безье по дуге угла: контрольная точка — сам угол.
+    // Не выходит за пределы угла, поэтому "дрифта" нет.
+    for (let s = 1; s < arcSteps; s++) {
+      const t = s / arcSteps;
+      const mt = 1 - t;
+      const p = pA
+        .clone()
+        .multiplyScalar(mt * mt)
+        .add(curr.clone().multiplyScalar(2 * mt * t))
+        .add(pB.clone().multiplyScalar(t * t));
+      out.push(p);
+    }
+    out.push(pB);
+  }
+
+  out.push(points[points.length - 1].clone());
+  return out;
+}
+
+/**
  * Гладкая «полоса» маршрута: трубка по сглаженной кривой (CatmullRom
  * centripetal) с тёмным кожухом. В отличие от набора цилиндров-штрихов,
  * линия непрерывная и не рвётся на резких поворотах.
@@ -247,9 +311,10 @@ function buildRouteTube(
   const totalLength = polylineLength(points);
   if (!(totalLength > 0)) return null;
 
-  // Кривая почти по ломаной, но с лёгким скруглением поворотов (tension 0.1),
-  // чтобы линия не выглядела слишком резкой, но и не «заезжала» S-образно.
-  const curve = new CatmullRomCurve3(points, false, 'catmullrom', 0.1);
+  // Сначала скругляем углы (филет), потом строим кривую без overshoot.
+  // Centripetal CatmullRom не даёт "дрифта" на 90° поворотах.
+  const rounded = roundPolylineCorners(points, Math.max(12, radius * 8), 8);
+  const curve = new CatmullRomCurve3(rounded, false, 'centripetal');
 
   const tubularSegments = Math.max(24, Math.min(4000, Math.ceil(totalLength / 1.2)));
   const radialSegments = 10;

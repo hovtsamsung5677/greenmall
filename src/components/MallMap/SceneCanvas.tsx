@@ -370,7 +370,7 @@ export function SceneCanvas({
           RIGHT: MOUSE.PAN,
         }}
         touches={{
-          ONE: TOUCH.ROTATE,
+          ONE: TOUCH.PAN,
           TWO: TOUCH.DOLLY_PAN,
         }}
       />
