@@ -172,6 +172,7 @@ export default function MallMap({
 
   const [activeRoute, setActiveRoute] = useState<ApiRouteToStoreResponse | null>(null);
   const [routeSegmentIndex, setRouteSegmentIndex] = useState(0);
+  const completedRouteSegmentsRef = useRef<Set<number>>(new Set());
   const [routeError, setRouteError] = useState<string | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
   // Идентификатор панели, определенный по её стартовой точке маршрутного
@@ -320,11 +321,16 @@ export default function MallMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transferPlan, nextGltf, transferTarget]);
 
+  function handleRouteSegmentComplete(segmentIndex: number) {
+    completedRouteSegmentsRef.current.add(segmentIndex);
+  }
+
   function handleReachTransfer(nextFloor: number) {
     // Стопаем анимацию маршрута (сегмент уже дорисован) и запускаем
     // анимацию перехода: камера уходит в боковой вид, этажи «уезжают» по
     // вертикали, затем камера возвращается в вид сверху на целевом этаже.
     // Продолжение маршрута произойдёт в handleTransferComplete.
+    completedRouteSegmentsRef.current.add(routeSegmentIndex);
     if (transferTarget != null) return;
     if (nextFloor === activeFloor) {
       setRouteSegmentIndex((index) => index + 1);
@@ -351,6 +357,7 @@ export default function MallMap({
   useEffect(() => {
     setTransferTarget(null);
     setRouteSegmentIndex(0);
+    completedRouteSegmentsRef.current = new Set();
   }, [activeRoute]);
 
   useEffect(() => {
@@ -664,6 +671,8 @@ export default function MallMap({
           transfer={transfer}
           shaft={null}
           routeAnimationPaused={transferTarget != null}
+          routeSegmentCompleted={completedRouteSegmentsRef.current.has(routeSegmentIndex)}
+          onRouteSegmentComplete={handleRouteSegmentComplete}
           onReachTransfer={handleReachTransfer}
           onTransferComplete={handleTransferComplete}
           evacuationStairs={evacuationStairs}

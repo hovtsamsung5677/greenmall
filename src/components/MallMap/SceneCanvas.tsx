@@ -176,6 +176,8 @@ export function SceneCanvas({
   panelMarkers = [],
   onEvacuationRouteStart,
   routeAnimationPaused = false,
+  routeSegmentCompleted = false,
+  onRouteSegmentComplete,
   controlsRef,
   controlsEnabled,
   cameraConfig,
@@ -209,6 +211,8 @@ export function SceneCanvas({
   panelMarkers?: ApiRouteNode[];
   onEvacuationRouteStart?: () => void;
   routeAnimationPaused?: boolean;
+  routeSegmentCompleted?: boolean;
+  onRouteSegmentComplete?: (segmentIndex: number) => void;
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
   controlsEnabled: boolean;
   cameraConfig: CameraConfig;
@@ -290,6 +294,8 @@ export function SceneCanvas({
       panelMarkers={panelMarkers}
       onEvacuationRouteStart={onEvacuationRouteStart}
       routeAnimationPaused={routeAnimationPaused}
+      routeSegmentCompleted={routeSegmentCompleted}
+      onRouteSegmentComplete={onRouteSegmentComplete}
       textures={textures}
     />
   ) : null;

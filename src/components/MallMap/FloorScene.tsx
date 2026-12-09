@@ -358,6 +358,7 @@ export function AnimatedRouteLine({
   color = ROUTE_COLOR,
   casingColor = ROUTE_CASING_COLOR,
   pausedRef,
+  initialCompleted = false,
 }: {
   points: [number, number, number][];
   onComplete?: () => void;
@@ -366,6 +367,7 @@ export function AnimatedRouteLine({
   color?: string;
   casingColor?: string;
   pausedRef?: React.RefObject<boolean>;
+  initialCompleted?: boolean;
 }) {
   const markerRef = useRef<Group>(null);
   const traveledDistance = useRef(0);
@@ -392,9 +394,22 @@ export function AnimatedRouteLine({
   );
 
   useEffect(() => {
+    if (initialCompleted) {
+      traveledDistance.current = totalLength;
+      completedRef.current = true;
+      if (tube) {
+        tube.core.geometry.setDrawRange(0, tube.totalIndices);
+        tube.casing.geometry.setDrawRange(0, tube.totalIndices);
+      }
+      if (markerRef.current && tube) {
+        markerRef.current.position.copy(tube.curve.getPointAt(1));
+        markerRef.current.scale.setScalar(1);
+      }
+      return;
+    }
     traveledDistance.current = 0;
     completedRef.current = false;
-  }, [pointsKey, tube]);
+  }, [pointsKey, tube, initialCompleted, totalLength]);
 
   // Освобождаем геометрию/материалы при пересоздании или размонтировании.
   useEffect(() => {
@@ -412,11 +427,12 @@ export function AnimatedRouteLine({
   // сразу сообщаем о завершении, чтобы маршрут перешёл на следующий
   // этаж, а не «завис» на промежуточном.
   useEffect(() => {
+    if (initialCompleted) return;
     if (points.length >= 2) return;
     const raf = requestAnimationFrame(() => onComplete?.());
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pointsKey]);
+  }, [pointsKey, initialCompleted]);
 
   useFrame((state, delta) => {
     if (!tube) return;
@@ -701,6 +717,8 @@ export function FloorScene({
   panelMarkers = [],
   onEvacuationRouteStart,
   routeAnimationPaused = false,
+  routeSegmentCompleted = false,
+  onRouteSegmentComplete,
 }: {
   gltf: GLTF;
   groupRef?: React.RefObject<Group | null>;
@@ -719,6 +737,8 @@ export function FloorScene({
   panelMarkers?: ApiRouteNode[];
   onEvacuationRouteStart?: () => void;
   routeAnimationPaused?: boolean;
+  routeSegmentCompleted?: boolean;
+  onRouteSegmentComplete?: (segmentIndex: number) => void;
 }) {
   const scene = useMemo(() => gltf.scene.clone(true), [gltf]);
   const routeAnimationPausedRef = useRef(routeAnimationPaused);
@@ -971,6 +991,7 @@ export function FloorScene({
     const end = points[points.length - 1];
 
     const handleComplete = () => {
+      onRouteSegmentComplete?.(routeSegmentIndex);
       const nextFloor = getNextRouteFloor(route, routeSegmentIndex);
       if (nextFloor != null) {
         onReachTransfer?.(nextFloor);
@@ -992,7 +1013,12 @@ export function FloorScene({
 
     return (
       <group>
-        <AnimatedRouteLine points={points} onComplete={handleComplete} pausedRef={routeAnimationPausedRef} />
+        <AnimatedRouteLine
+          points={points}
+          onComplete={handleComplete}
+          pausedRef={routeAnimationPausedRef}
+          initialCompleted={routeSegmentCompleted}
+        />
         <mesh position={start}>
           <sphereGeometry args={[3, 16, 16]} />
           <meshStandardMaterial color="#F59E0B" emissive="#F59E0B" emissiveIntensity={0.6} />
@@ -1004,7 +1030,7 @@ export function FloorScene({
       </group>
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [route, planToScene, activeFloor, routeSegmentIndex]);
+  }, [route, planToScene, activeFloor, routeSegmentIndex, routeSegmentCompleted]);
 
   const shaft = useMemo(() => {
     if (!upwardShaft) return null;
