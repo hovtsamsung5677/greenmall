@@ -82,11 +82,13 @@ export function CameraController({
   controlsRef,
   justOpened,
   zoom,
+  frozen = false,
 }: {
   activeFloor: number;
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
   justOpened?: boolean;
   zoom: number;
+  frozen?: boolean;
 }) {
   const { camera } = useThree();
 
@@ -108,6 +110,7 @@ export function CameraController({
 
   // 1) Первичный сброс камеры — только при justOpened.
   useEffect(() => {
+    if (frozen) return;
     if (!justOpened) return;
     const controls = controlsRef.current;
     if (!controls) return;
@@ -121,6 +124,7 @@ export function CameraController({
 
   // 2) Зум — двигаем камеру вдоль луча target→camera.
   useEffect(() => {
+    if (frozen) return;
     const controls = controlsRef.current;
     if (!controls) return;
     const cam = controls.object ?? camera;
@@ -160,6 +164,7 @@ export function SceneCanvas({
   route,
   routeSegmentIndex = 0,
   activeFloor,
+  nextFloorNumber = null,
   transfer = null,
   shaft = null,
   onReachTransfer,
@@ -183,6 +188,7 @@ export function SceneCanvas({
   debug,
   onContextLost,
   textures,
+  nextTextures,
 }: {
   gltf: GLTF | null;
   nextGltf?: GLTF | null;
@@ -191,6 +197,7 @@ export function SceneCanvas({
   route: ApiRouteToStoreResponse | null;
   routeSegmentIndex?: number;
   activeFloor: number;
+  nextFloorNumber?: number | null;
   transfer?: SceneTransfer | null;
   shaft?: UpwardShaft | null;
   onReachTransfer?: (nextFloor: number) => void;
@@ -234,8 +241,34 @@ export function SceneCanvas({
       kind: string;
     } | null;
   }[];
+  nextTextures?: {
+    id: string;
+    floorId: string;
+    targetMesh: string;
+    materialSlot: string | null;
+    opacity: number | null;
+    blendMode: string | null;
+    positionX: number | null;
+    positionY: number | null;
+    scaleX: number | null;
+    scaleY: number | null;
+    rotation: number | null;
+    sortOrder: number;
+    asset: {
+      id: string;
+      filename: string;
+      url: string;
+      mimeType: string | null;
+      kind: string;
+    } | null;
+  }[];
 }) {
   const groupRef = useRef<Group | null>(null);
+
+  // Для следующего этажа используем его собственные метрики (как после перехода),
+  // чтобы не было скачка размера в момент завершения анимации.
+  const frameMetrics = metrics;
+  const nextFrameMetrics = nextMetrics ?? metrics;
 
   // Обе модели живут в неизменной структуре дерева (см. FloorStackStage),
   // иначе доигранная линия маршрута перезапустилась бы в момент перехода.
@@ -243,7 +276,7 @@ export function SceneCanvas({
     <FloorScene
       gltf={gltf}
       groupRef={groupRef}
-      metrics={metrics}
+      metrics={frameMetrics}
       route={route}
       routeSegmentIndex={routeSegmentIndex}
       activeFloor={activeFloor}
@@ -264,12 +297,13 @@ export function SceneCanvas({
   const nextScene = transfer && nextGltf ? (
     <FloorScene
       gltf={nextGltf}
-      metrics={nextMetrics ?? metrics}
+      metrics={nextFrameMetrics}
       route={null}
-      activeFloor={activeFloor}
+      activeFloor={nextFloorNumber ?? activeFloor}
       upwardShaft={null}
       debug={debug}
       routeAnimationPaused={routeAnimationPaused}
+      textures={nextTextures}
     />
   ) : null;
 
@@ -345,6 +379,7 @@ export function SceneCanvas({
         controlsRef={controlsRef}
         justOpened={justOpened}
         zoom={zoom}
+        frozen={Boolean(transfer)}
       />
       <CursorStyleManager />
     </Canvas>

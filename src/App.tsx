@@ -91,6 +91,8 @@ function App() {
     }, IDLE_TIMEOUT - IDLE_WARNING_LEAD);
     timerRef.current = setTimeout(() => {
       setShowIdleWarning(false);
+      // Возвращаемся на экран ожидания киоска и сбрасываем этаж на 1-й.
+      window.history.replaceState({}, '', '/?floor=1');
       setShowMap(false);
       setJustOpened(false);
     }, IDLE_TIMEOUT);
@@ -132,6 +134,13 @@ function App() {
     void import('./pages/MallMap');
   }, []);
 
+  // На экране ожидания/после F5 всегда сбрасываем этаж на 1-й (киоск).
+  useEffect(() => {
+    if (!showMap && !isAdmin && !shareToken && !panoramaStoreId) {
+      window.history.replaceState({}, '', '/?floor=1');
+    }
+  }, [showMap, isAdmin, shareToken, panoramaStoreId]);
+
   function openAdmin() {
     window.history.pushState({}, '', '/admin/shop');
     setIsAdmin(true);
@@ -141,6 +150,8 @@ function App() {
     if (document.pointerLockElement) {
       document.exitPointerLock();
     }
+    // Киоск всегда открывается с 1-го этажа.
+    window.history.replaceState({}, '', '/?floor=1');
     setShowMap(true);
     setJustOpened(true);
   }

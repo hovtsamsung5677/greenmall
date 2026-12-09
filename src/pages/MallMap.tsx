@@ -299,7 +299,12 @@ export default function MallMap({
       };
     }
 
-    return { gap, nextMetrics: toMetrics, shaft, direction };
+    const frameMetrics: PlanMetrics = {
+      width: Math.max(fromMetrics.width, toMetrics.width),
+      height: Math.max(fromMetrics.height, toMetrics.height),
+    };
+
+    return { gap, nextMetrics: toMetrics, frameMetrics, shaft, direction };
   }, [transferTarget, activeFloor, floors, activeRoute, routeSegmentIndex]);
 
   // Переход стартует только когда следующая модель уже в памяти — иначе во
@@ -655,6 +660,7 @@ export default function MallMap({
           route={activeRoute}
           routeSegmentIndex={routeSegmentIndex}
           activeFloor={activeFloor}
+          nextFloorNumber={transferTarget}
           transfer={transfer}
           shaft={null}
           routeAnimationPaused={transferTarget != null}
@@ -677,6 +683,7 @@ export default function MallMap({
             setCanvasKey((k) => k + 1);
           }}
           textures={scene?.textures}
+          nextTextures={nextSceneQuery.data?.textures}
         />
       </SceneErrorBoundary>
     );
