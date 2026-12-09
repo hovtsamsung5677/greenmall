@@ -1,7 +1,8 @@
 import type { HeaderBanner } from '@api/headerBanners';
+import { Search } from 'lucide-react';
 import HeaderAdvertisement from './HeaderAdvertisement';
 import logoGreenMall from '@assets/icons/logo2.webp';
-import globeIcon from '@assets/icons/переводчик рус.svg';
+import globeIcon from '@assets/icons/переводчик.svg';
 import qrStyles from '@styles/ShareMapButton.module.css';
 import styles from '@styles/MallMap.module.css';
 import headerStyles from '@styles/HeaderControls.module.css';
@@ -20,12 +21,14 @@ export function MallMapHeader({
   lang,
   onLangChange,
   onOpenAdmin,
+  onOpenSearch,
   now,
   banner,
 }: {
   lang: Language;
   onLangChange: (next: Language) => void;
   onOpenAdmin?: () => void;
+  onOpenSearch?: () => void;
   now: Date;
   banner: HeaderBanner | null;
 }) {
@@ -62,6 +65,33 @@ export function MallMapHeader({
             <span className={styles.langLabel}>{lang === 'ru' ? 'РУС' : 'ENG'}</span>
           </button>
         </div>
+      </div>
+      <div className={styles.mobileHeaderActions}>
+        {onOpenSearch ? (
+          <button
+            className={styles.mobileSearchButton}
+            type="button"
+            onClick={onOpenSearch}
+            aria-label={lang === 'ru' ? 'Поиск и категории' : 'Search and categories'}
+          >
+            <Search size={19} strokeWidth={2.4} aria-hidden="true" />
+          </button>
+        ) : null}
+        <button
+          className={styles.mobileLangButton}
+          type="button"
+          onClick={() => onLangChange(lang === 'en' ? 'ru' : 'en')}
+          aria-label={lang === 'ru' ? 'Переключить на английский' : 'Switch to Russian'}
+        >
+          <img
+            src={globeIcon}
+            className={styles.mobileLangButtonGlobe}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+          />
+          <span className={styles.mobileLangButtonLabel}>{lang === 'ru' ? 'РУС' : 'ENG'}</span>
+        </button>
       </div>
     </header>
   );

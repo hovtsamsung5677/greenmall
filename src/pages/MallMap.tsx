@@ -104,7 +104,6 @@ export default function MallMap({
   const [activeFloor, setActiveFloor] = useState<number>(() => getFloorFromUrl() ?? 1);
   const [zoom, setZoom] = useState<number>(2.3);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileRouteBuilderOpen, setMobileRouteBuilderOpen] = useState(false);
   const [storeCardRequest, setStoreCardRequest] = useState<{ store: ApiStore } | null>(null);
   const [searchResetToken, setSearchResetToken] = useState(0);
@@ -531,6 +530,7 @@ export default function MallMap({
 
       setRouteBetweenFromStoreId(null);
       setRouteBetweenToStoreId(null);
+      setMobileRouteBuilderOpen(false);
     } catch (err) {
       setRouteBetweenError(err instanceof Error ? err.message : (lang === 'en' ? 'Failed to build route' : 'Не удалось построить маршрут'));
       setActiveRoute(null);
@@ -700,7 +700,17 @@ export default function MallMap({
 
   return (
     <div className={styles.page}>
-      <MapHeader lang={lang} onLangChange={changeLang} onOpenAdmin={onOpenAdmin} now={now} banner={headerBanner} />
+      <MapHeader
+        lang={lang}
+        onLangChange={changeLang}
+        onOpenAdmin={onOpenAdmin}
+        onOpenSearch={() => {
+          setFiltersOpen(true);
+          setMobileRouteBuilderOpen(false);
+        }}
+        now={now}
+        banner={headerBanner}
+      />
 
       <div className={styles.mapArea}>
         <div className={`${styles.widgetShell} ${filtersOpen ? styles.widgetShellOpen : ''}`}>
@@ -809,25 +819,20 @@ export default function MallMap({
           hasRoute={!!activeRoute}
         />
 
-        <MobileMapActions
-          lang={lang}
-          open={mobileMenuOpen}
-          onToggle={() => {
-            setMobileRouteBuilderOpen(false);
-            setMobileMenuOpen((open) => !open);
-          }}
-          onOpenCategories={() => {
-            setFiltersOpen(true);
-            setMobileMenuOpen(false);
-            setMobileRouteBuilderOpen(false);
-          }}
-          onToggleLanguage={() => changeLang(lang === 'ru' ? 'en' : 'ru')}
-          onOpenRouteBuilder={() => {
-            setFiltersOpen(false);
-            setMobileMenuOpen(false);
-            setMobileRouteBuilderOpen(true);
-          }}
-        />
+        {!filtersOpen && !mobileRouteBuilderOpen ? (
+          <MobileMapActions
+            lang={lang}
+            onOpenRouteBuilder={() => {
+              setFiltersOpen(false);
+              setMobileRouteBuilderOpen(true);
+            }}
+            onShare={() => {
+              void handleShareRoute();
+            }}
+            canShare={!!activeRoute}
+            shareLoading={shareLoading}
+          />
+        ) : null}
       </div>
 
       <RouteBuilderWindow

@@ -153,6 +153,18 @@
   font-weight: 700;
 }
 
+.mobileHeaderActions {
+  display: none;
+}
+
+.mobileLangButton {
+  display: none;
+}
+
+.mobileSearchButton {
+  display: none;
+}
+
 .adminBtn {
   border: 1px solid var(--brand);
   border-radius: 8px;
@@ -826,6 +838,12 @@
   min-width: 220px;
 }
 
+/* Scrim и ручка шторки нужны только на мобилке. */
+.routeBuilderScrim,
+.routeBuilderGrabber {
+  display: none;
+}
+
 .routeBuilderHeader {
   display: flex;
   align-items: center;
@@ -1320,6 +1338,7 @@
     position: absolute;
     top: max(8px, env(safe-area-inset-top));
     left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
     z-index: 12;
     padding: 0;
     pointer-events: none;
@@ -1333,6 +1352,62 @@
   .logo {
     height: 30px;
     filter: drop-shadow(0 2px 5px rgba(255, 255, 255, 0.9));
+  }
+
+  .mobileHeaderActions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    pointer-events: auto;
+  }
+
+  .mobileSearchButton {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(194, 195, 83, 0.7);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.92);
+    color: #2f3a18;
+    box-shadow: 0 3px 12px rgba(31, 39, 15, 0.16);
+    cursor: pointer;
+  }
+
+  .mobileSearchButton:active {
+    background: #f4f5e3;
+  }
+
+  .mobileLangButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 40px;
+    padding: 0 13px 0 9px;
+    border: 1px solid rgba(194, 195, 83, 0.7);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.92);
+    color: #2f3a18;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    box-shadow: 0 3px 12px rgba(31, 39, 15, 0.16);
+    cursor: pointer;
+  }
+
+  .mobileLangButton:active {
+    background: #f4f5e3;
+  }
+
+  .mobileLangButtonGlobe {
+    width: 21px;
+    height: auto;
+    flex-shrink: 0;
+  }
+
+  .mobileLangButtonLabel {
+    line-height: 1;
   }
 
   .mapArea {
@@ -1396,124 +1471,208 @@
 
   .mobileActions {
     position: absolute;
-    left: max(8px, env(safe-area-inset-left));
-    bottom: max(8px, env(safe-area-inset-bottom));
-    z-index: 32;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
+    inset: 0;
+    z-index: 40;
+    display: block;
+    pointer-events: none;
   }
 
-  .mobileActionsToggle {
-    min-height: 42px;
+  .mobileActionsQuickRow {
+    position: absolute;
+    left: max(10px, env(safe-area-inset-left));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .mobileActionsRoute,
+  .mobileActionsShare {
+    min-height: 48px;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
-  border: 0;
-  border-radius: 999px;
-  padding: 0 16px;
-  background: var(--brand);
-  color: var(--brand-ink);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 800;
-  box-shadow: 0 7px 22px rgba(51, 58, 22, 0.25);
-}
-
-.mobileActionsToggleOpen {
-  background: #2f3a18;
-  color: #fff;
-}
-
-  .mobileActionsToggle > span:first-child {
-    font-size: 19px;
-    line-height: 1;
-  }
-
-  .mobileActionsMenu {
-    width: min(310px, calc(100vw - 16px));
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 8px;
-    border: 1px solid rgba(194, 195, 83, 0.45);
-    border-radius: 16px;
-    background: rgba(255, 253, 235, 0.97);
-    box-shadow: 0 14px 38px rgba(31, 39, 15, 0.24);
-    backdrop-filter: blur(12px);
-  }
-
-  .mobileActionsItem {
-    width: 100%;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    border: 0;
-    border-radius: 11px;
-    padding: 8px 10px;
-    background: transparent;
-    color: #2f3a18;
+    border-radius: 999px;
     font: inherit;
     font-size: 14px;
-    font-weight: 700;
-    text-align: left;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.15s ease, background-color 0.15s ease;
   }
 
-  .mobileActionsItem:active {
-    background: rgba(194, 195, 83, 0.18);
+  .mobileActionsRoute {
+    padding: 0 16px;
+    border: 0;
+    background: var(--brand);
+    color: var(--brand-ink);
+    box-shadow: 0 7px 22px rgba(51, 58, 22, 0.25);
   }
 
-  .mobileActionsIcon {
-    width: 28px;
-    height: 28px;
-    flex: 0 0 28px;
-    display: grid;
-    place-items: center;
-    border-radius: 9px;
-    background: rgba(194, 195, 83, 0.2);
-    font-size: 17px;
+  .mobileActionsShare {
+    width: 48px;
+    min-width: 48px;
+    padding: 0;
+    border: 1px solid rgba(194, 195, 83, 0.7);
+    background: rgba(255, 255, 255, 0.92);
+    color: #2f3a18;
+    box-shadow: 0 4px 16px rgba(31, 39, 15, 0.18);
+  }
+
+  .mobileActionsRoute:active,
+  .mobileActionsShare:active {
+    transform: scale(0.97);
+  }
+
+  .mobileActionsShare:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  .mobileActionsRoute:focus-visible,
+  .mobileActionsShare:focus-visible,
+  .mobileSearchButton:focus-visible,
+  .mobileLangButton:focus-visible {
+    outline: 3px solid rgba(47, 58, 24, 0.5);
+    outline-offset: 2px;
+  }
+
+  .routeBuilderScrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 33;
+    background: rgba(18, 22, 9, 0.48);
+    pointer-events: auto;
+    touch-action: none;
+    will-change: opacity;
+    animation: mobileActionsScrimIn 0.2s ease both;
   }
 
   .routeBuilderWindow {
     display: none;
-    left: max(8px, env(safe-area-inset-left));
-    right: max(8px, env(safe-area-inset-right));
-    bottom: max(8px, env(safe-area-inset-bottom));
+    left: 0;
+    right: 0;
+    bottom: 0;
     z-index: 34;
-    width: auto;
+    width: 100%;
     min-width: 0;
-    max-height: calc(100dvh - 16px);
-    padding: 14px;
-    border: 1px solid rgba(194, 195, 83, 0.45);
-    border-radius: 16px;
-    box-shadow: 0 14px 38px rgba(31, 39, 15, 0.24);
+    max-height: min(88dvh, 680px);
+    flex-direction: column;
+    padding: 4px 16px calc(16px + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 24px 24px 0 0;
+    background: #fffdeb;
+    box-shadow: 0 -14px 40px rgba(31, 39, 15, 0.28);
+    overflow: hidden;
+    overscroll-behavior: contain;
+    will-change: transform;
+    animation: mobileActionsSheetIn 0.26s cubic-bezier(0.22, 0.85, 0.25, 1) both;
   }
 
   .routeBuilderWindowMobileOpen {
-    display: block;
+    display: flex;
+  }
+
+  .routeBuilderGrabber {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: center;
+    padding: 8px 0 6px;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .routeBuilderGrabber:active {
+    cursor: grabbing;
+  }
+
+  .routeBuilderHandle {
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(47, 58, 24, 0.24);
+  }
+
+  .routeBuilderHeader {
+    flex: 0 0 auto;
+    gap: 12px;
+    margin-bottom: 0;
+    padding: 0 0 10px;
+  }
+
+  .routeBuilderTitle {
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+
+  .routeBuilderBody {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .routeBuilderMobileClose {
-    width: 32px;
-    height: 32px;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
     display: grid;
     place-items: center;
     border: 0;
     border-radius: 50%;
     background: rgba(47, 58, 24, 0.08);
     color: #2f3a18;
-    font-size: 22px;
-    line-height: 1;
+    cursor: pointer;
+  }
+
+  .routeBuilderMobileClose:active {
+    background: rgba(47, 58, 24, 0.16);
+  }
+
+  .routeBuilderSelect {
+    min-height: 46px;
+    border-color: rgba(194, 195, 83, 0.6);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #2f3a18;
   }
 
   .routeBuilderDropdownList {
-    top: 100%;
+    position: static;
+    top: auto;
     bottom: auto;
-    max-height: min(38dvh, 220px);
-    margin-top: 2px;
-    margin-bottom: 0;
+    max-height: min(34dvh, 220px);
+    margin: 6px 0 0;
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(31, 39, 15, 0.12);
+  }
+
+  .routeBuilderDropdownItem {
+    min-height: 44px;
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+
+  .routeBuilderBuild {
+    min-height: 48px;
+    margin-top: 14px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 800;
+  }
+
+  .routeBuilderSelect:focus-visible,
+  .routeBuilderMobileClose:focus-visible,
+  .routeBuilderDropdownItem:focus-visible,
+  .routeBuilderBuild:focus-visible {
+    outline: 3px solid rgba(47, 58, 24, 0.5);
+    outline-offset: 2px;
   }
 
   .routeStatus,
@@ -1552,21 +1711,22 @@
     font-size: 11px;
   }
 
-  .mobileActionsMenu {
-    width: min(300px, 45vw);
-    max-height: calc(100dvh - 62px);
-    overflow-y: auto;
-  }
-
-  .mobileActionsItem {
-    min-height: 38px;
-    padding: 5px 8px;
-    font-size: 13px;
-  }
-
   .routeBuilderWindow {
-    width: min(360px, calc(100vw - 96px));
+    left: max(8px, env(safe-area-inset-left));
     right: auto;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: min(420px, calc(100vw - 16px));
+    max-height: calc(100dvh - 16px);
+    border-radius: 20px;
+    padding: 2px 14px 10px;
+  }
+
+  .routeBuilderGrabber {
+    display: none;
+  }
+
+  .routeBuilderHeader {
+    padding-top: 6px;
   }
 
   .routeBuilderSelects {
@@ -1574,11 +1734,45 @@
     grid-template-columns: 1fr 1fr;
     gap: 8px;
   }
+
+  .routeBuilderBuild {
+    min-height: 42px;
+    margin-top: 10px;
+    font-size: 14px;
+  }
 }
 
+
+@keyframes mobileActionsScrimIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mobileActionsSheetIn {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .transferOverlayBadge {
     animation: none;
+  }
+
+  .routeBuilderScrim,
+  .routeBuilderWindow {
+    animation: none;
+  }
+
+  .mobileActionsRoute,
+  .mobileActionsShare {
+    transition: none;
   }
 }

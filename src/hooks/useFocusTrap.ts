@@ -30,7 +30,10 @@ export function useFocusTrap(
       );
 
     const initial = getFocusable()[0];
-    initial?.focus();
+    // preventScroll обязателен для нижних шторок: без него мобильный браузер
+    // пытается проскроллить к кнопке, пока шторка ещё за экраном, и появление
+    // выглядит дёрганым.
+    initial?.focus({ preventScroll: true });
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -55,7 +58,7 @@ export function useFocusTrap(
     window.addEventListener('keydown', handleKeyDown, true);
     return () => {
       window.removeEventListener('keydown', handleKeyDown, true);
-      previouslyFocused?.focus?.();
+      previouslyFocused?.focus?.({ preventScroll: true });
     };
   }, [active, containerRef]);
 }
