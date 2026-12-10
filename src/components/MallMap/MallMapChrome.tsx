@@ -1,7 +1,7 @@
 import type { HeaderBanner } from '@api/headerBanners';
 import { Search } from 'lucide-react';
 import HeaderAdvertisement from './HeaderAdvertisement';
-import logoGreenMall from '@assets/icons/logo2.webp';
+import logoGreenMall from '@assets/icons/logo_greenmall.webp';
 import globeIcon from '@assets/icons/переводчик.svg';
 import qrStyles from '@styles/ShareMapButton.module.css';
 import styles from '@styles/MallMap.module.css';
@@ -36,7 +36,22 @@ export function MallMapHeader({
   const date = `${WEEKDAYS[lang][now.getDay()]}, ${now.getDate()} ${MONTHS[lang][now.getMonth()]}`;
   return (
     <header className={styles.header}>
-      <img src={logoGreenMall} alt="GreenMall" className={styles.logo} draggable={false} />
+      <div className="holiday-logo-wrap">
+        <svg
+          className={`${styles.logo} holiday-logo-inline`}
+          viewBox="0 0 3000 920"
+          role="img"
+          aria-label="GreenMall"
+        >
+          <svg x="0" y="0" width="920" height="920" viewBox="570 0 950 920">
+            <image href={logoGreenMall} width="2088" height="1287" />
+          </svg>
+          <svg x="980" y="290" width="2020" height="340" viewBox="0 960 2088 327">
+            <image href={logoGreenMall} width="2088" height="1287" />
+          </svg>
+        </svg>
+        <img className="holiday-logo-hat" src="/holiday/santa-hat.png" alt="" aria-hidden="true" />
+      </div>
       <HeaderAdvertisement banner={banner} />
       <div className={`${styles.headerRight} ${headerStyles.controls}`}>
         <div className={styles.dateTime}>

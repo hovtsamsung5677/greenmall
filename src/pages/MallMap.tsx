@@ -2,6 +2,7 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import styles from '@styles/MallMap.module.css';
+import '@styles/HolidayMap.css';
 
 import MallWidget from '@components/mall-widget/MallWidget';
 import { RouteBuilderWindow } from '@components/MallMap/RouteBuilderWindow';
@@ -29,6 +30,10 @@ import { getNextRouteFloor, getRouteSegment } from '@utils/routeProgress';
 import { buildShareUrl } from '@utils/shareUrl';
 import { loadLang, saveLang } from '@utils/lang';
 import { formatRouteDistance } from '@utils/routeDistance';
+import {
+  loadRouteAnimationStyle,
+  type RouteAnimationStyle,
+} from '@utils/routeAnimationStyle';
 import type {
   ApiRouteToStoreResponse,
   ApiFloorChange,
@@ -111,6 +116,9 @@ export default function MallMap({
   const [canvasError, setCanvasError] = useState(false);
   const [panoramaOpen, setPanoramaOpen] = useState(false);
   const [showMapHint, setShowMapHint] = useState(false);
+  const [routeAnimationStyle] = useState<RouteAnimationStyle>(
+    () => loadRouteAnimationStyle(),
+  );
 
   const {
     floors,
@@ -349,6 +357,9 @@ export default function MallMap({
 
   function handleFloorChange(floor: number) {
     if (floor === activeFloor) return;
+    setStoreCardRequest(null);
+    setFiltersOpen(false);
+    setSearchResetToken((token) => token + 1);
     setTransferTarget(null);
     setActiveFloor(floor);
   }
@@ -673,6 +684,7 @@ export default function MallMap({
           routeAnimationPaused={transferTarget != null}
           routeSegmentCompleted={completedRouteSegmentsRef.current.has(routeSegmentIndex)}
           onRouteSegmentComplete={handleRouteSegmentComplete}
+          routeAnimationStyle={routeAnimationStyle}
           onReachTransfer={handleReachTransfer}
           onTransferComplete={handleTransferComplete}
           evacuationStairs={evacuationStairs}
@@ -699,7 +711,11 @@ export default function MallMap({
   }
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-holiday-map="true">
+      <div className="holiday-map-frame" aria-hidden="true" />
+      <div className="holiday-side-snowflakes" aria-hidden="true">
+        <span>❄</span><span>❄</span><span>❄</span><span>✧</span>
+      </div>
       <MapHeader
         lang={lang}
         onLangChange={changeLang}
@@ -748,7 +764,7 @@ export default function MallMap({
         </div>
 
         {(routeLoading || routeError || activeRoute) ? (
-          <div className={styles.routeStatus}>
+          <div className={styles.routeStatus} data-snow-cap="status">
             {routeLoading ? (
               <span>Построение маршрута…</span>
             ) : routeError ? (
@@ -767,7 +783,7 @@ export default function MallMap({
         ) : null}
 
         {showEvacuationHint && activeRoute?.evacuation?.route ? (
-          <div className={styles.evacuationStatus}>
+          <div className={styles.evacuationStatus} data-snow-cap="status">
             {lang === 'en'
               ? 'Nearest fire staircase: '
               : 'Ближайшая пожарная лестница: '}
@@ -801,6 +817,7 @@ export default function MallMap({
         ) : null}
 
         <MapFloorControls floors={floorNumbers} activeFloor={activeFloor} onFloorChange={handleFloorChange} />
+
 
         {showMapHint && !activeRoute ? (
           <div className={styles.mapHint} role="status">

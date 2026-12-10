@@ -69,9 +69,13 @@ export default function LoadingScreen({ onContinue }: LoadingScreenProps) {
   return (
     <div
       className={styles.screen}
-      style={{ backgroundImage: `url(${bgPattern})` }}
       onClick={onContinue}
     >
+      <div
+        className={styles.floatingBackground}
+        style={{ backgroundImage: `url(${bgPattern})` }}
+        aria-hidden="true"
+      />
       <header className={styles.topBar}>
         <div className={styles.dateTime}>
           <span className={styles.time}>{formatTime(now)}</span>

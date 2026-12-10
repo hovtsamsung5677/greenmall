@@ -1,8 +1,13 @@
 .button.button {
+  position: relative;
+  overflow: visible;
   border: 2px solid var(--brand, #c2c353);
   border-radius: 999px;
   background: white;
   color: var(--brand-text, #6d7058);
+}
+.button::after {
+  content: none;
 }
 .label {
   padding: 0 14px;

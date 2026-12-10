@@ -1,13 +1,16 @@
-import React, { useEffect, useRef } from 'react';
-import { Canvas, useThree } from '@react-three/fiber';
+import React, { useEffect, useRef, useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
-import { MOUSE, TOUCH } from 'three';
+import { MOUSE, TOUCH, Vector3 } from 'three';
+import { STORE_LABELS_BY_FLOOR } from './storeLabelPlacements';
+import { labelCenter } from './firstFloorStoreLabels';
 import type { Group } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ApiRouteToStoreResponse, ApiRouteNode, ApiStore } from '@api/types';
 import { FloorScene, type PlanMetrics, type UpwardShaft } from './FloorScene';
 import FloorStackStage from './FloorStackStage';
+import type { RouteAnimationStyle } from '@utils/routeAnimationStyle';
 
 export const CAMERA_HEIGHT_DEFAULT = 900;
 export const CAMERA_HEIGHT_GROUND = 120000;
@@ -156,6 +159,73 @@ export interface SceneTransfer {
   onComplete: () => void;
 }
 
+function StoreFocusCamera({ request, controlsRef, frozen, onZoomChange, activeFloor }: {
+  request: { x: number; z: number } | null;
+  controlsRef: React.RefObject<OrbitControlsImpl | null>;
+  frozen: boolean;
+  activeFloor: number;
+  onZoomChange?: (zoom: number) => void;
+}) {
+  const motion = useRef<{
+    elapsed: number; from: Vector3; to: Vector3; offset: Vector3; endOffset: Vector3;
+  } | null>(null);
+  const focusDistance = useRef<number | null>(null);
+  const originalView = useRef<{ target: Vector3; offset: Vector3 } | null>(null);
+  useEffect(() => {
+    focusDistance.current = null;
+    motion.current = null;
+    originalView.current = null;
+  }, [activeFloor]);
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls || frozen) {
+      motion.current = null;
+      if (frozen) { originalView.current = null; focusDistance.current = null; }
+      return;
+    }
+    const offset = controls.object.position.clone().sub(controls.target);
+    if (request) {
+      originalView.current ??= { target: controls.target.clone(), offset: offset.clone() };
+      // Keep repeated selections from zooming farther and farther into the model.
+      focusDistance.current ??= offset.length() * 0.78;
+      const to = controls.target.clone().lerp(new Vector3(request.x, controls.target.y, request.z), 0.38);
+      const endOffset = offset.clone().setLength(Math.min(offset.length(), focusDistance.current));
+      motion.current = { elapsed: 0, from: controls.target.clone(), to, offset, endOffset };
+    } else if (originalView.current) {
+      motion.current = {
+        elapsed: 0, from: controls.target.clone(), to: originalView.current.target.clone(),
+        offset, endOffset: originalView.current.offset.clone(),
+      };
+      originalView.current = null;
+      focusDistance.current = null;
+    } else {
+      return;
+    }
+    const cancel = () => { motion.current = null; };
+    controls.addEventListener('start', cancel);
+    return () => { controls.removeEventListener('start', cancel); };
+  }, [request, frozen, controlsRef]);
+  useFrame((_, delta) => {
+    const animation = motion.current;
+    const controls = controlsRef.current;
+    if (!animation || !controls || frozen) return;
+    animation.elapsed = Math.min(1, animation.elapsed + delta / 0.6);
+    const t = animation.elapsed;
+    const eased = t * t * (3 - 2 * t);
+    const offset = animation.offset.clone().lerp(animation.endOffset, eased);
+    const distance = offset.length();
+    controls.target.lerpVectors(animation.from, animation.to, eased);
+    controls.object.position.copy(controls.target).add(offset);
+    controls.update();
+    if (t >= 1) {
+      motion.current = null;
+      const base = activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
+      onZoomChange?.(base * 2 / distance);
+    }
+  });
+  return null;
+}
+
 export function SceneCanvas({
   gltf,
   nextGltf,
@@ -178,6 +248,7 @@ export function SceneCanvas({
   routeAnimationPaused = false,
   routeSegmentCompleted = false,
   onRouteSegmentComplete,
+  routeAnimationStyle = 'classic',
   controlsRef,
   controlsEnabled,
   cameraConfig,
@@ -213,6 +284,7 @@ export function SceneCanvas({
   routeAnimationPaused?: boolean;
   routeSegmentCompleted?: boolean;
   onRouteSegmentComplete?: (segmentIndex: number) => void;
+  routeAnimationStyle?: RouteAnimationStyle | 'classic';
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
   controlsEnabled: boolean;
   cameraConfig: CameraConfig;
@@ -268,6 +340,21 @@ export function SceneCanvas({
   }[];
 }) {
   const groupRef = useRef<Group | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ x: number; z: number } | null>(null);
+  useEffect(() => {
+    if (!selectedStoreId) setFocusRequest(null);
+  }, [selectedStoreId]);
+  useEffect(() => { setFocusRequest(null); }, [activeFloor, transfer]);
+  const selectMapStore = (store: ApiStore) => {
+    const placement = STORE_LABELS_BY_FLOOR[activeFloor]?.find(item => item.slug === store.slug);
+    const center = store.mapX != null && store.mapY != null
+      ? { x: store.mapX, y: store.mapY }
+      : placement ? labelCenter(placement) : null;
+    if (center && metrics && !transfer) {
+      setFocusRequest({ x: center.x - metrics.width / 2, z: center.y - metrics.height / 2 });
+    }
+    onStoreClick?.(store);
+  };
 
   // Для следующего этажа используем его собственные метрики (как после перехода),
   // чтобы не было скачка размера в момент завершения анимации.
@@ -288,7 +375,7 @@ export function SceneCanvas({
       upwardShaft={shaft}
       debug={debug}
       stores={transfer ? [] : stores}
-      onStoreClick={onStoreClick}
+      onStoreClick={selectMapStore}
       selectedStoreId={selectedStoreId}
       evacuationStairs={evacuationStairs}
       panelMarkers={panelMarkers}
@@ -296,6 +383,7 @@ export function SceneCanvas({
       routeAnimationPaused={routeAnimationPaused}
       routeSegmentCompleted={routeSegmentCompleted}
       onRouteSegmentComplete={onRouteSegmentComplete}
+      routeAnimationStyle={routeAnimationStyle}
       textures={textures}
     />
   ) : null;
@@ -388,6 +476,13 @@ export function SceneCanvas({
         frozen={Boolean(transfer)}
       />
       <CursorStyleManager />
+      <StoreFocusCamera
+        request={focusRequest}
+        controlsRef={controlsRef}
+        frozen={Boolean(transfer)}
+        activeFloor={activeFloor}
+        onZoomChange={onZoomChange}
+      />
     </Canvas>
   );
 }

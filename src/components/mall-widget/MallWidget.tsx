@@ -368,7 +368,7 @@ export default function MallWidget({
   return (
     <div className={`${styles.widget} ${screen === "store-detail" ? styles.widgetStoreDetail : ""}`}>
       <div className={styles.bgPattern} />
-      <div className={styles.topbar}>
+      <div className={styles.topbar} data-snow-cap="search">
          {screen === "categories" ? (
            <>
              <div className={`${styles.searchPill} ${styles.mainSearchPill}`}>

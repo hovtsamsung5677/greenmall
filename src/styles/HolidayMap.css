@@ -1,0 +1,81 @@
+[data-holiday-map] {
+  background: #fffdeb;
+}
+
+.holiday-map-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Small edge accents leave the map and its controls visually quiet. */
+.holiday-map-frame::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 19%;
+  width: clamp(70px, 9vw, 150px);
+  height: clamp(110px, 18vh, 190px);
+  background: url('/holiday/christmas-frame.png') left 18% / 760% auto no-repeat;
+  opacity: .7;
+  mask-image: linear-gradient(to right, #000 65%, transparent), linear-gradient(to bottom, #000 80%, transparent);
+  mask-composite: intersect;
+}
+
+.holiday-map-frame::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 25px;
+  background: url('/holiday/christmas-frame.png') center bottom / 100% auto no-repeat;
+  opacity: .48;
+  mask-image: linear-gradient(to bottom, transparent, #000 60%);
+}
+
+.holiday-logo-wrap { position: relative; flex-shrink: 0; }
+.holiday-logo-inline { display: block; aspect-ratio: 3000 / 920; overflow: visible; }
+
+.holiday-side-snowflakes {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  color: #c7a45b;
+}
+.holiday-side-snowflakes span {
+  position: absolute;
+  font-family: Georgia, serif;
+  line-height: 1;
+  font-weight: 400;
+}
+.holiday-side-snowflakes span:nth-child(1) { right: 15%; top: 18%; font-size: 30px; opacity: .42; transform: rotate(12deg); }
+.holiday-side-snowflakes span:nth-child(2) { right: 10%; top: 38%; font-size: 22px; opacity: .3; transform: rotate(-14deg); }
+.holiday-side-snowflakes span:nth-child(3) { right: 14%; top: 66%; font-size: 34px; opacity: .23; transform: rotate(24deg); }
+.holiday-side-snowflakes span:nth-child(4) { right: 18%; top: 48%; font-size: 19px; opacity: .36; }
+.holiday-logo-hat {
+  position: absolute;
+  top: -13px;
+  left: -5px;
+  width: 42px;
+  height: 33px;
+  object-fit: contain;
+  transform: rotate(-18deg);
+  pointer-events: none;
+}
+
+[data-holiday-map] [data-snow-cap]::after {
+  content: none;
+}
+
+@media (max-width: 950px) {
+  .holiday-logo-hat { width: 30px; height: 24px; top: -9px; }
+  .holiday-map-frame::before { width: 65px; height: 100px; top: 22%; opacity: .4; }
+  .holiday-map-frame::after { height: 16px; opacity: .35; }
+  .holiday-side-snowflakes { opacity: .55; }
+  .holiday-side-snowflakes span:nth-child(3),
+  .holiday-side-snowflakes span:nth-child(4) { display: none; }
+}

@@ -20,6 +20,8 @@
 }
 
 .topBar {
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: flex-end;
   align-items: center;
@@ -108,6 +110,8 @@
 }
 
 .footer {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -321,7 +325,26 @@
   }
 }
 
+.floatingBackground {
+  position: absolute;
+  inset: -7%;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  animation: backgroundFloat 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes backgroundFloat {
+  0%, 100% { transform: translate(-1.5%, -2.8%) scale(1.01); }
+  25% { transform: translate(1.7%, 0%) scale(1.018); }
+  50% { transform: translate(.7%, 2.8%) scale(1.01); }
+  75% { transform: translate(-1.7%, .3%) scale(1.018); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .floatingBackground { animation: none; will-change: auto; }
   .footer {
     animation: none;
   }

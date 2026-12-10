@@ -30,6 +30,7 @@ import { InfrastructureLayer } from './InfrastructureLayer';
 import type { ApiStore } from '@api/types';
 import { getNextRouteFloor, getRouteSegment } from '@utils/routeProgress';
 import { advanceRouteDistance, ROUTE_TRAVEL_SPEED } from '@utils/routeAnimation';
+import type { RouteAnimationStyle } from '@utils/routeAnimationStyle';
 
 export interface PlanMetrics {
   width: number;
@@ -63,6 +64,15 @@ const UP = new Vector3(0, 1, 0);
 
 const START_POINT_COLOR = '#F59E0B';
 const END_POINT_COLOR = '#EF4444';
+
+const FESTIVE_ROUTE_PALETTE: Record<
+  RouteAnimationStyle,
+  { line: string; casing: string; marker: string }
+> = {
+  lights: { line: '#153d2d', casing: '#071b13', marker: '#fff1b5' },
+  snowfall: { line: '#dff7ff', casing: '#315a72', marker: '#ffffff' },
+  'sleigh-trail': { line: '#ffc84c', casing: '#78420d', marker: '#fff3b0' },
+};
 
 /** Перевод координат плана этажа в мировые координаты сцены. */
 export function makePlanToScene(metrics: PlanMetrics | null) {
@@ -214,6 +224,201 @@ function MovingMarker({
   );
 }
 
+function RouteMotionAccent({
+  curve,
+  progressRef,
+  radius,
+  style,
+}: {
+  curve: CatmullRomCurve3;
+  progressRef: React.MutableRefObject<number>;
+  radius: number;
+  style: RouteAnimationStyle | 'classic';
+}) {
+  const groupRef = useRef<Group>(null);
+  const itemCount = style === 'lights' ? 46 : style === 'snowfall' ? 26 : 18;
+  const positions = useMemo(
+    () => Array.from({ length: itemCount }, (_, index) => (index + 1) / itemCount),
+    [itemCount],
+  );
+
+  const particleTexture = useMemo(() => {
+    if (style === 'classic' || style === 'lights') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+
+    context.translate(64, 64);
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+
+    if (style === 'snowfall') {
+      context.strokeStyle = 'rgba(255,255,255,0.98)';
+      context.lineWidth = 4;
+      context.shadowColor = '#bcecff';
+      context.shadowBlur = 13;
+      for (let arm = 0; arm < 6; arm += 1) {
+        context.save();
+        context.rotate((arm * Math.PI) / 3);
+        context.beginPath();
+        context.moveTo(0, 0);
+        context.lineTo(0, -43);
+        context.moveTo(0, -22);
+        context.lineTo(-10, -31);
+        context.moveTo(0, -22);
+        context.lineTo(10, -31);
+        context.stroke();
+        context.restore();
+      }
+      context.beginPath();
+      context.arc(0, 0, 5, 0, Math.PI * 2);
+      context.fillStyle = '#ffffff';
+      context.fill();
+    } else {
+      const glow = context.createRadialGradient(0, 0, 0, 0, 0, 58);
+      glow.addColorStop(0, 'rgba(255,255,235,1)');
+      glow.addColorStop(0.16, 'rgba(255,214,91,0.95)');
+      glow.addColorStop(0.5, 'rgba(255,165,32,0.28)');
+      glow.addColorStop(1, 'rgba(255,145,0,0)');
+      context.fillStyle = glow;
+      context.fillRect(-64, -64, 128, 128);
+      context.beginPath();
+      context.moveTo(0, -48);
+      context.lineTo(8, -9);
+      context.lineTo(46, 0);
+      context.lineTo(8, 9);
+      context.lineTo(0, 48);
+      context.lineTo(-8, 9);
+      context.lineTo(-46, 0);
+      context.lineTo(-8, -9);
+      context.closePath();
+      context.fillStyle = '#fff6c9';
+      context.fill();
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.needsUpdate = true;
+    return texture;
+  }, [style]);
+
+  useEffect(() => () => particleTexture?.dispose(), [particleTexture]);
+
+  useFrame((state) => {
+    const group = groupRef.current;
+    if (!group || style === 'classic') return;
+
+    const progress = THREE.MathUtils.clamp(progressRef.current, 0, 1);
+    group.children.forEach((child, index) => {
+      if (style === 'lights') {
+        const t = positions[index] ?? 0;
+        child.visible = t <= progress + 0.002;
+        if (!child.visible) return;
+        child.position.copy(curve.getPointAt(t));
+        child.position.y += radius * 1.4;
+        const glow = 0.82 + 0.18 * Math.sin(state.clock.elapsedTime * 3.8 - index * 0.72);
+        child.scale.setScalar(0.94 + glow * 0.1);
+        child.traverse((object) => {
+          if (!(object instanceof Mesh) || !(object.material instanceof MeshStandardMaterial)) return;
+          if (object.name === 'route-light-bulb') object.material.emissiveIntensity = 1.25 + glow * 0.9;
+          if (object.name === 'route-light-halo') object.material.opacity = 0.1 + glow * 0.12;
+        });
+        return;
+      }
+
+      if (style === 'snowfall') {
+        const t = positions[index] ?? 0;
+        child.visible = t <= progress + 0.015;
+        if (!child.visible) return;
+        const point = curve.getPointAt(t);
+        const tangent = curve.getTangentAt(Math.min(0.999, t));
+        const normal = new Vector3(-tangent.z, 0, tangent.x).normalize();
+        const drift = Math.sin(state.clock.elapsedTime * 0.85 + index * 1.71);
+        child.position.copy(point).addScaledVector(normal, drift * radius * 5.5);
+        child.position.y += radius * (3.2 + 1.4 * Math.sin(state.clock.elapsedTime * 1.1 + index));
+        child.rotation.z = state.clock.elapsedTime * (index % 2 ? 0.2 : -0.16) + index;
+        child.scale.setScalar(radius * (8.2 + (index % 4) * 1.15));
+        const material = (child as THREE.Sprite).material;
+        if (material instanceof THREE.SpriteMaterial) material.opacity = 0.58 + 0.3 * (0.5 + 0.5 * drift);
+        return;
+      }
+
+      const spacing = 0.009;
+      const t = Math.max(0, progress - index * spacing);
+      child.visible = progress > index * spacing * 0.35;
+      if (!child.visible) return;
+      const point = curve.getPointAt(t);
+      const tangent = curve.getTangentAt(Math.min(0.999, t));
+      const normal = new Vector3(-tangent.z, 0, tangent.x).normalize();
+      const flicker = 0.5 + 0.5 * Math.sin(state.clock.elapsedTime * 7.5 + index * 2.1);
+      child.position.copy(point).addScaledVector(normal, Math.sin(index * 2.37) * radius * 3.4);
+      child.position.y += radius * (2.1 + Math.sin(state.clock.elapsedTime * 2 + index) * 1.2);
+      child.scale.setScalar(radius * Math.max(1.4, 4.8 - index * 0.16) * (0.86 + flicker * 0.18));
+      const material = (child as THREE.Sprite).material;
+      if (material instanceof THREE.SpriteMaterial) material.opacity = Math.max(0.16, 0.96 - index * 0.045);
+    });
+  });
+
+  if (style === 'classic') return null;
+
+  return (
+    <group ref={groupRef}>
+      {positions.map((_, index) => {
+        if (style === 'lights') {
+          const bulbColors = ['#ff334f', '#ffd45a', '#47e07a', '#58b8ff', '#fff4d6'];
+          const bulbColor = bulbColors[index % bulbColors.length];
+          return (
+            <group key={index} visible={false}>
+              <mesh name="route-light-halo">
+                <sphereGeometry args={[radius * 3.1, 12, 12]} />
+                <meshStandardMaterial
+                  color={bulbColor}
+                  emissive={bulbColor}
+                  emissiveIntensity={0.8}
+                  transparent
+                  opacity={0.16}
+                  depthWrite={false}
+                  blending={THREE.AdditiveBlending}
+                  toneMapped={false}
+                />
+              </mesh>
+              <mesh name="route-light-bulb">
+                <sphereGeometry args={[radius * 1.2, 14, 14]} />
+                <meshStandardMaterial
+                  color={bulbColor}
+                  emissive={bulbColor}
+                  emissiveIntensity={1.8}
+                  roughness={0.18}
+                  toneMapped={false}
+                />
+              </mesh>
+              {index % 7 === 0 ? (
+                <pointLight color={bulbColor} intensity={0.75} distance={22} decay={2} />
+              ) : null}
+            </group>
+          );
+        }
+
+        return (
+          <sprite key={index} visible={false}>
+            <spriteMaterial
+              map={particleTexture}
+              color={style === 'snowfall' ? '#e9f9ff' : '#ffd45a'}
+              transparent
+              opacity={0.85}
+              depthWrite={false}
+              blending={THREE.AdditiveBlending}
+              toneMapped={false}
+            />
+          </sprite>
+        );
+      })}
+    </group>
+  );
+}
+
 function PointMarker({ position, color, radius }: { position: [number, number, number]; color: string; radius: number }) {
   return (
     <mesh position={position}>
@@ -359,6 +564,7 @@ export function AnimatedRouteLine({
   casingColor = ROUTE_CASING_COLOR,
   pausedRef,
   initialCompleted = false,
+  animationStyle = 'classic',
 }: {
   points: [number, number, number][];
   onComplete?: () => void;
@@ -368,10 +574,12 @@ export function AnimatedRouteLine({
   casingColor?: string;
   pausedRef?: React.RefObject<boolean>;
   initialCompleted?: boolean;
+  animationStyle?: RouteAnimationStyle | 'classic';
 }) {
   const markerRef = useRef<Group>(null);
   const traveledDistance = useRef(0);
   const completedRef = useRef(false);
+  const progressRef = useRef(initialCompleted ? 1 : 0);
 
   // Ключ по содержимому, а не по ссылке на массив: ререндер родителя не должен
   // перезапускать анимацию маршрута с нуля.
@@ -388,14 +596,27 @@ export function AnimatedRouteLine({
 
   const totalLength = useMemo(() => polylineLength(vectors), [vectors]);
 
+  const festivePalette = animationStyle === 'classic'
+    ? null
+    : FESTIVE_ROUTE_PALETTE[animationStyle];
+  const effectiveColor = festivePalette?.line ?? color;
+  const effectiveCasingColor = festivePalette?.casing ?? casingColor;
+  const markerColor = festivePalette?.marker ?? color;
+
   const tube = useMemo(
-    () => buildRouteTube(vectors, Math.max(0.1, dashSize), color, casingColor),
-    [vectors, dashSize, color, casingColor],
+    () => buildRouteTube(
+      vectors,
+      Math.max(0.1, dashSize),
+      effectiveColor,
+      effectiveCasingColor,
+    ),
+    [vectors, dashSize, effectiveColor, effectiveCasingColor],
   );
 
   useEffect(() => {
     if (initialCompleted) {
       traveledDistance.current = totalLength;
+      progressRef.current = 1;
       completedRef.current = true;
       if (tube) {
         tube.core.geometry.setDrawRange(0, tube.totalIndices);
@@ -408,6 +629,7 @@ export function AnimatedRouteLine({
       return;
     }
     traveledDistance.current = 0;
+    progressRef.current = 0;
     completedRef.current = false;
   }, [pointsKey, tube, initialCompleted, totalLength]);
 
@@ -440,6 +662,7 @@ export function AnimatedRouteLine({
     // После завершения сегмента фиксируем линию и маркер (без пульсации),
     // чтобы при переходе между этажами анимация маршрута действительно останавливалась.
     if (completedRef.current) {
+      progressRef.current = 1;
       tube.core.geometry.setDrawRange(0, tube.totalIndices);
       tube.casing.geometry.setDrawRange(0, tube.totalIndices);
       const lineMaterial = tube.core.material;
@@ -472,6 +695,7 @@ export function AnimatedRouteLine({
       speed,
     );
     const progress = totalLength > 0 ? traveledDistance.current / totalLength : 1;
+    progressRef.current = progress;
 
     // Прорисовка: открываем всё больше индексов трубки.
     const visibleIndices = Math.max(
@@ -510,8 +734,18 @@ export function AnimatedRouteLine({
     <group>
       <primitive object={tube.casing} />
       <primitive object={tube.core} />
+      <RouteMotionAccent
+        curve={tube.curve}
+        progressRef={progressRef}
+        radius={dashSize}
+        style={animationStyle}
+      />
       <group ref={markerRef}>
-        <MovingMarker radius={dashSize * 1.2} color={color} casingColor={casingColor} />
+        <MovingMarker
+          radius={dashSize * 1.2}
+          color={markerColor}
+          casingColor={effectiveCasingColor}
+        />
       </group>
     </group>
   );
@@ -719,6 +953,7 @@ export function FloorScene({
   routeAnimationPaused = false,
   routeSegmentCompleted = false,
   onRouteSegmentComplete,
+  routeAnimationStyle = 'classic',
 }: {
   gltf: GLTF;
   groupRef?: React.RefObject<Group | null>;
@@ -739,6 +974,7 @@ export function FloorScene({
   routeAnimationPaused?: boolean;
   routeSegmentCompleted?: boolean;
   onRouteSegmentComplete?: (segmentIndex: number) => void;
+  routeAnimationStyle?: RouteAnimationStyle | 'classic';
 }) {
   const scene = useMemo(() => gltf.scene.clone(true), [gltf]);
   const routeAnimationPausedRef = useRef(routeAnimationPaused);
@@ -1018,6 +1254,7 @@ export function FloorScene({
           onComplete={handleComplete}
           pausedRef={routeAnimationPausedRef}
           initialCompleted={routeSegmentCompleted}
+          animationStyle={routeAnimationStyle}
         />
         <mesh position={start}>
           <sphereGeometry args={[3, 16, 16]} />
@@ -1030,7 +1267,7 @@ export function FloorScene({
       </group>
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [route, planToScene, activeFloor, routeSegmentIndex, routeSegmentCompleted]);
+  }, [route, planToScene, activeFloor, routeSegmentIndex, routeSegmentCompleted, routeAnimationStyle]);
 
   const shaft = useMemo(() => {
     if (!upwardShaft) return null;
