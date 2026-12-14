@@ -354,3 +354,81 @@
   .sideTitle { font-size: 16px; }
   .listItem { font-size: 15px; }
 }
+
+.themeSettings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 14px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.themeSettings .select {
+  min-height: 36px;
+  min-width: min(185px, 100%);
+}
+
+.themeSettings .muted {
+  align-self: center;
+}
+
+.root,
+.body,
+.sidebar,
+.listItem > * {
+  min-width: 0;
+}
+
+.listItem,
+.muted {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1099px), (max-height: 640px) {
+  .root {
+    height: auto;
+  }
+
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+
+  .canvasWrap {
+    height: clamp(280px, 52dvh, 550px);
+  }
+
+  .sidebar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    overflow: visible;
+  }
+
+  .sidebar > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  .list {
+    max-height: 260px;
+  }
+}
+
+@media (max-width: 520px) {
+  .sidebar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .themeSettings .field {
+    width: 100%;
+  }
+
+  .themeSettings .select,
+  .sideToggle {
+    min-height: 44px;
+  }
+}

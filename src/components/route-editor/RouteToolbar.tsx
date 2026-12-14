@@ -78,6 +78,7 @@ export default function RouteToolbar({
       <span className={styles.tip} data-tip="Этаж">
         <select
           className={styles.select}
+          aria-label="Этаж"
           value={floorId}
           onChange={(e) => onFloorChange(e.target.value)}
         >
@@ -123,7 +124,7 @@ export default function RouteToolbar({
         </span>
       </div>
 
-      {mode === 'add' && addExtras ? <div className={styles.group}>{addExtras}</div> : null}
+      {mode === 'add' && addExtras ? <div className={styles.extras}>{addExtras}</div> : null}
 
       {hint ? <span className={styles.hint}>{hint}</span> : null}
 
@@ -146,6 +147,7 @@ export default function RouteToolbar({
         <span className={styles.tip} data-tip="Шаг сетки">
           <select
             className={styles.select}
+            aria-label="Шаг сетки"
             value={gridStep}
             onChange={(e) => onGridStepChange(Number(e.target.value))}
           >

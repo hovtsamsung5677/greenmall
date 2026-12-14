@@ -862,3 +862,21 @@
     font-size: calc(13px * var(--k));
   }
 }
+
+@media (min-width: 769px) and (max-width: 1024px) and (min-height: 501px) {
+  .widget {
+    width: clamp(300px, 41vw, 420px);
+    max-height: calc(100dvh - 91px);
+  }
+}
+
+@media (max-width: 768px) {
+  .searchPill,
+  .searchPill input {
+    min-width: 0;
+  }
+
+  .searchPill {
+    font-size: 16px;
+  }
+}

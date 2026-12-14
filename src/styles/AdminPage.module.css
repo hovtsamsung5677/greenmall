@@ -1444,3 +1444,36 @@ select.input:focus {
     transition-duration: 0.01ms !important;
   }
 }
+
+@media (max-width: 1099px), (max-height: 640px) {
+  .contentFixed {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 1024px) {
+  .tabs {
+    scrollbar-width: thin;
+    scrollbar-color: var(--admin-line-strong) transparent;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: block;
+    height: 4px;
+  }
+
+  .tabs .tab {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 620px) {
+  .sidebar {
+    height: auto;
+  }
+
+  .brand {
+    margin-left: -12px;
+  }
+}

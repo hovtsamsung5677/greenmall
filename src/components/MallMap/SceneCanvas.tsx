@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { MOUSE, TOUCH, Vector3 } from 'three';
@@ -10,6 +10,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ApiRouteToStoreResponse, ApiRouteNode, ApiStore } from '@api/types';
 import { FloorScene, type PlanMetrics, type UpwardShaft } from './FloorScene';
 import FloorStackStage from './FloorStackStage';
+import type { RouteCameraView } from './useRouteCamera';
 import type { RouteAnimationStyle } from '@utils/routeAnimationStyle';
 
 export const CAMERA_HEIGHT_DEFAULT = 900;
@@ -86,12 +87,16 @@ export function CameraController({
   justOpened,
   zoom,
   frozen = false,
+  hasRoute = false,
+  manualInput,
 }: {
   activeFloor: number;
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
   justOpened?: boolean;
   zoom: number;
   frozen?: boolean;
+  hasRoute?: boolean;
+  manualInput?: React.RefObject<number>;
 }) {
   const { camera } = useThree();
 
@@ -113,8 +118,7 @@ export function CameraController({
 
   // 1) Первичный сброс камеры — только при justOpened.
   useEffect(() => {
-    if (frozen) return;
-    if (!justOpened) return;
+    if (frozen || hasRoute || !justOpened) return;
     const controls = controlsRef.current;
     if (!controls) return;
     const y = activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
@@ -138,6 +142,8 @@ export function CameraController({
 
     const dir = cam.position.clone().sub(controls.target);
     const len = dir.length();
+    if (Math.abs(len - desiredDistance) < 0.001) return;
+    if (manualInput) manualInput.current += 1;
     if (len < 1e-3) {
       cam.position.set(0, desiredDistance, 0.001);
     } else {
@@ -159,12 +165,13 @@ export interface SceneTransfer {
   onComplete: () => void;
 }
 
-function StoreFocusCamera({ request, controlsRef, frozen, onZoomChange, activeFloor }: {
+function StoreFocusCamera({ request, controlsRef, frozen, onZoomChange, activeFloor, route }: {
   request: { x: number; z: number } | null;
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
   frozen: boolean;
   activeFloor: number;
   onZoomChange?: (zoom: number) => void;
+  route: ApiRouteToStoreResponse | null;
 }) {
   const motion = useRef<{
     elapsed: number; from: Vector3; to: Vector3; offset: Vector3; endOffset: Vector3;
@@ -175,7 +182,7 @@ function StoreFocusCamera({ request, controlsRef, frozen, onZoomChange, activeFl
     focusDistance.current = null;
     motion.current = null;
     originalView.current = null;
-  }, [activeFloor]);
+  }, [activeFloor, route]);
   useEffect(() => {
     const controls = controlsRef.current;
     if (!controls || frozen) {
@@ -187,7 +194,7 @@ function StoreFocusCamera({ request, controlsRef, frozen, onZoomChange, activeFl
     if (request) {
       originalView.current ??= { target: controls.target.clone(), offset: offset.clone() };
       // Keep repeated selections from zooming farther and farther into the model.
-      focusDistance.current ??= offset.length() * 0.74;
+      focusDistance.current ??= offset.length() * 0.65;
       const to = controls.target.clone().lerp(new Vector3(request.x, controls.target.y, request.z), 0.38);
       const endOffset = offset.clone().setLength(Math.min(offset.length(), focusDistance.current));
       motion.current = { elapsed: 0, from: controls.target.clone(), to, offset, endOffset };
@@ -253,6 +260,7 @@ export function SceneCanvas({
   controlsEnabled,
   cameraConfig,
   transferCameraPosition,
+  transferCameraTarget,
   canvasStyle,
   canvasRef,
   justOpened,
@@ -289,6 +297,7 @@ export function SceneCanvas({
   controlsEnabled: boolean;
   cameraConfig: CameraConfig;
   transferCameraPosition?: [number, number, number];
+  transferCameraTarget?: [number, number, number];
   canvasStyle: React.CSSProperties;
   canvasRef?: React.MutableRefObject<HTMLCanvasElement | null>;
   justOpened?: boolean;
@@ -340,17 +349,39 @@ export function SceneCanvas({
   }[];
 }) {
   const groupRef = useRef<Group | null>(null);
+  const manualInput = useRef(0);
+  const baseHeight = activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
+  const routeCamera = useMemo<RouteCameraView>(() => ({
+    manualInput,
+    focusDistance: activeFloor === 0 ? CAMERA_HEIGHT_GROUND * 0.2 : 440,
+    read: () => {
+      const controls = controlsRef.current;
+      if (!controls) return null;
+      const { x, z } = controls.target;
+      return { x, z, distance: controls.getDistance() };
+    },
+    move: (x, z, distance) => {
+      const controls = controlsRef.current;
+      if (!controls) return;
+      controls.target.set(x, 0, z);
+      controls.object.position.set(x, distance, z + 0.001);
+      controls.update();
+      controls.object.updateMatrixWorld();
+    },
+    onFocus: (distance) => onZoomChange?.(baseHeight * 2 / distance),
+  }), [activeFloor, baseHeight, controlsRef, onZoomChange]);
   const [focusRequest, setFocusRequest] = useState<{ x: number; z: number } | null>(null);
   useEffect(() => {
     if (!selectedStoreId) setFocusRequest(null);
   }, [selectedStoreId]);
-  useEffect(() => { setFocusRequest(null); }, [activeFloor, transfer]);
+  useEffect(() => { setFocusRequest(null); }, [activeFloor, transfer, route]);
   const selectMapStore = (store: ApiStore) => {
     const placement = STORE_LABELS_BY_FLOOR[activeFloor]?.find(item => item.slug === store.slug);
     const center = store.mapX != null && store.mapY != null
       ? { x: store.mapX, y: store.mapY }
       : placement ? labelCenter(placement) : null;
     if (center && metrics && !transfer) {
+      manualInput.current += 1;
       setFocusRequest({ x: center.x - metrics.width / 2, z: center.y - metrics.height / 2 });
     }
     onStoreClick?.(store);
@@ -383,6 +414,7 @@ export function SceneCanvas({
       routeAnimationPaused={routeAnimationPaused}
       routeSegmentCompleted={routeSegmentCompleted}
       onRouteSegmentComplete={onRouteSegmentComplete}
+      routeCamera={routeCamera}
       routeAnimationStyle={routeAnimationStyle}
       textures={textures}
     />
@@ -430,6 +462,7 @@ export function SceneCanvas({
         active={Boolean(transfer)}
         duration={transfer?.duration ?? 2.0}
         normalCameraPosition={transferCameraPosition ?? cameraConfig.position}
+        normalCameraTarget={transferCameraTarget}
         onComplete={onTransferComplete}
         controlsRef={controlsRef}
       />
@@ -448,6 +481,7 @@ export function SceneCanvas({
         minAzimuthAngle={0}
         maxAzimuthAngle={0}
         enablePan
+        onStart={() => { manualInput.current += 1; }}
         onEnd={() => {
           if (!onZoomChange) return;
           const controls = controlsRef.current;
@@ -473,11 +507,14 @@ export function SceneCanvas({
         controlsRef={controlsRef}
         justOpened={justOpened}
         zoom={zoom}
+        hasRoute={route != null}
+        manualInput={manualInput}
         frozen={Boolean(transfer)}
       />
       <CursorStyleManager />
       <StoreFocusCamera
         request={focusRequest}
+        route={route}
         controlsRef={controlsRef}
         frozen={Boolean(transfer)}
         activeFloor={activeFloor}

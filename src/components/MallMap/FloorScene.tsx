@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
+import { Store } from 'lucide-react';
+import styles from '@styles/StoreLabelLayer.module.css';
 import * as THREE from 'three';
 import {
   BackSide,
@@ -30,6 +33,7 @@ import { InfrastructureLayer } from './InfrastructureLayer';
 import type { ApiStore } from '@api/types';
 import { getNextRouteFloor, getRouteSegment } from '@utils/routeProgress';
 import { advanceRouteDistance, ROUTE_TRAVEL_SPEED } from '@utils/routeAnimation';
+import { useRouteCamera, type RouteCameraView } from './useRouteCamera';
 import type { RouteAnimationStyle } from '@utils/routeAnimationStyle';
 
 export interface PlanMetrics {
@@ -565,6 +569,8 @@ export function AnimatedRouteLine({
   pausedRef,
   initialCompleted = false,
   animationStyle = 'classic',
+  routeCamera,
+  playbackRoute,
 }: {
   points: [number, number, number][];
   onComplete?: () => void;
@@ -575,7 +581,10 @@ export function AnimatedRouteLine({
   pausedRef?: React.RefObject<boolean>;
   initialCompleted?: boolean;
   animationStyle?: RouteAnimationStyle | 'classic';
+  routeCamera?: RouteCameraView;
+  playbackRoute?: ApiRouteToStoreResponse;
 }) {
+  const { focus, follow, approach } = useRouteCamera(routeCamera);
   const markerRef = useRef<Group>(null);
   const traveledDistance = useRef(0);
   const completedRef = useRef(false);
@@ -614,24 +623,21 @@ export function AnimatedRouteLine({
   );
 
   useEffect(() => {
-    if (initialCompleted) {
-      traveledDistance.current = totalLength;
-      progressRef.current = 1;
-      completedRef.current = true;
-      if (tube) {
-        tube.core.geometry.setDrawRange(0, tube.totalIndices);
-        tube.casing.geometry.setDrawRange(0, tube.totalIndices);
-      }
-      if (markerRef.current && tube) {
-        markerRef.current.position.copy(tube.curve.getPointAt(1));
-        markerRef.current.scale.setScalar(1);
-      }
-      return;
+    approach.current = null;
+    traveledDistance.current = initialCompleted ? totalLength : 0;
+    progressRef.current = initialCompleted ? 1 : 0;
+    completedRef.current = initialCompleted;
+
+    if (!tube) return;
+    const visibleIndices = initialCompleted ? tube.totalIndices : 0;
+    tube.core.geometry.setDrawRange(0, visibleIndices);
+    tube.casing.geometry.setDrawRange(0, visibleIndices);
+    if (tube.core.material instanceof MeshStandardMaterial) {
+      tube.core.material.emissiveIntensity = initialCompleted ? 0.72 : 0.85;
     }
-    traveledDistance.current = 0;
-    progressRef.current = 0;
-    completedRef.current = false;
-  }, [pointsKey, tube, initialCompleted, totalLength]);
+    markerRef.current?.position.copy(tube.curve.getPointAt(progressRef.current));
+    markerRef.current?.scale.setScalar(1);
+  }, [approach, tube, initialCompleted, totalLength, playbackRoute]);
 
   // Освобождаем геометрию/материалы при пересоздании или размонтировании.
   useEffect(() => {
@@ -644,44 +650,23 @@ export function AnimatedRouteLine({
     };
   }, [tube]);
 
-  // Сегмент из одной точки (этаж-прослойка, напр. остановка лифта) —
-  // линию рисовать не из чего (buildRouteTube → null), поэтому
-  // сразу сообщаем о завершении, чтобы маршрут перешёл на следующий
-  // этаж, а не «завис» на промежуточном.
-  useEffect(() => {
-    if (initialCompleted) return;
-    if (points.length >= 2) return;
-    const raf = requestAnimationFrame(() => onComplete?.());
-    return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pointsKey, initialCompleted]);
-
   useFrame((state, delta) => {
-    if (!tube) return;
+    if (completedRef.current || pausedRef?.current) return;
 
-    // После завершения сегмента фиксируем линию и маркер (без пульсации),
-    // чтобы при переходе между этажами анимация маршрута действительно останавливалась.
-    if (completedRef.current) {
-      progressRef.current = 1;
-      tube.core.geometry.setDrawRange(0, tube.totalIndices);
-      tube.casing.geometry.setDrawRange(0, tube.totalIndices);
-      const lineMaterial = tube.core.material;
-      if (lineMaterial instanceof MeshStandardMaterial) {
-        lineMaterial.emissiveIntensity = 0.72;
-      }
-      if (markerRef.current) {
-        markerRef.current.position.copy(tube.curve.getPointAt(1));
-        markerRef.current.scale.setScalar(1);
-      }
+    const start = vectors[0];
+    if (start && !focus(start, delta)) {
+      markerRef.current?.position.copy(start);
       return;
     }
 
-    // Внешняя пауза (например, переход между этажами).
-    if (pausedRef?.current) {
+    // Одноточечные сегменты тоже завершаются после приближения камеры.
+    if (!tube) {
+      completedRef.current = true;
+      onComplete?.();
       return;
     }
 
-    // Лёгкое дыхание свечения продолжается после построения маршрута.
+    // Линия мягко пульсирует во время построения.
     const lineMaterial = tube.core.material;
     if (lineMaterial instanceof MeshStandardMaterial) {
       lineMaterial.emissiveIntensity =
@@ -706,8 +691,9 @@ export function AnimatedRouteLine({
     tube.casing.geometry.setDrawRange(0, visibleIndices);
 
     // Маркер едет по той же сглаженной кривой, что и полоса.
+    const markerPos = tube.curve.getPointAt(progress);
+    follow(markerPos);
     if (markerRef.current) {
-      const markerPos = tube.curve.getPointAt(THREE.MathUtils.clamp(progress, 0, 1));
       markerRef.current.position.copy(markerPos);
       // Двигающийся маркер мягко пульсирует, выделяя текущую точку построения.
       markerRef.current.scale.setScalar(
@@ -715,14 +701,12 @@ export function AnimatedRouteLine({
       );
     }
 
-    if (progress >= 1 && !completedRef.current) {
+    if (progress >= 1) {
       // Фиксируем конечное состояние до переключения на переход между этажами.
-      tube.core.geometry.setDrawRange(0, tube.totalIndices);
-      tube.casing.geometry.setDrawRange(0, tube.totalIndices);
-      if (markerRef.current) {
-        markerRef.current.position.copy(tube.curve.getPointAt(1));
-        markerRef.current.scale.setScalar(1);
+      if (lineMaterial instanceof MeshStandardMaterial) {
+        lineMaterial.emissiveIntensity = 0.72;
       }
+      markerRef.current?.scale.setScalar(1);
       completedRef.current = true;
       onComplete?.();
     }
@@ -933,12 +917,35 @@ export interface UpwardShaft {
 
 // ==================== FloorScene ====================
 
+function RouteDestinationMarker({
+  position,
+  name,
+  logoUrl,
+}: {
+  position: [number, number, number];
+  name: string;
+  logoUrl: string;
+}) {
+  const [failedLogo, setFailedLogo] = useState('');
+  return (
+    <Html position={position} center zIndexRange={[4, 1]} style={{ pointerEvents: 'none' }}>
+      <div className={styles.routeDestination} data-route-destination>
+        {logoUrl && logoUrl !== failedLogo ? (
+          <img src={logoUrl} alt="" onError={() => setFailedLogo(logoUrl)} />
+        ) : <Store size={20} aria-hidden="true" />}
+        <span>{name}</span>
+      </div>
+    </Html>
+  );
+}
+
 export function FloorScene({
   gltf,
   groupRef,
   metrics,
   route,
   routeSegmentIndex = 0,
+  destinationStore,
   activeFloor,
   onReachTransfer,
   upwardShaft = null,
@@ -953,6 +960,7 @@ export function FloorScene({
   routeAnimationPaused = false,
   routeSegmentCompleted = false,
   onRouteSegmentComplete,
+  routeCamera,
   routeAnimationStyle = 'classic',
 }: {
   gltf: GLTF;
@@ -960,6 +968,7 @@ export function FloorScene({
   metrics: PlanMetrics | null;
   route: ApiRouteToStoreResponse | null;
   routeSegmentIndex?: number;
+  destinationStore?: { name: string; logoUrl: string };
   activeFloor: number;
   onReachTransfer?: (nextFloor: number) => void;
   upwardShaft?: UpwardShaft | null;
@@ -974,6 +983,7 @@ export function FloorScene({
   routeAnimationPaused?: boolean;
   routeSegmentCompleted?: boolean;
   onRouteSegmentComplete?: (segmentIndex: number) => void;
+  routeCamera?: RouteCameraView;
   routeAnimationStyle?: RouteAnimationStyle | 'classic';
 }) {
   const scene = useMemo(() => gltf.scene.clone(true), [gltf]);
@@ -1217,6 +1227,14 @@ export function FloorScene({
     return -halfHeight + 2;
   }, [modelWorldSize.y]);
 
+  const lastSegment = route?.segments?.at(-1);
+  const lastRoutePoint = route?.routePath?.at(-1);
+  const destinationPoint = lastSegment?.points.at(-1) ?? lastRoutePoint;
+  const destinationPosition = destinationStore && destinationPoint &&
+    (lastSegment?.floorNumber ?? lastRoutePoint?.floorNumber) === activeFloor
+    ? planToScene(destinationPoint)
+    : null;
+
   const routeOverlay = useMemo(() => {
     if (!route || route.routePath.length < 1) return null;
     const activeSegment = getRouteSegment(route, routeSegmentIndex);
@@ -1250,7 +1268,10 @@ export function FloorScene({
     return (
       <group>
         <AnimatedRouteLine
+          key={routeSegmentIndex}
           points={points}
+          routeCamera={routeCamera}
+          playbackRoute={route}
           onComplete={handleComplete}
           pausedRef={routeAnimationPausedRef}
           initialCompleted={routeSegmentCompleted}
@@ -1267,7 +1288,7 @@ export function FloorScene({
       </group>
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [route, planToScene, activeFloor, routeSegmentIndex, routeSegmentCompleted, routeAnimationStyle]);
+  }, [route, planToScene, activeFloor, routeSegmentIndex, routeSegmentCompleted, routeAnimationStyle, routeCamera]);
 
   const shaft = useMemo(() => {
     if (!upwardShaft) return null;
@@ -1301,6 +1322,13 @@ export function FloorScene({
 {metrics?.width === 900 && metrics?.height === 600 && stores.length > 0 && !routeAnimationPaused && (
   <StoreLabelLayer stores={stores} floor={activeFloor} elevation={modelWorldSize.y / 2 + 1} onStoreClick={onStoreClick} selectedStoreId={selectedStoreId} />
 )}
+      {destinationStore && destinationPosition ? (
+        <RouteDestinationMarker
+          position={[destinationPosition[0], modelWorldSize.y / 2 + 2, destinationPosition[2]]}
+          name={destinationStore.name}
+          logoUrl={destinationStore.logoUrl}
+        />
+      ) : null}
       {routeOverlay || shaft || panelMarkers.length > 0 || evacuationStairMarkers.length > 0 ? (
         <group position={[0, routeLiftY, 0]}>
           {routeOverlay}

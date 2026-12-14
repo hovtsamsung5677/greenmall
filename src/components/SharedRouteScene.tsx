@@ -2,13 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import { Plane, Raycaster, Vector2, Vector3 } from 'three';
 import type { Group } from 'three';
-import { FloorScene, type PlanMetrics } from '@pages/MallMap';
+import { FloorScene, type PlanMetrics } from '@components/MallMap/FloorScene';
+import type { RouteCameraView } from '@components/MallMap/useRouteCamera';
 import { useCachedGLTF } from '@components/MallMap/gltfCache';
 import { useFloorScene } from '@hooks/useFloorScene';
+import { useQuery } from '@tanstack/react-query';
+import { publicApiGet } from '@api/client';
+import { resolveAssetUrl } from '@api/fileAssets';
 import PublicAdBanner from '@components/PublicAdBanner';
 import type {
   ApiRouteNode,
   ApiRouteToStoreResponse,
+  ApiStore,
 } from '@api/types';
 import { fetchEvacuationStairs } from '@api/evacuationStairs';
 import styles from '@styles/MallMap.module.css';
@@ -20,9 +25,13 @@ const FLOOR_PLACEHOLDER_COLOR: Record<number, string> = {
   4: '#7C97A3',
 };
 
-const MIN_HEIGHT = 400;
-const MAX_HEIGHT = 2600;
-const PAN_SPEED = 1.4;
+const INITIAL_HEIGHT = 1867;
+const MIN_ZOOM = INITIAL_HEIGHT / 2600;
+const MAX_ZOOM = INITIAL_HEIGHT / 400;
+
+function clampZoom(zoom: number) {
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+}
 
 function ModelError() {
   return (
@@ -34,88 +43,113 @@ function ModelError() {
   );
 }
 
-function TopDownControls({
-  zoom,
-  targetRef,
-}: {
-  zoom: number;
-  targetRef: React.RefObject<{ x: number; z: number }>;
-}) {
-  const { camera } = useThree();
-
-  useFrame(() => {
-    const height = MIN_HEIGHT + (MAX_HEIGHT - MIN_HEIGHT) * (zoom / 3);
-    camera.position.set(targetRef.current.x, height, targetRef.current.z);
-    camera.up.set(0, 0, -1);
-    camera.lookAt(targetRef.current.x, 0, targetRef.current.z);
-  });
-
-  return null;
-}
-
-function WheelZoom({
-  targetRef,
-  zoomRef,
-  setZoom,
-  minZoom = 0.4,
-  maxZoom = 3,
-}: {
-  targetRef: React.RefObject<{ x: number; z: number }>;
-  zoomRef: React.MutableRefObject<number>;
-  setZoom: React.Dispatch<React.SetStateAction<number>>;
-  minZoom?: number;
-  maxZoom?: number;
+function TopDownControls({ zoomRef, target, manualInput }: {
+  zoomRef: React.RefObject<number>;
+  target: React.RefObject<Vector3>;
+  manualInput: React.RefObject<number>;
 }) {
   const { camera, gl } = useThree();
 
   useEffect(() => {
-    const el = gl.domElement;
+    const canvas = gl.domElement;
+    const pointers = new Map<number, Vector2>();
     const raycaster = new Raycaster();
-    const pointer = new Vector2();
     const ground = new Plane(new Vector3(0, 1, 0), 0);
     const before = new Vector3();
     const after = new Vector3();
 
-    const syncCamera = (zoom: number) => {
-      const height = MIN_HEIGHT + (MAX_HEIGHT - MIN_HEIGHT) * (zoom / 3);
-      camera.position.set(targetRef.current.x, height, targetRef.current.z);
-      camera.up.set(0, 0, -1);
-      camera.lookAt(targetRef.current.x, 0, targetRef.current.z);
-      camera.updateMatrixWorld();
-      camera.updateProjectionMatrix();
-    };
+    function moveView(from: Vector2, to: Vector2, zoomFactor = 1) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
 
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const rect = el.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return;
-      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
-      syncCamera(zoomRef.current);
-      raycaster.setFromCamera(pointer, camera);
-      if (!raycaster.ray.intersectPlane(ground, before)) return;
-
-      const direction = e.deltaY < 0 ? 1 : -1;
-      const factor = e.ctrlKey ? 0.06 : 0.12;
-      const nextZoom = Math.min(maxZoom, Math.max(minZoom, +(zoomRef.current + direction * factor).toFixed(2)));
-      if (nextZoom === zoomRef.current) return;
-
-      syncCamera(nextZoom);
-      raycaster.setFromCamera(pointer, camera);
-      if (raycaster.ray.intersectPlane(ground, after)) {
-        targetRef.current.x += before.x - after.x;
-        targetRef.current.z += before.z - after.z;
-        syncCamera(nextZoom);
+      function project(point: Vector2, out: Vector3) {
+        raycaster.setFromCamera(
+          new Vector2(
+            ((point.x - rect.left) / rect.width) * 2 - 1,
+            1 - ((point.y - rect.top) / rect.height) * 2,
+          ),
+          camera,
+        );
+        return raycaster.ray.intersectPlane(ground, out);
       }
 
-      zoomRef.current = nextZoom;
-      setZoom(nextZoom);
-    };
+      syncCamera();
+      if (!project(from, before)) return;
+      manualInput.current += 1;
+      zoomRef.current = clampZoom(zoomRef.current * zoomFactor);
+      syncCamera();
+      if (project(to, after)) target.current.add(before.sub(after));
+    }
 
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [camera, gl, targetRef, zoomRef, setZoom, minZoom, maxZoom]);
+    function syncCamera() {
+      camera.position.set(target.current.x, INITIAL_HEIGHT / zoomRef.current, target.current.z);
+      camera.up.set(0, 0, -1);
+      camera.lookAt(target.current);
+      camera.updateMatrixWorld();
+    }
+
+    function onWheel(event: WheelEvent) {
+      event.preventDefault();
+      const point = new Vector2(event.clientX, event.clientY);
+      const step = event.ctrlKey ? 1.05 : 1.12;
+      if (event.deltaY) moveView(point, point, event.deltaY < 0 ? step : 1 / step);
+    }
+
+    function onPointerDown(event: PointerEvent) {
+      if (event.button !== 0 || pointers.size >= 2) return;
+      canvas.setPointerCapture(event.pointerId);
+      pointers.set(event.pointerId, new Vector2(event.clientX, event.clientY));
+      canvas.style.cursor = 'grabbing';
+    }
+
+    function onPointerMove(event: PointerEvent) {
+      const previous = pointers.get(event.pointerId);
+      if (!previous) return;
+      const next = new Vector2(event.clientX, event.clientY);
+      const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)?.[1];
+      if (other) {
+        const previousDistance = previous.distanceTo(other);
+        const nextDistance = next.distanceTo(other);
+        if (previousDistance > 0 && nextDistance > 0) {
+          moveView(
+            previous.clone().lerp(other, 0.5),
+            next.clone().lerp(other, 0.5),
+            nextDistance / previousDistance,
+          );
+        }
+      } else {
+        moveView(previous, next);
+      }
+      pointers.set(event.pointerId, next);
+    }
+
+    function endPointer(event: PointerEvent) {
+      pointers.delete(event.pointerId);
+      if (pointers.size === 0) canvas.style.cursor = '';
+    }
+
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('lostpointercapture', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
+
+    return () => {
+      canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('lostpointercapture', endPointer);
+      canvas.removeEventListener('pointercancel', endPointer);
+      canvas.style.cursor = '';
+    };
+  }, [camera, gl, manualInput, target, zoomRef]);
+
+  useFrame(() => {
+    camera.position.set(target.current.x, INITIAL_HEIGHT / zoomRef.current, target.current.z);
+    camera.up.set(0, 0, -1);
+    camera.lookAt(target.current);
+    camera.updateMatrixWorld();
+  });
 
   return null;
 }
@@ -137,17 +171,36 @@ export default function SharedRouteScene({
   routeStatusContent,
   initialFloor = 1,
 }: SharedRouteSceneProps) {
-  const [modelError, setModelError] = useState(false);
-  const [canvasError, setCanvasError] = useState(false);
   const modelGroupRef = useRef<Group | null>(null);
-  const [zoom, setZoom] = useState<number>(2);
-  const zoomRef = useRef<number>(2);
-  const targetRef = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
-  const dragRef = useRef<{
-    active: boolean;
-    lastX: number;
-    lastY: number;
-  }>({ active: false, lastX: 0, lastY: 0 });
+  const zoomRef = useRef(1);
+  const target = useRef(new Vector3());
+  const manualInput = useRef(0);
+  const routeCamera = useMemo<RouteCameraView>(() => ({
+    manualInput,
+    focusDistance: 440,
+    read: () => ({
+      x: target.current.x,
+      z: target.current.z,
+      distance: INITIAL_HEIGHT / zoomRef.current,
+    }),
+    move: (x, z, distance) => {
+      target.current.set(x, 0, z);
+      zoomRef.current = clampZoom(INITIAL_HEIGHT / distance);
+    },
+  }), []);
+  const [routeSegmentIndex, setRouteSegmentIndex] = useState(0);
+  const targetStore = route?.targetStore;
+  const { data: store } = useQuery({
+    queryKey: ['shared-route-store', targetStore?.id],
+    enabled: Boolean(targetStore?.id),
+    queryFn: ({ signal }) => publicApiGet<ApiStore>(
+      `/public/stores/${encodeURIComponent(targetStore!.id)}`,
+      signal,
+    ),
+  });
+  const destinationStore = targetStore
+    ? { name: targetStore.name, logoUrl: resolveAssetUrl(store?.logoAsset?.url) }
+    : undefined;
 
   const activeFloorFromRoute = useMemo(() => {
     const firstPoint = route?.routePath?.[0];
@@ -155,7 +208,7 @@ export default function SharedRouteScene({
     return route?.segments?.[0]?.floorNumber ?? null;
   }, [route]);
 
-  const [activeFloor, setActiveFloor] = useState<number>(initialFloor);
+  const [activeFloor, setActiveFloor] = useState<number>(() => activeFloorFromRoute ?? initialFloor);
 
   const {
     floors,
@@ -180,8 +233,9 @@ export default function SharedRouteScene({
   }, [floors, activeFloor]);
 
   useEffect(() => {
+    setRouteSegmentIndex(0);
     if (activeFloorFromRoute != null) setActiveFloor(activeFloorFromRoute);
-  }, [activeFloorFromRoute]);
+  }, [route, activeFloorFromRoute]);
 
   const { gltf, loading: gltfLoading, error: gltfError } = useCachedGLTF(modelUrl);
 
@@ -216,56 +270,28 @@ export default function SharedRouteScene({
     };
   }, [activeFloor, floors]);
 
-  const handleZoom = (delta: number) => {
-    setZoom((prev) => {
-      const next = Math.min(3, Math.max(0.4, +(prev + delta).toFixed(2)));
-      zoomRef.current = next;
-      return next;
-    });
-  };
+  function handleZoom(factor: number) {
+    manualInput.current += 1;
+    zoomRef.current = clampZoom(zoomRef.current * factor);
+  }
 
-  const retryFloors = () => {
-    retry();
-  };
-
-  const retryScene = () => {
-    retry();
-  };
-
-  const onPointerDown = (e: React.PointerEvent) => {
-    dragRef.current = { active: true, lastX: e.clientX, lastY: e.clientY };
-    (e.currentTarget as HTMLElement).style.cursor = 'grabbing';
-    (e.target as Element).setPointerCapture?.(e.pointerId);
-  };
-
-  const onPointerMove = (e: React.PointerEvent) => {
-    if (!dragRef.current.active) return;
-    const dx = e.clientX - dragRef.current.lastX;
-    const dy = e.clientY - dragRef.current.lastY;
-    dragRef.current.lastX = e.clientX;
-    dragRef.current.lastY = e.clientY;
-    const scale = (2 - zoom) * PAN_SPEED + 0.4;
-    targetRef.current.x -= dx * scale;
-    targetRef.current.z -= dy * scale;
-  };
-
-  const endDrag = (e: React.PointerEvent) => {
-    dragRef.current.active = false;
-    (e.currentTarget as HTMLElement).style.cursor = '';
-    (e.target as Element).releasePointerCapture?.(e.pointerId);
-  };
+  function handleFloorChange(floor: number) {
+    const segmentIndex = route?.segments?.findIndex((segment) => segment.floorNumber === floor);
+    if (segmentIndex != null && segmentIndex >= 0) setRouteSegmentIndex(segmentIndex);
+    setActiveFloor(floor);
+  }
 
   const viewport = (
     <>
       {floorsError ? (
         <div className={styles.errorOverlay}>
           <p>{floorsError}</p>
-          <button type="button" className={styles.retryBtn} onClick={retryFloors}>Повторить</button>
+          <button type="button" className={styles.retryBtn} onClick={() => retry()}>Повторить</button>
         </div>
       ) : sceneError ? (
         <div className={styles.errorOverlay}>
           <p>{sceneError}</p>
-          <button type="button" className={styles.retryBtn} onClick={retryScene}>Повторить</button>
+          <button type="button" className={styles.retryBtn} onClick={() => retry()}>Повторить</button>
         </div>
       ) : !modelUrl ? (
         <div
@@ -289,7 +315,7 @@ export default function SharedRouteScene({
         <ModelError />
       ) : (
         <Canvas
-          camera={{ position: [0, phoneFrame ? 1200 : 1200, 0], fov: 50, near: 0.1, far: 100000000 }}
+          camera={{ position: [0, INITIAL_HEIGHT, 0], fov: 50, near: 0.1, far: 100000000 }}
           style={{ background: 'transparent', touchAction: 'none' }}
         >
           <ambientLight intensity={0.8} />
@@ -300,12 +326,17 @@ export default function SharedRouteScene({
             groupRef={modelGroupRef}
             metrics={planMetrics}
             route={route}
+            routeSegmentIndex={routeSegmentIndex}
+            routeCamera={routeCamera}
+            destinationStore={destinationStore}
             activeFloor={activeFloor}
             evacuationStairs={evacuationStairs}
-            onReachTransfer={(nextFloor) => setActiveFloor(nextFloor)}
+            onReachTransfer={(nextFloor) => {
+              setRouteSegmentIndex(routeSegmentIndex + 1);
+              setActiveFloor(nextFloor);
+            }}
           />
-          <TopDownControls zoom={zoom} targetRef={targetRef} />
-          <WheelZoom targetRef={targetRef} zoomRef={zoomRef} setZoom={setZoom} minZoom={0.4} maxZoom={3} />
+          <TopDownControls zoomRef={zoomRef} target={target} manualInput={manualInput} />
         </Canvas>
       )}
     </>
@@ -317,13 +348,7 @@ export default function SharedRouteScene({
       <PublicAdBanner slotCode="mobile-home-banner" />
       <div className={styles.mapArea}>
         {routeStatusContent}
-        <div
-          className={styles.modelViewport}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerLeave={endDrag}
-        >
+        <div className={styles.modelViewport}>
           {viewport}
         </div>
         <div className={styles.floorControls}>
@@ -332,7 +357,7 @@ export default function SharedRouteScene({
               key={floor}
               type="button"
               className={`${styles.floorBtn} ${activeFloor === floor ? styles.floorBtnActive : ''}`}
-              onClick={() => setActiveFloor(floor)}
+              onClick={() => handleFloorChange(floor)}
               aria-pressed={activeFloor === floor}
             >
               {floor}
@@ -340,12 +365,12 @@ export default function SharedRouteScene({
           ))}
         </div>
         <div className={styles.zoomControls}>
-          <button type="button" className={styles.zoomBtn} aria-label="Уменьшить" onClick={() => handleZoom(-0.1)}>
+          <button type="button" className={styles.zoomBtn} aria-label="Уменьшить" onClick={() => handleZoom(1 / 1.2)}>
             <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M5 12h14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
             </svg>
           </button>
-          <button type="button" className={styles.zoomBtn} aria-label="Увеличить" onClick={() => handleZoom(0.1)}>
+          <button type="button" className={styles.zoomBtn} aria-label="Увеличить" onClick={() => handleZoom(1.2)}>
             <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M5 12h14M12 5v14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
             </svg>

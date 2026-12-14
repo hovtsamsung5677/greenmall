@@ -29,6 +29,7 @@ export interface FloorStackStageProps {
   duration: number;
   /** Final top-view camera position (already accounts for floor and current zoom). */
   normalCameraPosition?: [number, number, number];
+  normalCameraTarget?: [number, number, number];
   onComplete?: () => void;
   controlsRef?: React.RefObject<OrbitControlsImpl | null>;
 }
@@ -47,6 +48,7 @@ export default function FloorStackStage({
   active,
   duration,
   normalCameraPosition,
+  normalCameraTarget,
   onComplete,
   controlsRef,
 }: FloorStackStageProps) {
@@ -76,7 +78,7 @@ export default function FloorStackStage({
   // +/- gap/2 made the camera drift toward one floor and then snap back.
   const sideTarget = new THREE.Vector3(0, 0, 0);
   const normalPos = new THREE.Vector3(endCamera[0], endCamera[1], endCamera[2]);
-  const normalTarget = new THREE.Vector3(0, 0, 0);
+  const normalTarget = new THREE.Vector3(...(normalCameraTarget ?? [0, 0, 0]));
   const tmpPosition = new THREE.Vector3();
   const tmpTarget = new THREE.Vector3();
 

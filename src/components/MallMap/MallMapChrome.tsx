@@ -24,6 +24,7 @@ export function MallMapHeader({
   onOpenSearch,
   now,
   banner,
+  holidayTheme = true,
 }: {
   lang: Language;
   onLangChange: (next: Language) => void;
@@ -31,6 +32,7 @@ export function MallMapHeader({
   onOpenSearch?: () => void;
   now: Date;
   banner: HeaderBanner | null;
+  holidayTheme?: boolean;
 }) {
   const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const date = `${WEEKDAYS[lang][now.getDay()]}, ${now.getDate()} ${MONTHS[lang][now.getMonth()]}`;
@@ -50,7 +52,9 @@ export function MallMapHeader({
             <image href={logoGreenMall} width="2088" height="1287" />
           </svg>
         </svg>
-        <img className="holiday-logo-hat" src="/holiday/santa-hat.png" alt="" aria-hidden="true" />
+        {holidayTheme ? (
+          <img className="holiday-logo-hat" src="/holiday/santa-hat.png" alt="" aria-hidden="true" />
+        ) : null}
       </div>
       <HeaderAdvertisement banner={banner} />
       <div className={`${styles.headerRight} ${headerStyles.controls}`}>

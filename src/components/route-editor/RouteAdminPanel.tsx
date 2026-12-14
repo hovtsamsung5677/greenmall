@@ -27,6 +27,8 @@ import type {
 } from '@api/types';
 import RouteEditor3D, { type RouteEditorMode } from './RouteEditor3D';
 import RouteToolbar from './RouteToolbar';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { routeThemeQuery, updateRouteTheme } from '@api/routeTheme';
 import styles from '@styles/RouteAdminPanel.module.css';
 
 const NODE_TYPE_LABELS: Record<ApiRouteNodeType, string> = {
@@ -120,7 +122,16 @@ function VerticalNodeMatches({
   );
 }
 
-export default function RouteAdminPanel() {
+export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolean }) {
+  const queryClient = useQueryClient();
+  const themeQuery = useQuery(routeThemeQuery);
+  const themeMutation = useMutation({
+    mutationFn: updateRouteTheme,
+    onSuccess: async (theme) => {
+      await queryClient.cancelQueries({ queryKey: routeThemeQuery.queryKey });
+      queryClient.setQueryData(routeThemeQuery.queryKey, theme);
+    },
+  });
   const [floors, setFloors] = useState<ApiFloor[]>([]);
   const [floorId, setFloorId] = useState<string>('');
   const [modelUrl, setModelUrl] = useState<string | null>(null);
@@ -866,6 +877,32 @@ export default function RouteAdminPanel() {
 
   return (
     <div className={styles.root}>
+      <div className={styles.themeSettings}>
+        <label className={styles.field}>
+          <span>Стилистика маршрутов</span>
+          <select
+            className={styles.select}
+            value={themeMutation.isPending ? themeMutation.variables : themeQuery.data ?? ''}
+            disabled={!canEditTheme || !themeQuery.data || themeMutation.isPending || themeQuery.isError}
+            onChange={(event) => {
+              themeMutation.mutate(event.target.value === 'classic' ? 'classic' : 'holiday');
+            }}
+          >
+            {!themeQuery.data ? <option value="">Не загружено</option> : null}
+            <option value="classic">Обычная</option>
+            <option value="holiday">Новогодняя</option>
+          </select>
+        </label>
+        <span className={styles.muted} role="status">
+          {themeMutation.isPending ? 'Сохранение…' : 'Общая настройка карты для всех устройств.'}
+        </span>
+        {themeQuery.isError ? (
+          <button type="button" className={styles.modeBtn} onClick={() => void themeQuery.refetch()}>
+            Повторить загрузку стилистики
+          </button>
+        ) : null}
+        {themeMutation.isError ? <p className={styles.error} role="alert">Не удалось сохранить стилистику. Повторите выбор.</p> : null}
+      </div>
       <RouteToolbar
         floors={floors}
         floorId={floorId}

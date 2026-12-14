@@ -861,7 +861,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       {tab === 'routes' ? (
             <AdminErrorBoundary>
           <Suspense fallback={<div className={styles.loading}>Загрузка редактора…</div>}>
-            <RouteAdminPanel />
+            <RouteAdminPanel canEditTheme={user.role === 'SUPER_ADMIN' || user.role === 'MALL_ADMIN'} />
           </Suspense>
             </AdminErrorBoundary>
       ) : tab === 'icons' ? (

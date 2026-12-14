@@ -101,3 +101,43 @@
   .iconBtn svg { width: 22px; height: 22px; }
   .select, .hint { font-size: 15px; }
 }
+
+.toolbar > *,
+.tip {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.select {
+  max-width: 100%;
+}
+
+.extras {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.extras > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 768px) {
+  .iconBtn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .select {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 425px) {
+  .extras > * {
+    width: 100%;
+  }
+}

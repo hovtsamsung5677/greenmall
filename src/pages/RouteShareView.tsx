@@ -63,7 +63,7 @@ export default function RouteShareView({ token }: { token: string }) {
     phoneFrame: false,
     headerContent: (
       <header className={styles.header}>
-        <div className={styles.headerRight} style={{ width: '100%', justifyContent: 'center' }}>
+        <div className={styles.sharedHeaderLogo}>
           <img src={logoGreenMall} alt="GreenMall" className={styles.logo} draggable={false} />
         </div>
       </header>

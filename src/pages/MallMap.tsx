@@ -34,6 +34,7 @@ import {
   loadRouteAnimationStyle,
   type RouteAnimationStyle,
 } from '@utils/routeAnimationStyle';
+import { routeThemeQuery } from '@api/routeTheme';
 import type {
   ApiRouteToStoreResponse,
   ApiFloorChange,
@@ -116,6 +117,8 @@ export default function MallMap({
   const [canvasError, setCanvasError] = useState(false);
   const [panoramaOpen, setPanoramaOpen] = useState(false);
   const [showMapHint, setShowMapHint] = useState(false);
+  const { data: routeTheme } = useQuery({ ...routeThemeQuery, refetchInterval: 30_000 });
+  const holidayTheme = routeTheme !== 'classic';
   const [routeAnimationStyle] = useState<RouteAnimationStyle>(
     () => loadRouteAnimationStyle(),
   );
@@ -199,12 +202,6 @@ export default function MallMap({
 
   // Этаж, на который идёт посетитель прямо сейчас. null — перехода нет.
   const [transferTarget, setTransferTarget] = useState<number | null>(null);
-
-  const transferCameraPosition: [number, number, number] = useMemo(() => {
-    const destinationFloor = transferTarget ?? activeFloor;
-    const baseHeight = destinationFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
-    return [0, baseHeight * (2 / Math.max(0.01, zoom)), 0.001] as [number, number, number];
-  }, [transferTarget, activeFloor, zoom]);
 
   // ---------- загрузка данных ----------
 
@@ -614,6 +611,20 @@ export default function MallMap({
     };
   }, [floors, activeFloor]);
 
+  const arrivalFloor = transferTarget ?? activeFloor;
+  const arrivalMetrics = transferPlan?.nextMetrics ?? planMetrics;
+  const arrivalPoint = getRouteSegment(
+    activeRoute, routeSegmentIndex + (transferTarget != null ? 1 : 0),
+  )?.points[0];
+  const [arrivalX, , arrivalZ] = arrivalPoint && arrivalMetrics
+    ? makePlanToScene(arrivalMetrics)(arrivalPoint)
+    : [0, 0, 0];
+  const arrivalHeight = arrivalFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
+  const transferCameraTarget: [number, number, number] = [arrivalX, 0, arrivalZ];
+  const transferCameraPosition: [number, number, number] = [
+    arrivalX, arrivalHeight * (2 / Math.max(0.01, zoom)), arrivalZ + 0.001,
+  ];
+
   useEffect(() => setShowRouteToast(true), []);
   useEffect(() => {
     if (activeRoute) setShowRouteToast(false);
@@ -684,7 +695,7 @@ export default function MallMap({
           routeAnimationPaused={transferTarget != null}
           routeSegmentCompleted={completedRouteSegmentsRef.current.has(routeSegmentIndex)}
           onRouteSegmentComplete={handleRouteSegmentComplete}
-          routeAnimationStyle={routeAnimationStyle}
+          routeAnimationStyle={holidayTheme ? routeAnimationStyle : 'classic'}
           onReachTransfer={handleReachTransfer}
           onTransferComplete={handleTransferComplete}
           evacuationStairs={evacuationStairs}
@@ -694,6 +705,7 @@ export default function MallMap({
           controlsEnabled={controlsEnabled}
           cameraConfig={cameraConfig}
           transferCameraPosition={transferCameraPosition}
+          transferCameraTarget={transferCameraTarget}
           canvasRef={canvasRef}
           canvasStyle={canvasStyle}
           justOpened={justOpened}
@@ -711,15 +723,20 @@ export default function MallMap({
   }
 
   return (
-    <div className={styles.page} data-holiday-map="true">
-      <div className="holiday-map-frame" aria-hidden="true">
-        <div className="holiday-garland" />
-        <div className="holiday-snowbank" />
-      </div>
-      <div className="holiday-side-snowflakes" aria-hidden="true">
-        <span>❄</span><span>❄</span><span>❄</span><span>✧</span>
-      </div>
+    <div className={styles.page} data-holiday-map={holidayTheme ? 'true' : undefined}>
+      {holidayTheme ? (
+        <>
+          <div className="holiday-map-frame" aria-hidden="true">
+            <div className="holiday-garland" />
+            <div className="holiday-snowbank" />
+          </div>
+          <div className="holiday-side-snowflakes" aria-hidden="true">
+            <span>❄</span><span>❄</span><span>❄</span><span>✧</span>
+          </div>
+        </>
+      ) : null}
       <MapHeader
+        holidayTheme={holidayTheme}
         lang={lang}
         onLangChange={changeLang}
         onOpenAdmin={onOpenAdmin}
@@ -766,58 +783,60 @@ export default function MallMap({
           )}
         </div>
 
-        {(routeLoading || routeError || activeRoute) ? (
-          <div className={styles.routeStatus} data-snow-cap="status">
-            {routeLoading ? (
-              <span>Построение маршрута…</span>
-            ) : routeError ? (
-              <span className={styles.routeError}>{routeError}</span>
-            ) : activeRoute ? (
-              <span>
-                {lang === 'en'
-                  ? `Route to “${activeRoute.targetStore?.name ?? 'store'}”: `
-                  : `Маршрут до «${activeRoute.targetStore?.name ?? 'магазина'}»: `}
-                {formatRouteDistance(activeRoute.totalDistance, lang)} ·{' '}
-                {activeRoute.instructions.length}{' '}
-                {lang === 'en' ? 'steps' : 'шагов'}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
+        <div className={styles.routeNotices} aria-live="polite">
+          {(routeLoading || routeError || activeRoute) ? (
+            <div className={styles.routeStatus} data-snow-cap="status">
+              {routeLoading ? (
+                <span>Построение маршрута…</span>
+              ) : routeError ? (
+                <span className={styles.routeError}>{routeError}</span>
+              ) : activeRoute ? (
+                <span>
+                  {lang === 'en'
+                    ? `Route to “${activeRoute.targetStore?.name ?? 'store'}”: `
+                    : `Маршрут до «${activeRoute.targetStore?.name ?? 'магазина'}»: `}
+                  {formatRouteDistance(activeRoute.totalDistance, lang)} ·{' '}
+                  {activeRoute.instructions.length}{' '}
+                  {lang === 'en' ? 'steps' : 'шагов'}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
 
-        {showEvacuationHint && activeRoute?.evacuation?.route ? (
-          <div className={styles.evacuationStatus} data-snow-cap="status">
-            {lang === 'en'
-              ? 'Nearest fire staircase: '
-              : 'Ближайшая пожарная лестница: '}
-            {activeRoute.evacuation.stair.name ?? (lang === 'en' ? 'fire staircase' : 'пожарная лестница')}{' '}
-            · {formatRouteDistance(activeRoute.evacuation.route.totalDistance, lang)}
-          </div>
-        ) : null}
-
-        {transferTarget != null ? (
-          <div className={styles.transferOverlay}>
-            <span className={styles.transferOverlayBadge} />
-            <span className={styles.transferOverlayTitle}>
+          {showEvacuationHint && activeRoute?.evacuation?.route ? (
+            <div className={styles.evacuationStatus} data-snow-cap="status">
               {lang === 'en'
-                ? `Floor ${transferTarget}`
-                : `Переход на ${transferTarget}-й этаж`}
-            </span>
-            <span className={styles.transferOverlayHint}>
-              {(() => {
-                const type = activeRoute?.floorChanges?.find(
-                  (c) => c.fromFloor === activeFloor && c.toFloor === transferTarget,
-                )?.type;
-                const labels = type ? TRANSFER_TYPE_LABELS[type] : null;
-                return labels
-                  ? labels[lang]
-                  : lang === 'en'
-                    ? 'Changing floors'
-                    : 'Смена этажа';
-              })()}
-            </span>
-          </div>
-        ) : null}
+                ? 'Nearest fire staircase: '
+                : 'Ближайшая пожарная лестница: '}
+              {activeRoute.evacuation.stair.name ?? (lang === 'en' ? 'fire staircase' : 'пожарная лестница')}{' '}
+              · {formatRouteDistance(activeRoute.evacuation.route.totalDistance, lang)}
+            </div>
+          ) : null}
+
+          {transferTarget != null ? (
+            <div className={styles.transferOverlay}>
+              <span className={styles.transferOverlayBadge} />
+              <span className={styles.transferOverlayTitle}>
+                {lang === 'en'
+                  ? `Floor ${transferTarget}`
+                  : `Переход на ${transferTarget}-й этаж`}
+              </span>
+              <span className={styles.transferOverlayHint}>
+                {(() => {
+                  const type = activeRoute?.floorChanges?.find(
+                    (c) => c.fromFloor === activeFloor && c.toFloor === transferTarget,
+                  )?.type;
+                  const labels = type ? TRANSFER_TYPE_LABELS[type] : null;
+                  return labels
+                    ? labels[lang]
+                    : lang === 'en'
+                      ? 'Changing floors'
+                      : 'Смена этажа';
+                })()}
+              </span>
+            </div>
+          ) : null}
+        </div>
 
         <MapFloorControls floors={floorNumbers} activeFloor={activeFloor} onFloorChange={handleFloorChange} />
 
