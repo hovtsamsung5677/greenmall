@@ -442,9 +442,13 @@
 /* Группа фильтров/действий в шапке панели (магазины) */
 .panelHeaderRight {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+.filter{
+    display: flex;
+    gap: 10px;
 }
 
 .filterLabel {
@@ -1382,6 +1386,9 @@ select.input:focus {
   .loginCard { padding: 18px 16px; }
   .loginIntro h2 { font-size: 18px; }
   .loginPage { padding: 12px; }
+  .panelHeaderRight {
+    flex-direction: column-reverse;
+  }
 }
 
 @media (min-width: 769px) and (max-width: 1024px) {

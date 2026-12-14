@@ -95,7 +95,6 @@ const SECTION_INFO: Record<Tab, { title: string; description: string; icon: Admi
   tenants: { title: 'Арендаторы', description: 'Контакты и данные компаний торгового центра.', icon: 'users' },
   routes: { title: 'Маршруты', description: 'Точки, рёбра и переходы между этажами.', icon: 'route' },
   icons: { title: 'Иконки на карте', description: 'Лифты, лестницы, эскалаторы и туалеты на плане этажей.', icon: 'pin' },
-  mobile: { title: 'QR-страница', description: 'Мобильная карта для посетителей GreenMall.', icon: 'phone' },
   banners: { title: 'Баннеры', description: 'Рекламные изображения, форматы и расписание.', icon: 'image' },
   statistics: { title: 'Аналитика', description: 'Использование навигации и ключевые показатели.', icon: 'chart' },
   promotions: { title: 'Акции', description: 'Предложения магазинов, сроки и публикация.', icon: 'tag' },
@@ -104,7 +103,7 @@ const SECTION_INFO: Record<Tab, { title: string; description: string; icon: Admi
 const NAV_GROUPS: Array<{ label: string; items: Tab[] }> = [
   { label: 'Каталог', items: ['stores', 'categories', 'tenants'] },
   { label: 'Контент', items: ['banners', 'promotions'] },
-  { label: 'Навигация', items: ['routes', 'icons', 'mobile'] },
+  { label: 'Навигация', items: ['routes', 'icons'] },
   { label: 'Отчёты', items: ['statistics'] },
 ];
 

@@ -269,30 +269,33 @@ export default function StoresTab({
             </span>
           </div>
           <div className={styles.panelHeaderRight}>
-            <label className={styles.filterLabel}>
-              Этаж
-              <select
-                className={styles.select}
-                value={floorFilter}
-                onChange={(e) => setFloorFilter(e.target.value)}
-                aria-label="Фильтр магазинов по этажу"
-              >
-                <option value="">Все этажи</option>
-                {floors.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={styles.checkbox}>
-              <input
-                type="checkbox"
-                checked={showHidden}
-                onChange={(e) => setShowHidden(e.target.checked)}
-              />
-              <span>Показать скрытые</span>
-            </label>
+            <div className={styles.filter}>
+              <label className={styles.filterLabel}>
+                Этаж
+                <select
+                  className={styles.select}
+                  value={floorFilter}
+                  onChange={(e) => setFloorFilter(e.target.value)}
+                  aria-label="Фильтр магазинов по этажу"
+                >
+                  <option value="">Все этажи</option>
+                  {floors.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={styles.checkbox}>
+                <input
+                  type="checkbox"
+                  checked={showHidden}
+                  onChange={(e) => setShowHidden(e.target.checked)}
+                />
+                <span>Показать скрытые</span>
+              </label>
+            </div>
+
             <button
               className={styles.primaryBtn}
               type="button"
