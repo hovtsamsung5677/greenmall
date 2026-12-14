@@ -1,4 +1,5 @@
 [data-holiday-map] {
+  isolation: isolate;
   background: radial-gradient(ellipse at center, #fffef7 35%, #fff9e6);
 }
 
@@ -6,7 +7,7 @@
   --frame: url('/holiday/christmas-frame.png');
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: -1;
   overflow: hidden;
   pointer-events: none;
 }
@@ -67,7 +68,7 @@
 .holiday-side-snowflakes {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: -1;
   pointer-events: none;
   color: #c7a45b;
 }
