@@ -187,7 +187,7 @@ function StoreFocusCamera({ request, controlsRef, frozen, onZoomChange, activeFl
     if (request) {
       originalView.current ??= { target: controls.target.clone(), offset: offset.clone() };
       // Keep repeated selections from zooming farther and farther into the model.
-      focusDistance.current ??= offset.length() * 0.78;
+      focusDistance.current ??= offset.length() * 0.74;
       const to = controls.target.clone().lerp(new Vector3(request.x, controls.target.y, request.z), 0.38);
       const endOffset = offset.clone().setLength(Math.min(offset.length(), focusDistance.current));
       motion.current = { elapsed: 0, from: controls.target.clone(), to, offset, endOffset };
