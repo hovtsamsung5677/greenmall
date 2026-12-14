@@ -3,21 +3,7 @@ import type { Category, SubcategoryItem } from "./types";
 import { matchesStore } from '@utils/storeSearch';
 import { SearchIcon, ChevronUpIcon, BackIcon, FloorIcon } from "./icons";
 
-import clothingIcon from "@assets/icons/Одежда.svg";
-import shoesIcon from "@assets/icons/обувь.svg";
-import electronicsIcon from "@assets/icons/техника.svg";
-import beautyIcon from "@assets/icons/красота и здоровье.svg";
-import sportIcon from "@assets/icons/спорт.svg";
-import homeGoodsIcon from "@assets/icons/товары для дома.svg";
-import cafesIcon from "@assets/icons/кафе и рестораны.svg";
-import groceriesIcon from "@assets/icons/продукты.svg";
-import kidsIcon from "@assets/icons/детские товары.svg";
-import entertainmentIcon from "@assets/icons/развлечения.svg";
-import servicesIcon from "@assets/icons/услуги.svg";
-import infrastructureIcon from "@assets/icons/инфраструктура.svg";
-import atmsIcon from "@assets/icons/банкомат.svg";
-import toiletsIcon from "@assets/icons/туалеты.svg";
-import parkingIcon from "@assets/icons/парковка.svg";
+import { CATEGORY_ICONS as ICON_MAP } from "@utils/categoryIcons";
 import styles from "@styles/MallWidget.module.css";
 
 import { fetchCategories, fetchStores } from "@api/categories";
@@ -26,24 +12,6 @@ import { fetchPublicPromotions, type PublicPromotion } from "@api/promotions";
 import { trackStoreCardViewed, trackCategorySelected, trackStoreSelected } from "@api/tracking";
 import type { ApiCategory, ApiStore, ApiFileAsset } from "@api/types";
 import StorePanoramaModal from './StorePanoramaModal';
-
-const ICON_MAP: Record<string, string | React.ComponentType<{ className?: string }>> = {
-  clothing: clothingIcon,
-  shoes: shoesIcon,
-  electronics: electronicsIcon,
-  "beauty-and-health": beautyIcon,
-  sport: sportIcon,
-  "home-goods": homeGoodsIcon,
-  "cafes-and-restaurants": cafesIcon,
-  groceries: groceriesIcon,
-  "kids-goods": kidsIcon,
-  entertainment: entertainmentIcon,
-  services: servicesIcon,
-  infrastructure: infrastructureIcon,
-  atms: atmsIcon,
-  toilets: toiletsIcon,
-  parking: parkingIcon,
-};
 
 function firstLetter(name: string): string {
   const trimmed = (name ?? '').trim();
@@ -467,18 +435,11 @@ export default function MallWidget({
               <div className={styles.grid}>
                 {categories.map((cat) => {
                   const iconEntry = ICON_MAP[getIconKey(cat)];
-                  const IconComp = (
-                    typeof iconEntry === "function"
-                      ? iconEntry
-                      : null
-                  ) as React.ComponentType<{ className?: string }> | null;
                   const isUrl = (v: string | null | undefined): v is string =>
                     Boolean(v) && /^(https?:|data:|\/)/.test(v as string);
                   const iconUrl = isUrl(cat.icon)
                     ? cat.icon
-                    : typeof iconEntry === "string"
-                      ? iconEntry
-                      : null;
+                    : iconEntry ?? null;
                   return (
                     <button
                       key={cat.id}
@@ -487,8 +448,6 @@ export default function MallWidget({
                     >
                       {iconUrl ? (
                         <img className={styles.catIcon} src={iconUrl} alt="" />
-                      ) : IconComp ? (
-                        <IconComp className={styles.catIcon} />
                       ) : (
                         <div className={styles.catIconFallback}>{firstLetter(cat.title)}</div>
                       )}

@@ -9,6 +9,7 @@ import { useFloorScene } from '@hooks/useFloorScene';
 import { useQuery } from '@tanstack/react-query';
 import { publicApiGet } from '@api/client';
 import { resolveAssetUrl } from '@api/fileAssets';
+import { CATEGORY_ICONS } from '@utils/categoryIcons';
 import PublicAdBanner from '@components/PublicAdBanner';
 import type {
   ApiFloorSegment,
@@ -44,10 +45,11 @@ function ModelError() {
   );
 }
 
-function TopDownControls({ zoomRef, target, manualInput }: {
+function TopDownControls({ zoomRef, target, manualInput, zoomInput }: {
   zoomRef: React.RefObject<number>;
   target: React.RefObject<Vector3>;
   manualInput: React.RefObject<number>;
+  zoomInput: React.RefObject<number>;
 }) {
   const { camera, gl } = useThree();
 
@@ -59,10 +61,10 @@ function TopDownControls({ zoomRef, target, manualInput }: {
     const before = new Vector3();
     const after = new Vector3();
 
-    function moveView(from: Vector2, to: Vector2, zoomFactor = 1) {
+    function moveView(from: Vector2, to: Vector2, zoomFactor?: number) {
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      const nextZoom = clampZoom(zoomRef.current * zoomFactor);
+      const nextZoom = clampZoom(zoomRef.current * (zoomFactor ?? 1));
       if (nextZoom === zoomRef.current && from.distanceToSquared(to) < 1) return;
 
       function project(point: Vector2, out: Vector3) {
@@ -78,7 +80,11 @@ function TopDownControls({ zoomRef, target, manualInput }: {
 
       syncCamera();
       if (!project(from, before)) return;
-      manualInput.current += 1;
+      if (zoomFactor == null) {
+        manualInput.current += 1;
+      } else {
+        zoomInput.current += 1;
+      }
       zoomRef.current = nextZoom;
       syncCamera();
       if (project(to, after)) {
@@ -150,7 +156,7 @@ function TopDownControls({ zoomRef, target, manualInput }: {
       canvas.removeEventListener('pointercancel', endPointer);
       canvas.style.cursor = '';
     };
-  }, [camera, gl, manualInput, target, zoomRef]);
+  }, [camera, gl, manualInput, target, zoomInput, zoomRef]);
 
   useFrame(() => {
     camera.position.set(target.current.x, INITIAL_HEIGHT / zoomRef.current, target.current.z);
@@ -199,9 +205,13 @@ export default function SharedRouteScene({
   const zoomRef = useRef(1);
   const target = useRef(new Vector3());
   const manualInput = useRef(0);
+  const zoomInput = useRef(0);
   const routeCamera = useMemo<RouteCameraView>(() => ({
     manualInput,
-    focusDistance: 440,
+    zoomInput,
+    get focusDistance() {
+      return zoomInput.current ? INITIAL_HEIGHT / zoomRef.current : 440;
+    },
     overviewDistance: INITIAL_HEIGHT,
     read: () => ({
       x: target.current.x,
@@ -223,9 +233,15 @@ export default function SharedRouteScene({
       signal,
     ),
   });
-  const destinationStore = targetStore
-    ? { name: targetStore.name, logoUrl: resolveAssetUrl(store?.logoAsset?.url) }
-    : undefined;
+  const category = store?.category;
+  const categoryKey = category?.slug ?? targetStore?.category?.slug;
+  const destinationStore = targetStore ? {
+    name: targetStore.name,
+    logoUrl: resolveAssetUrl(store?.logoAsset?.url),
+    categoryIconUrl: category?.icon && /^(https?:|data:|\/)/.test(category.icon)
+      ? resolveAssetUrl(category.icon)
+      : categoryKey ? CATEGORY_ICONS[categoryKey] : undefined,
+  } : undefined;
 
   const activeFloorFromRoute = route?.segments?.[0]?.floorNumber ?? route?.routePath?.[0]?.floorNumber;
 
@@ -295,7 +311,7 @@ export default function SharedRouteScene({
   function handleZoom(factor: number) {
     const nextZoom = clampZoom(zoomRef.current * factor);
     if (nextZoom === zoomRef.current) return;
-    manualInput.current += 1;
+    zoomInput.current += 1;
     zoomRef.current = nextZoom;
   }
 
@@ -360,7 +376,7 @@ export default function SharedRouteScene({
               setActiveFloor(nextFloor);
             }}
           />
-          <TopDownControls zoomRef={zoomRef} target={target} manualInput={manualInput} />
+          <TopDownControls zoomRef={zoomRef} target={target} manualInput={manualInput} zoomInput={zoomInput} />
         </Canvas>
       )}
     </>

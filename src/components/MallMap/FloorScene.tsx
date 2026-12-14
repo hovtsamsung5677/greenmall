@@ -931,17 +931,20 @@ function RouteDestinationMarker({
   position,
   name,
   logoUrl,
+  categoryIconUrl,
 }: {
   position: [number, number, number];
   name: string;
   logoUrl: string;
+  categoryIconUrl?: string;
 }) {
-  const [failedLogo, setFailedLogo] = useState('');
+  const [failedImages, setFailedImages] = useState<string[]>([]);
+  const icon = [logoUrl, categoryIconUrl].find((url) => url && !failedImages.includes(url));
   return (
     <Html position={position} center zIndexRange={[4, 1]} style={{ pointerEvents: 'none' }}>
       <div className={styles.routeDestination} data-route-destination>
-        {logoUrl && logoUrl !== failedLogo ? (
-          <img src={logoUrl} alt="" onError={() => setFailedLogo(logoUrl)} />
+        {icon ? (
+          <img src={icon} alt="" onError={() => setFailedImages((failed) => [...failed, icon])} />
         ) : <Store size={20} aria-hidden="true" />}
         <span>{name}</span>
       </div>
@@ -978,7 +981,7 @@ export function FloorScene({
   metrics: PlanMetrics | null;
   route: ApiRouteToStoreResponse | null;
   routeSegmentIndex?: number;
-  destinationStore?: { name: string; logoUrl: string };
+  destinationStore?: { name: string; logoUrl: string; categoryIconUrl?: string };
   activeFloor: number;
   onReachTransfer?: (nextFloor: number) => void;
   upwardShaft?: UpwardShaft | null;
@@ -1338,6 +1341,7 @@ export function FloorScene({
           position={[destinationPosition[0], modelWorldSize.y / 2 + 2, destinationPosition[2]]}
           name={destinationStore.name}
           logoUrl={destinationStore.logoUrl}
+          categoryIconUrl={destinationStore.categoryIconUrl}
         />
       ) : null}
       {routeOverlay || shaft || panelMarkers.length > 0 || evacuationStairMarkers.length > 0 ? (

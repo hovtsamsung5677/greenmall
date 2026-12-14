@@ -406,6 +406,7 @@ export interface ApiRouteToStoreResponse extends ApiRouteResponse {
     slug: string;
     roomNumber: string | null;
     primaryRouteNodeId: string | null;
+    category?: Pick<ApiStoreCategory, 'slug'> | null;
   } | null;
   evacuation?: ApiEvacuationRoute | null;
 }
