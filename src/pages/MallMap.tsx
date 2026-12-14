@@ -130,10 +130,12 @@ export default function MallMap({
     sceneError,
     loading,
     modelUrl,
+    isSceneLoading,
     retry,
   } = useFloorScene(activeFloor);
 
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
+  const manualInput = useRef(0);
   const [controlsEnabled, setControlsEnabled] = useState(false);
   const viewportRef = useRef<HTMLDivElement | null>(null);
 
@@ -361,11 +363,13 @@ export default function MallMap({
     setActiveFloor(floor);
   }
 
-  useEffect(() => {
+  function startRoute(route: ApiRouteToStoreResponse) {
+    completedRouteSegmentsRef.current.clear();
     setTransferTarget(null);
     setRouteSegmentIndex(0);
-    completedRouteSegmentsRef.current = new Set();
-  }, [activeRoute]);
+    setActiveFloor(route.segments?.[0]?.floorNumber ?? route.routePath[0]?.floorNumber ?? activeFloor);
+    setActiveRoute(route);
+  }
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -449,7 +453,7 @@ export default function MallMap({
         floorChangesCount: route.floorChanges?.length,
         instructionsCount: route.instructions.length,
       });
-      setActiveRoute(route);
+      startRoute(route);
       const routePanel = await fetchPanelByRouteNode(startNode.id).catch(() => null);
       const resolvedPanelId = routePanel?.id ?? panelId ?? null;
       const resolvedStoreId =
@@ -504,7 +508,7 @@ export default function MallMap({
         toNodeId: endpoints.toNodeId,
       });
       const toStore = allStores.find((store) => store.id === toStoreId) ?? null;
-      setActiveRoute({
+      startRoute({
         ...route,
         targetStore: toStore
           ? {
@@ -517,13 +521,6 @@ export default function MallMap({
           : null,
         evacuation: null,
       });
-      // Маршрут «откуда → куда» может стартовать не на 1-м этаже —
-      // переключаемся на стартовый этаж, иначе линия не совпадёт с активным
-      // этажом и маршрут «не начнёт строиться».
-      setTransferTarget(null);
-      setRouteSegmentIndex(0);
-      setActiveFloor(route.segments?.[0]?.floorNumber ?? activeFloor);
-
       const resolvedPanelId = panelId ?? null;
       if (resolvedPanelId) {
         trackPanelUsed(resolvedPanelId);
@@ -550,7 +547,22 @@ export default function MallMap({
   // ---------- зум ----------
 
   const handleZoom = (delta: number) => {
-    setZoom((prev) => Math.min(15, Math.max(0.4, +(prev + delta).toFixed(2))));
+    const controls = controlsRef.current;
+    if (!controls || transferTarget != null) return;
+
+    const baseHeight = activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
+    const offset = controls.object.position.clone().sub(controls.target);
+    const currentDistance = offset.length();
+    if (currentDistance <= 0) return;
+
+    const nextZoom = Math.min(15, Math.max(0.4, baseHeight * 2 / currentDistance + delta));
+    const distance = baseHeight * 2 / nextZoom;
+    if (Math.abs(currentDistance - distance) < 0.001) return;
+
+    manualInput.current += 1;
+    controls.object.position.copy(controls.target).add(offset.setLength(distance));
+    controls.update();
+    setZoom(nextZoom);
   };
 
   // ---------- шаринг ----------
@@ -692,7 +704,7 @@ export default function MallMap({
           nextFloorNumber={transferTarget}
           transfer={transfer}
           shaft={null}
-          routeAnimationPaused={transferTarget != null}
+          routeAnimationPaused={transferTarget != null || isSceneLoading}
           routeSegmentCompleted={completedRouteSegmentsRef.current.has(routeSegmentIndex)}
           onRouteSegmentComplete={handleRouteSegmentComplete}
           routeAnimationStyle={holidayTheme ? routeAnimationStyle : 'classic'}
@@ -703,6 +715,7 @@ export default function MallMap({
           onEvacuationRouteStart={() => setShowEvacuationHint(true)}
           controlsRef={controlsRef}
           controlsEnabled={controlsEnabled}
+          manualInput={manualInput}
           cameraConfig={cameraConfig}
           transferCameraPosition={transferCameraPosition}
           transferCameraTarget={transferCameraTarget}

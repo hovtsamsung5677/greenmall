@@ -11,6 +11,7 @@ import { publicApiGet } from '@api/client';
 import { resolveAssetUrl } from '@api/fileAssets';
 import PublicAdBanner from '@components/PublicAdBanner';
 import type {
+  ApiFloorSegment,
   ApiRouteNode,
   ApiRouteToStoreResponse,
   ApiStore,
@@ -27,7 +28,7 @@ const FLOOR_PLACEHOLDER_COLOR: Record<number, string> = {
 
 const INITIAL_HEIGHT = 1867;
 const MIN_ZOOM = INITIAL_HEIGHT / 2600;
-const MAX_ZOOM = INITIAL_HEIGHT / 400;
+const MAX_ZOOM = INITIAL_HEIGHT / 180;
 
 function clampZoom(zoom: number) {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
@@ -61,6 +62,8 @@ function TopDownControls({ zoomRef, target, manualInput }: {
     function moveView(from: Vector2, to: Vector2, zoomFactor = 1) {
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
+      const nextZoom = clampZoom(zoomRef.current * zoomFactor);
+      if (nextZoom === zoomRef.current && from.distanceToSquared(to) < 1) return;
 
       function project(point: Vector2, out: Vector3) {
         raycaster.setFromCamera(
@@ -76,9 +79,12 @@ function TopDownControls({ zoomRef, target, manualInput }: {
       syncCamera();
       if (!project(from, before)) return;
       manualInput.current += 1;
-      zoomRef.current = clampZoom(zoomRef.current * zoomFactor);
+      zoomRef.current = nextZoom;
       syncCamera();
-      if (project(to, after)) target.current.add(before.sub(after));
+      if (project(to, after)) {
+        target.current.add(before.sub(after));
+        syncCamera();
+      }
     }
 
     function syncCamera() {
@@ -97,8 +103,8 @@ function TopDownControls({ zoomRef, target, manualInput }: {
 
     function onPointerDown(event: PointerEvent) {
       if (event.button !== 0 || pointers.size >= 2) return;
-      canvas.setPointerCapture(event.pointerId);
       pointers.set(event.pointerId, new Vector2(event.clientX, event.clientY));
+      canvas.setPointerCapture(event.pointerId);
       canvas.style.cursor = 'grabbing';
     }
 
@@ -110,7 +116,7 @@ function TopDownControls({ zoomRef, target, manualInput }: {
       if (other) {
         const previousDistance = previous.distanceTo(other);
         const nextDistance = next.distanceTo(other);
-        if (previousDistance > 0 && nextDistance > 0) {
+        if (previousDistance > 0 && nextDistance > 0 && !previous.equals(next)) {
           moveView(
             previous.clone().lerp(other, 0.5),
             next.clone().lerp(other, 0.5),
@@ -131,6 +137,7 @@ function TopDownControls({ zoomRef, target, manualInput }: {
     canvas.addEventListener('wheel', onWheel, { passive: false });
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerup', endPointer);
     canvas.addEventListener('lostpointercapture', endPointer);
     canvas.addEventListener('pointercancel', endPointer);
 
@@ -138,6 +145,7 @@ function TopDownControls({ zoomRef, target, manualInput }: {
       canvas.removeEventListener('wheel', onWheel);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerup', endPointer);
       canvas.removeEventListener('lostpointercapture', endPointer);
       canvas.removeEventListener('pointercancel', endPointer);
       canvas.style.cursor = '';
@@ -154,6 +162,21 @@ function TopDownControls({ zoomRef, target, manualInput }: {
   return null;
 }
 
+function withFloorSegments(route: ApiRouteToStoreResponse | null): ApiRouteToStoreResponse | null {
+  if (!route || route.segments?.some((segment) => segment.points.length)) return route;
+
+  const segments: ApiFloorSegment[] = [];
+  for (const point of route.routePath ?? []) {
+    const current = segments.at(-1);
+    if (current?.floorNumber === point.floorNumber) {
+      current.points.push(point);
+    } else {
+      segments.push({ floorNumber: point.floorNumber, floorId: point.floorId, points: [point] });
+    }
+  }
+  return { ...route, segments };
+}
+
 export interface SharedRouteSceneProps {
   route: ApiRouteToStoreResponse | null;
   phoneFrame?: boolean;
@@ -164,13 +187,14 @@ export interface SharedRouteSceneProps {
 }
 
 export default function SharedRouteScene({
-  route,
+  route: sharedRoute,
   phoneFrame = false,
   headerContent,
   footerContent,
   routeStatusContent,
   initialFloor = 1,
 }: SharedRouteSceneProps) {
+  const route = useMemo(() => withFloorSegments(sharedRoute), [sharedRoute]);
   const modelGroupRef = useRef<Group | null>(null);
   const zoomRef = useRef(1);
   const target = useRef(new Vector3());
@@ -203,11 +227,7 @@ export default function SharedRouteScene({
     ? { name: targetStore.name, logoUrl: resolveAssetUrl(store?.logoAsset?.url) }
     : undefined;
 
-  const activeFloorFromRoute = useMemo(() => {
-    const firstPoint = route?.routePath?.[0];
-    if (firstPoint) return firstPoint.floorNumber;
-    return route?.segments?.[0]?.floorNumber ?? null;
-  }, [route]);
+  const activeFloorFromRoute = route?.segments?.[0]?.floorNumber ?? route?.routePath?.[0]?.floorNumber;
 
   const [activeFloor, setActiveFloor] = useState<number>(() => activeFloorFromRoute ?? initialFloor);
 
@@ -218,6 +238,7 @@ export default function SharedRouteScene({
     sceneError,
     loading,
     modelUrl,
+    isSceneLoading,
     retry,
   } = useFloorScene(activeFloor);
 
@@ -272,8 +293,10 @@ export default function SharedRouteScene({
   }, [activeFloor, floors]);
 
   function handleZoom(factor: number) {
+    const nextZoom = clampZoom(zoomRef.current * factor);
+    if (nextZoom === zoomRef.current) return;
     manualInput.current += 1;
-    zoomRef.current = clampZoom(zoomRef.current * factor);
+    zoomRef.current = nextZoom;
   }
 
   function handleFloorChange(floor: number) {
@@ -303,7 +326,7 @@ export default function SharedRouteScene({
             {loading ? 'Загрузка...' : `3D-модель · этаж ${activeFloor}`}
           </span>
         </div>
-      ) : gltfLoading || !gltf ? (
+      ) : gltfLoading || isSceneLoading || !gltf ? (
         <div
           className={styles.modelPlaceholder}
           style={{ backgroundColor: FLOOR_PLACEHOLDER_COLOR[activeFloor] }}
@@ -349,7 +372,7 @@ export default function SharedRouteScene({
       <PublicAdBanner slotCode="mobile-home-banner" />
       <div className={styles.mapArea}>
         {routeStatusContent}
-        <div className={styles.modelViewport}>
+        <div className={styles.modelViewport} style={{ touchAction: 'none' }}>
           {viewport}
         </div>
         <div className={styles.floorControls}>

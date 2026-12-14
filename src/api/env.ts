@@ -11,7 +11,7 @@
  *  - production: переопределяется через VITE_API_BASE_URL.
  */
 export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ?? '/api'
+  import.meta.env.VITE_API_BASE_URL?.trim() || '/api'
 ).replace(/\/+$/, '');
 
 /** Origin без префикса /api — для статики, которую отдаёт backend. */

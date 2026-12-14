@@ -27,20 +27,20 @@ export interface CameraConfig {
 export function makeCameraConfig(activeFloor: number): CameraConfig {
   const y = activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
   return {
-    position: [0, y, 0.001],
+    position: [0, y * 2 / DEFAULT_MAP_ZOOM, 0.001],
     fov: 50,
     near: 1,
     far: 200000,
   };
 }
 
-function CursorStyleManager() {
+function CameraPointerInput({ manualInput }: { manualInput: React.RefObject<number> }) {
   const { gl } = useThree();
 
   useEffect(() => {
     const el = gl.domElement;
     const container = (el.parentElement as HTMLElement) ?? el;
-    let dragging = false;
+    const pointers = new Map<number, [number, number]>();
 
     const setCursor = (value: string) => {
       if (value) container.style.setProperty('cursor', value, 'important');
@@ -48,36 +48,50 @@ function CursorStyleManager() {
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      dragging = true;
+      pointers.set(e.pointerId, [e.clientX, e.clientY]);
       if (e.button === 2) setCursor('crosshair');
       else if (e.button === 0) setCursor('grabbing');
       else if (e.button === 1) setCursor('ns-resize');
     };
 
+    const onPointerMove = (e: PointerEvent) => {
+      const start = pointers.get(e.pointerId);
+      if (!start || Math.hypot(e.clientX - start[0], e.clientY - start[1]) < 3) return;
+      pointers.set(e.pointerId, [e.clientX, e.clientY]);
+      manualInput.current += 1;
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY) manualInput.current += 1;
+    };
+
+    const endPointer = (e: PointerEvent) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size === 0) setCursor('');
+    };
+
     const resetCursor = () => {
-      dragging = false;
+      pointers.clear();
       setCursor('');
     };
 
-    const onPointerLeave = () => {
-      if (!dragging) resetCursor();
-    };
-
     el.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('pointerup', resetCursor);
+    el.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', endPointer);
+    window.addEventListener('pointercancel', endPointer);
     window.addEventListener('blur', resetCursor);
-    el.addEventListener('pointerleave', onPointerLeave);
-    el.addEventListener('pointercancel', resetCursor);
 
     return () => {
       el.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointerup', resetCursor);
+      el.removeEventListener('wheel', onWheel);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', endPointer);
+      window.removeEventListener('pointercancel', endPointer);
       window.removeEventListener('blur', resetCursor);
-      el.removeEventListener('pointerleave', onPointerLeave);
-      el.removeEventListener('pointercancel', resetCursor);
       resetCursor();
     };
-  }, [gl]);
+  }, [gl, manualInput]);
 
   return null;
 }
@@ -89,7 +103,6 @@ export function CameraController({
   zoom,
   frozen = false,
   hasRoute = false,
-  manualInput,
 }: {
   activeFloor: number;
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
@@ -97,7 +110,6 @@ export function CameraController({
   zoom: number;
   frozen?: boolean;
   hasRoute?: boolean;
-  manualInput?: React.RefObject<number>;
 }) {
   const { camera } = useThree();
 
@@ -124,37 +136,11 @@ export function CameraController({
     if (!controls) return;
     const y = activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
     controls.target.set(0, 0, 0);
-    camera.position.set(0, y, 0.001);
+    camera.position.set(0, y * 2 / zoom, 0.001);
     camera.updateProjectionMatrix();
     controls.update();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [justOpened, activeFloor]);
-
-  // 2) Зум — двигаем камеру вдоль луча target→camera.
-  useEffect(() => {
-    if (frozen) return;
-    const controls = controlsRef.current;
-    if (!controls) return;
-    const cam = controls.object ?? camera;
-    if (!cam) return;
-
-    const baseY = activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
-    const desiredDistance = baseY * (2 / Math.max(0.01, zoom));
-
-    const dir = cam.position.clone().sub(controls.target);
-    const len = dir.length();
-    if (Math.abs(len - desiredDistance) < 0.001) return;
-    if (manualInput) manualInput.current += 1;
-    if (len < 1e-3) {
-      cam.position.set(0, desiredDistance, 0.001);
-    } else {
-      dir.normalize();
-      cam.position.copy(controls.target).addScaledVector(dir, desiredDistance);
-    }
-    cam.updateProjectionMatrix();
-    controls.update();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zoom]);
 
   return null;
 }
@@ -262,6 +248,7 @@ export function SceneCanvas({
   routeAnimationStyle = 'classic',
   controlsRef,
   controlsEnabled,
+  manualInput,
   cameraConfig,
   transferCameraPosition,
   transferCameraTarget,
@@ -299,6 +286,7 @@ export function SceneCanvas({
   routeAnimationStyle?: RouteAnimationStyle | 'classic';
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
   controlsEnabled: boolean;
+  manualInput: React.RefObject<number>;
   cameraConfig: CameraConfig;
   transferCameraPosition?: [number, number, number];
   transferCameraTarget?: [number, number, number];
@@ -353,7 +341,6 @@ export function SceneCanvas({
   }[];
 }) {
   const groupRef = useRef<Group | null>(null);
-  const manualInput = useRef(0);
   const baseHeight = activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
   const routeCamera = useMemo<RouteCameraView>(() => ({
     manualInput,
@@ -374,12 +361,21 @@ export function SceneCanvas({
       controls.object.updateMatrixWorld();
     },
     onDistanceChange: (distance) => onZoomChange?.(baseHeight * 2 / distance),
-  }), [activeFloor, baseHeight, controlsRef, onZoomChange]);
-  const [focusRequest, setFocusRequest] = useState<{ x: number; z: number } | null>(null);
+  }), [activeFloor, baseHeight, controlsRef, manualInput, onZoomChange]);
+  const [storeFocus, setStoreFocus] = useState<{
+    point: { x: number; z: number };
+    storeId: string;
+    floor: number;
+    route: ApiRouteToStoreResponse | null;
+  } | null>(null);
+  const focusRequest = storeFocus && storeFocus.storeId === selectedStoreId
+    && storeFocus.floor === activeFloor && storeFocus.route === route && !transfer
+    ? storeFocus.point : null;
+
   useEffect(() => {
-    if (!selectedStoreId) setFocusRequest(null);
-  }, [selectedStoreId]);
-  useEffect(() => { setFocusRequest(null); }, [activeFloor, transfer, route]);
+    setStoreFocus((previous) => previous?.route === route && previous.floor === activeFloor
+      ? previous : null);
+  }, [activeFloor, route]);
   const selectMapStore = (store: ApiStore) => {
     const placement = STORE_LABELS_BY_FLOOR[activeFloor]?.find(item => item.slug === store.slug);
     const center = store.mapX != null && store.mapY != null
@@ -387,7 +383,12 @@ export function SceneCanvas({
       : placement ? labelCenter(placement) : null;
     if (center && metrics && !transfer) {
       manualInput.current += 1;
-      setFocusRequest({ x: center.x - metrics.width / 2, z: center.y - metrics.height / 2 });
+      setStoreFocus({
+        point: { x: center.x - metrics.width / 2, z: center.y - metrics.height / 2 },
+        storeId: store.id,
+        floor: activeFloor,
+        route,
+      });
     }
     onStoreClick?.(store);
   };
@@ -486,7 +487,6 @@ export function SceneCanvas({
         minAzimuthAngle={0}
         maxAzimuthAngle={0}
         enablePan
-        onStart={() => { manualInput.current += 1; }}
         onEnd={() => {
           if (!onZoomChange) return;
           const controls = controlsRef.current;
@@ -513,10 +513,9 @@ export function SceneCanvas({
         justOpened={justOpened}
         zoom={zoom}
         hasRoute={route != null}
-        manualInput={manualInput}
         frozen={Boolean(transfer)}
       />
-      <CursorStyleManager />
+      <CameraPointerInput manualInput={manualInput} />
       <StoreFocusCamera
         request={focusRequest}
         manualInput={manualInput}
