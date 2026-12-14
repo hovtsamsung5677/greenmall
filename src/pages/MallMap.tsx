@@ -48,7 +48,7 @@ import {
 
 import { useCachedGLTF, clearGLTFCache } from '@components/MallMap/gltfCache';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { SceneCanvas, makeCameraConfig, CAMERA_HEIGHT_DEFAULT, CAMERA_HEIGHT_GROUND, type CameraConfig } from '@components/MallMap/SceneCanvas';
+import { SceneCanvas, makeCameraConfig, CAMERA_HEIGHT_DEFAULT, CAMERA_HEIGHT_GROUND, DEFAULT_MAP_ZOOM, type CameraConfig } from '@components/MallMap/SceneCanvas';
 import { makePlanToScene } from '@components/MallMap/FloorScene';
 import type { PlanMetrics, UpwardShaft } from '@components/MallMap/FloorScene';
 
@@ -108,7 +108,7 @@ export default function MallMap({
     saveLang(next);
   }, []);
   const [activeFloor, setActiveFloor] = useState<number>(() => getFloorFromUrl() ?? 1);
-  const [zoom, setZoom] = useState<number>(2.3);
+  const [zoom, setZoom] = useState<number>(DEFAULT_MAP_ZOOM);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [mobileRouteBuilderOpen, setMobileRouteBuilderOpen] = useState(false);
   const [storeCardRequest, setStoreCardRequest] = useState<{ store: ApiStore } | null>(null);

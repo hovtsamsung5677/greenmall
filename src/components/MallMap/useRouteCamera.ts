@@ -5,17 +5,21 @@ export interface RouteCameraView {
   read: () => { x: number; z: number; distance: number } | null;
   move: (x: number, z: number, distance: number) => void;
   focusDistance: number;
+  overviewDistance: number;
   manualInput: RefObject<number>;
-  onFocus?: (distance: number) => void;
+  onDistanceChange?: (distance: number) => void;
 }
 
 const FOCUS_SECONDS = 0.65;
+const ARRIVAL_HOLD_SECONDS = 1.6;
+const OVERVIEW_RETURN_SECONDS = 0.8;
 
 export function useRouteCamera(view?: RouteCameraView) {
   const approach = useRef<{
     from: NonNullable<ReturnType<RouteCameraView['read']>>;
     distance: number;
     elapsed: number;
+    arrivalElapsed: number;
     manualInput: number;
   } | null>(null);
 
@@ -26,8 +30,9 @@ export function useRouteCamera(view?: RouteCameraView) {
       if (!from) return false;
       approach.current = {
         from,
-        distance: Math.min(from.distance, view.focusDistance),
+        distance: view.focusDistance,
         elapsed: 0,
+        arrivalElapsed: 0,
         manualInput: view.manualInput.current,
       };
     }
@@ -46,7 +51,7 @@ export function useRouteCamera(view?: RouteCameraView) {
     );
     if (motion.elapsed < FOCUS_SECONDS) return false;
 
-    view.onFocus?.(motion.distance);
+    view.onDistanceChange?.(motion.distance);
     return true;
   }
 
@@ -56,5 +61,23 @@ export function useRouteCamera(view?: RouteCameraView) {
     view.move(position.x, position.z, motion.distance);
   }
 
-  return { focus, follow, approach };
+  function returnToOverview(destination: Vector3, delta: number) {
+    const motion = approach.current;
+    if (!view || !motion || motion.manualInput !== view.manualInput.current) return;
+
+    const end = ARRIVAL_HOLD_SECONDS + OVERVIEW_RETURN_SECONDS;
+    if (motion.arrivalElapsed >= end) return;
+    motion.arrivalElapsed = Math.min(end, motion.arrivalElapsed + delta);
+    if (motion.arrivalElapsed <= ARRIVAL_HOLD_SECONDS) return;
+
+    const progress = MathUtils.smoothstep(motion.arrivalElapsed, ARRIVAL_HOLD_SECONDS, end);
+    view.move(
+      MathUtils.lerp(destination.x, 0, progress),
+      MathUtils.lerp(destination.z, 0, progress),
+      MathUtils.lerp(motion.distance, view.overviewDistance, progress),
+    );
+    if (motion.arrivalElapsed >= end) view.onDistanceChange?.(view.overviewDistance);
+  }
+
+  return { focus, follow, returnToOverview, approach };
 }

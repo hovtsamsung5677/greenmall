@@ -15,6 +15,7 @@ import type { RouteAnimationStyle } from '@utils/routeAnimationStyle';
 
 export const CAMERA_HEIGHT_DEFAULT = 900;
 export const CAMERA_HEIGHT_GROUND = 120000;
+export const DEFAULT_MAP_ZOOM = 2.3;
 
 export interface CameraConfig {
   position: [number, number, number];
@@ -165,21 +166,24 @@ export interface SceneTransfer {
   onComplete: () => void;
 }
 
-function StoreFocusCamera({ request, controlsRef, frozen, onZoomChange, activeFloor, route }: {
+function StoreFocusCamera({
+  request, controlsRef, frozen, onZoomChange, activeFloor, route, manualInput,
+}: {
   request: { x: number; z: number } | null;
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
   frozen: boolean;
   activeFloor: number;
   onZoomChange?: (zoom: number) => void;
   route: ApiRouteToStoreResponse | null;
+  manualInput: React.RefObject<number>;
 }) {
+  const baseHeight = activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
+  const overviewDistance = baseHeight * 2 / DEFAULT_MAP_ZOOM;
   const motion = useRef<{
-    elapsed: number; from: Vector3; to: Vector3; offset: Vector3; endOffset: Vector3;
+    elapsed: number; from: Vector3; to: Vector3; offset: Vector3; endOffset: Vector3; input: number;
   } | null>(null);
-  const focusDistance = useRef<number | null>(null);
   const originalView = useRef<{ target: Vector3; offset: Vector3 } | null>(null);
   useEffect(() => {
-    focusDistance.current = null;
     motion.current = null;
     originalView.current = null;
   }, [activeFloor, route]);
@@ -187,35 +191,36 @@ function StoreFocusCamera({ request, controlsRef, frozen, onZoomChange, activeFl
     const controls = controlsRef.current;
     if (!controls || frozen) {
       motion.current = null;
-      if (frozen) { originalView.current = null; focusDistance.current = null; }
+      if (frozen) originalView.current = null;
       return;
     }
-    const offset = controls.object.position.clone().sub(controls.target);
+    const from = controls.target.clone();
+    const offset = controls.object.position.clone().sub(from);
+    const input = manualInput.current;
     if (request) {
-      originalView.current ??= { target: controls.target.clone(), offset: offset.clone() };
-      // Keep repeated selections from zooming farther and farther into the model.
-      focusDistance.current ??= offset.length() * 0.65;
-      const to = controls.target.clone().lerp(new Vector3(request.x, controls.target.y, request.z), 0.38);
-      const endOffset = offset.clone().setLength(Math.min(offset.length(), focusDistance.current));
-      motion.current = { elapsed: 0, from: controls.target.clone(), to, offset, endOffset };
+      originalView.current ??= route
+        ? { target: new Vector3(), offset: new Vector3(0, overviewDistance, 0.001) }
+        : { target: from.clone(), offset: offset.clone() };
+      const to = originalView.current.target.clone().lerp(new Vector3(request.x, from.y, request.z), 0.38);
+      const endOffset = offset.clone().setLength(overviewDistance * 0.65);
+      motion.current = { elapsed: 0, from, to, offset, endOffset, input };
     } else if (originalView.current) {
       motion.current = {
-        elapsed: 0, from: controls.target.clone(), to: originalView.current.target.clone(),
-        offset, endOffset: originalView.current.offset.clone(),
+        elapsed: 0, from, to: originalView.current.target,
+        offset, endOffset: originalView.current.offset, input,
       };
       originalView.current = null;
-      focusDistance.current = null;
-    } else {
-      return;
     }
-    const cancel = () => { motion.current = null; };
-    controls.addEventListener('start', cancel);
-    return () => { controls.removeEventListener('start', cancel); };
-  }, [request, frozen, controlsRef]);
+  }, [request, frozen, controlsRef, manualInput, overviewDistance, route]);
   useFrame((_, delta) => {
     const animation = motion.current;
     const controls = controlsRef.current;
     if (!animation || !controls || frozen) return;
+    if (animation.input !== manualInput.current) {
+      motion.current = null;
+      originalView.current = null;
+      return;
+    }
     animation.elapsed = Math.min(1, animation.elapsed + delta / 0.6);
     const t = animation.elapsed;
     const eased = t * t * (3 - 2 * t);
@@ -226,8 +231,7 @@ function StoreFocusCamera({ request, controlsRef, frozen, onZoomChange, activeFl
     controls.update();
     if (t >= 1) {
       motion.current = null;
-      const base = activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
-      onZoomChange?.(base * 2 / distance);
+      onZoomChange?.(baseHeight * 2 / distance);
     }
   });
   return null;
@@ -354,6 +358,7 @@ export function SceneCanvas({
   const routeCamera = useMemo<RouteCameraView>(() => ({
     manualInput,
     focusDistance: activeFloor === 0 ? CAMERA_HEIGHT_GROUND * 0.2 : 440,
+    overviewDistance: baseHeight * 2 / DEFAULT_MAP_ZOOM,
     read: () => {
       const controls = controlsRef.current;
       if (!controls) return null;
@@ -368,7 +373,7 @@ export function SceneCanvas({
       controls.update();
       controls.object.updateMatrixWorld();
     },
-    onFocus: (distance) => onZoomChange?.(baseHeight * 2 / distance),
+    onDistanceChange: (distance) => onZoomChange?.(baseHeight * 2 / distance),
   }), [activeFloor, baseHeight, controlsRef, onZoomChange]);
   const [focusRequest, setFocusRequest] = useState<{ x: number; z: number } | null>(null);
   useEffect(() => {
@@ -514,6 +519,7 @@ export function SceneCanvas({
       <CursorStyleManager />
       <StoreFocusCamera
         request={focusRequest}
+        manualInput={manualInput}
         route={route}
         controlsRef={controlsRef}
         frozen={Boolean(transfer)}

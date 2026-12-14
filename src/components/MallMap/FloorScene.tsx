@@ -571,6 +571,7 @@ export function AnimatedRouteLine({
   animationStyle = 'classic',
   routeCamera,
   playbackRoute,
+  returnAfterArrival = false,
 }: {
   points: [number, number, number][];
   onComplete?: () => void;
@@ -583,8 +584,9 @@ export function AnimatedRouteLine({
   animationStyle?: RouteAnimationStyle | 'classic';
   routeCamera?: RouteCameraView;
   playbackRoute?: ApiRouteToStoreResponse;
+  returnAfterArrival?: boolean;
 }) {
-  const { focus, follow, approach } = useRouteCamera(routeCamera);
+  const { focus, follow, returnToOverview, approach } = useRouteCamera(routeCamera);
   const markerRef = useRef<Group>(null);
   const traveledDistance = useRef(0);
   const completedRef = useRef(false);
@@ -624,6 +626,9 @@ export function AnimatedRouteLine({
 
   useEffect(() => {
     approach.current = null;
+  }, [approach, tube, playbackRoute]);
+
+  useEffect(() => {
     traveledDistance.current = initialCompleted ? totalLength : 0;
     progressRef.current = initialCompleted ? 1 : 0;
     completedRef.current = initialCompleted;
@@ -637,7 +642,7 @@ export function AnimatedRouteLine({
     }
     markerRef.current?.position.copy(tube.curve.getPointAt(progressRef.current));
     markerRef.current?.scale.setScalar(1);
-  }, [approach, tube, initialCompleted, totalLength, playbackRoute]);
+  }, [tube, initialCompleted, totalLength, playbackRoute]);
 
   // Освобождаем геометрию/материалы при пересоздании или размонтировании.
   useEffect(() => {
@@ -651,7 +656,12 @@ export function AnimatedRouteLine({
   }, [tube]);
 
   useFrame((state, delta) => {
-    if (completedRef.current || pausedRef?.current) return;
+    if (pausedRef?.current) return;
+    if (completedRef.current) {
+      const destination = vectors.at(-1);
+      if (returnAfterArrival && destination) returnToOverview(destination, delta);
+      return;
+    }
 
     const start = vectors[0];
     if (start && !focus(start, delta)) {
@@ -1244,9 +1254,9 @@ export function FloorScene({
     const start = points[0];
     const end = points[points.length - 1];
 
+    const nextFloor = getNextRouteFloor(route, routeSegmentIndex);
     const handleComplete = () => {
       onRouteSegmentComplete?.(routeSegmentIndex);
-      const nextFloor = getNextRouteFloor(route, routeSegmentIndex);
       if (nextFloor != null) {
         onReachTransfer?.(nextFloor);
         return;
@@ -1272,6 +1282,7 @@ export function FloorScene({
           points={points}
           routeCamera={routeCamera}
           playbackRoute={route}
+          returnAfterArrival={nextFloor == null}
           onComplete={handleComplete}
           pausedRef={routeAnimationPausedRef}
           initialCompleted={routeSegmentCompleted}

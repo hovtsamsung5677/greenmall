@@ -178,6 +178,7 @@ export default function SharedRouteScene({
   const routeCamera = useMemo<RouteCameraView>(() => ({
     manualInput,
     focusDistance: 440,
+    overviewDistance: INITIAL_HEIGHT,
     read: () => ({
       x: target.current.x,
       z: target.current.z,
