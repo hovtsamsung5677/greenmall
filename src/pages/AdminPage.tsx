@@ -85,7 +85,7 @@ const emptyPromotionForm: CreatePromotionInput & { id?: string | null } = {
   metadata: null,
 };
 
-type Tab = 'categories' | 'stores' | 'tenants' | 'routes' | 'icons' | 'mobile' | 'banners' | 'statistics' | 'promotions';
+type Tab = 'categories' | 'stores' | 'tenants' | 'routes' | 'icons' | 'banners' | 'statistics' | 'promotions';
 
 type AdminIconName = 'grid' | 'store' | 'users' | 'route' | 'phone' | 'image' | 'pin' | 'chart' | 'tag';
 
@@ -869,10 +869,6 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
             <InfrastructureIconsTab floors={floors} stores={stores} />
           </Suspense>
         </AdminErrorBoundary>
-      ) : tab === 'mobile' ? (
-        <Suspense fallback={<div className={styles.loading}>Загрузка QR-страницы…</div>}>
-          <RouteSharePreview />
-        </Suspense>
       ) : tab === 'statistics' ? (
         <StatisticsTab onRefreshKey={refreshKey} />
       ) : tab === 'promotions' ? (
