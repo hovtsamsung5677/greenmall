@@ -1,8 +1,9 @@
 [data-holiday-map] {
-  background: #fffdeb;
+  background: radial-gradient(ellipse at center, #fffef7 35%, #fff9e6);
 }
 
 .holiday-map-frame {
+  --frame: url('/holiday/christmas-frame.png');
   position: absolute;
   inset: 0;
   z-index: 2;
@@ -10,32 +11,56 @@
   pointer-events: none;
 }
 
-/* Small edge accents leave the map and its controls visually quiet. */
+/* Each crop keeps the original artwork ratio, independent of screen height. */
+.holiday-garland {
+  position: absolute;
+  top: -0.6vw;
+  left: 20%;
+  width: 60%;
+  height: 5vw;
+  background: var(--frame) center top / 100% auto no-repeat;
+  mask-image: linear-gradient(to right, transparent, black 7% 93%, transparent);
+}
+
 .holiday-map-frame::before {
   content: '';
   position: absolute;
+  top: 126px;
   left: 0;
-  top: 19%;
-  width: clamp(70px, 9vw, 150px);
-  height: clamp(110px, 18vh, 190px);
-  background: url('/holiday/christmas-frame.png') left 18% / 760% auto no-repeat;
-  opacity: .7;
-  mask-image: linear-gradient(to right, #000 65%, transparent), linear-gradient(to bottom, #000 80%, transparent);
-  mask-composite: intersect;
+  width: min(11vw, 17vh);
+  aspect-ratio: 1 / 1.6;
+  background: var(--frame) left 31% / 690% auto no-repeat;
+  mask-image: linear-gradient(transparent, black 13%);
 }
 
-.holiday-map-frame::after {
+.holiday-snowbank {
+  position: absolute;
+  inset: auto 0 0;
+  height: 5vw;
+  background: var(--frame) center bottom / 205% auto no-repeat;
+}
+
+.holiday-snowbank::before,
+.holiday-snowbank::after {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
   bottom: 0;
-  height: 25px;
-  background: url('/holiday/christmas-frame.png') center bottom / 100% auto no-repeat;
-  opacity: .48;
-  mask-image: linear-gradient(to bottom, transparent, #000 60%);
+  width: min(15vw, 24vh);
+  aspect-ratio: 2;
+  background: var(--frame) left bottom / 390% auto no-repeat;
+  mask-image: linear-gradient(to right, transparent, black 15% 93%, transparent);
 }
 
+.holiday-snowbank::before { left: max(245px, 17%); }
+.holiday-snowbank::after { right: 0; background-position: right bottom; }
+
+@media (min-width: 1920px) and (min-aspect-ratio: 16/9) {
+  .holiday-map-frame::before { top: calc(172px * var(--k, 1)); }
+}
+
+@media (max-width: 1280px) {
+  .holiday-garland, .holiday-snowbank::before { display: none; }
+}
 .holiday-logo-wrap { position: relative; flex-shrink: 0; }
 .holiday-logo-inline { display: block; aspect-ratio: 3000 / 920; overflow: visible; }
 
@@ -73,9 +98,19 @@
 
 @media (max-width: 950px) {
   .holiday-logo-hat { width: 30px; height: 24px; top: -9px; }
-  .holiday-map-frame::before { width: 65px; height: 100px; top: 22%; opacity: .4; }
-  .holiday-map-frame::after { height: 16px; opacity: .35; }
+  .holiday-map-frame::before { top: 145px; width: min(15vw, 14vh); }
+  .holiday-snowbank::after { display: none; }
   .holiday-side-snowflakes { opacity: .55; }
   .holiday-side-snowflakes span:nth-child(3),
   .holiday-side-snowflakes span:nth-child(4) { display: none; }
+}
+
+@media (max-width: 768px), (max-width: 950px) and (max-height: 500px) {
+  .holiday-map-frame::before { top: 48px; width: min(15vw, 7vh); }
+  .holiday-side-snowflakes { inset: 48px 0 auto; height: 9vh; }
+  .holiday-side-snowflakes span:first-child { font-size: 20px; right: 27%; }
+}
+
+@media (max-height: 550px) {
+  .holiday-map-frame::before, .holiday-side-snowflakes { display: none; }
 }

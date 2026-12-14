@@ -712,7 +712,10 @@ export default function MallMap({
 
   return (
     <div className={styles.page} data-holiday-map="true">
-      <div className="holiday-map-frame" aria-hidden="true" />
+      <div className="holiday-map-frame" aria-hidden="true">
+        <div className="holiday-garland" />
+        <div className="holiday-snowbank" />
+      </div>
       <div className="holiday-side-snowflakes" aria-hidden="true">
         <span>❄</span><span>❄</span><span>❄</span><span>✧</span>
       </div>
