@@ -1,3 +1,4 @@
+import { RouteGarland } from './RouteGarland';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
@@ -237,17 +238,17 @@ function RouteMotionAccent({
   curve: CatmullRomCurve3;
   progressRef: React.MutableRefObject<number>;
   radius: number;
-  style: RouteAnimationStyle | 'classic';
+  style: Exclude<RouteAnimationStyle, 'lights'> | 'classic';
 }) {
   const groupRef = useRef<Group>(null);
-  const itemCount = style === 'lights' ? 46 : style === 'snowfall' ? 26 : 18;
+  const itemCount = style === 'snowfall' ? 26 : 18;
   const positions = useMemo(
     () => Array.from({ length: itemCount }, (_, index) => (index + 1) / itemCount),
     [itemCount],
   );
 
   const particleTexture = useMemo(() => {
-    if (style === 'classic' || style === 'lights') return null;
+    if (style === 'classic') return null;
     const canvas = document.createElement('canvas');
     canvas.width = 128;
     canvas.height = 128;
@@ -316,22 +317,6 @@ function RouteMotionAccent({
 
     const progress = THREE.MathUtils.clamp(progressRef.current, 0, 1);
     group.children.forEach((child, index) => {
-      if (style === 'lights') {
-        const t = positions[index] ?? 0;
-        child.visible = t <= progress + 0.002;
-        if (!child.visible) return;
-        child.position.copy(curve.getPointAt(t));
-        child.position.y += radius * 1.4;
-        const glow = 0.82 + 0.18 * Math.sin(state.clock.elapsedTime * 3.8 - index * 0.72);
-        child.scale.setScalar(0.94 + glow * 0.1);
-        child.traverse((object) => {
-          if (!(object instanceof Mesh) || !(object.material instanceof MeshStandardMaterial)) return;
-          if (object.name === 'route-light-bulb') object.material.emissiveIntensity = 1.25 + glow * 0.9;
-          if (object.name === 'route-light-halo') object.material.opacity = 0.1 + glow * 0.12;
-        });
-        return;
-      }
-
       if (style === 'snowfall') {
         const t = positions[index] ?? 0;
         child.visible = t <= progress + 0.015;
@@ -370,41 +355,6 @@ function RouteMotionAccent({
   return (
     <group ref={groupRef}>
       {positions.map((_, index) => {
-        if (style === 'lights') {
-          const bulbColors = ['#ff334f', '#ffd45a', '#47e07a', '#58b8ff', '#fff4d6'];
-          const bulbColor = bulbColors[index % bulbColors.length];
-          return (
-            <group key={index} visible={false}>
-              <mesh name="route-light-halo">
-                <sphereGeometry args={[radius * 3.1, 12, 12]} />
-                <meshStandardMaterial
-                  color={bulbColor}
-                  emissive={bulbColor}
-                  emissiveIntensity={0.8}
-                  transparent
-                  opacity={0.16}
-                  depthWrite={false}
-                  blending={THREE.AdditiveBlending}
-                  toneMapped={false}
-                />
-              </mesh>
-              <mesh name="route-light-bulb">
-                <sphereGeometry args={[radius * 1.2, 14, 14]} />
-                <meshStandardMaterial
-                  color={bulbColor}
-                  emissive={bulbColor}
-                  emissiveIntensity={1.8}
-                  roughness={0.18}
-                  toneMapped={false}
-                />
-              </mesh>
-              {index % 7 === 0 ? (
-                <pointLight color={bulbColor} intensity={0.75} distance={22} decay={2} />
-              ) : null}
-            </group>
-          );
-        }
-
         return (
           <sprite key={index} visible={false}>
             <spriteMaterial
@@ -515,6 +465,7 @@ function buildRouteTube(
   radius: number,
   color: string,
   casingColor: string,
+  wire = false,
 ): RouteTube | null {
   if (points.length < 2) return null;
   const totalLength = polylineLength(points);
@@ -527,9 +478,10 @@ function buildRouteTube(
 
   const tubularSegments = Math.max(24, Math.min(4000, Math.ceil(totalLength / 1.2)));
   const radialSegments = 10;
-  const casingRadius = radius * ROUTE_CASING_RATIO;
+  const coreRadius = wire ? radius * 0.45 : radius;
+  const casingRadius = coreRadius * ROUTE_CASING_RATIO;
 
-  const coreGeo = new TubeGeometry(curve, tubularSegments, radius, radialSegments, false);
+  const coreGeo = new TubeGeometry(curve, tubularSegments, coreRadius, radialSegments, false);
   const casingGeo = new TubeGeometry(curve, tubularSegments, casingRadius, radialSegments, false);
 
   const coreMat = new MeshStandardMaterial({
@@ -620,8 +572,9 @@ export function AnimatedRouteLine({
       Math.max(0.1, dashSize),
       effectiveColor,
       effectiveCasingColor,
+      animationStyle === 'lights',
     ),
-    [vectors, dashSize, effectiveColor, effectiveCasingColor],
+    [vectors, dashSize, effectiveColor, effectiveCasingColor, animationStyle],
   );
 
   useEffect(() => {
@@ -728,12 +681,16 @@ export function AnimatedRouteLine({
     <group>
       <primitive object={tube.casing} />
       <primitive object={tube.core} />
-      <RouteMotionAccent
-        curve={tube.curve}
-        progressRef={progressRef}
-        radius={dashSize}
-        style={animationStyle}
-      />
+      {animationStyle === 'lights' ? (
+        <RouteGarland curve={tube.curve} progressRef={progressRef} />
+      ) : (
+        <RouteMotionAccent
+          curve={tube.curve}
+          progressRef={progressRef}
+          radius={dashSize}
+          style={animationStyle}
+        />
+      )}
       <group ref={markerRef}>
         <MovingMarker
           radius={dashSize * 1.2}
