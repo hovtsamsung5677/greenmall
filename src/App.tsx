@@ -1,3 +1,4 @@
+import { loadLang, tr } from '@utils/lang';
 import { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import LoadingScreen from '@pages/LoadingScreen';
 import { isAdminPath } from '@hooks/useAdminRoute';
@@ -224,7 +225,7 @@ function App() {
             boxShadow: '0 12px 34px rgba(0,0,0,0.28)',
           }}
         >
-          Вы ещё здесь? Коснитесь, чтобы продолжить
+          {tr(loadLang(), 'Вы ещё здесь? Коснитесь, чтобы продолжить', 'Still here? Tap to continue', 'Сез әле мондамы? Дәвам итү өчен экранга кагылыгыз')}
         </button>
       ) : null}
     </>

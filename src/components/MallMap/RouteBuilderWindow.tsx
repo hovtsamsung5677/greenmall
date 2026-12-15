@@ -1,3 +1,4 @@
+import { type Lang, tr } from '@utils/lang';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { X } from 'lucide-react';
 import type { ApiStore } from '@api/types';
@@ -17,7 +18,7 @@ export interface RouteBuilderWindowProps {
   onBuild: () => void;
   mobileOpen?: boolean;
   onMobileClose?: () => void;
-  lang?: 'ru' | 'en';
+  lang?: Lang;
 }
 
 export function RouteBuilderWindow({
@@ -35,9 +36,9 @@ export function RouteBuilderWindow({
 }: RouteBuilderWindowProps) {
   const [fromOpen, setFromOpen] = useState(false);
   const [toOpen, setToOpen] = useState(false);
-  const isEn = lang === 'en';
-  const fromName = stores.find((store) => store.id === fromStoreId)?.name ?? (isEn ? 'From' : 'Откуда');
-  const toName = stores.find((store) => store.id === toStoreId)?.name ?? (isEn ? 'To' : 'Куда');
+
+  const fromName = stores.find((store) => store.id === fromStoreId)?.name ?? (tr(lang, 'Откуда', 'From', 'Кайдан'));
+  const toName = stores.find((store) => store.id === toStoreId)?.name ?? (tr(lang, 'Куда', 'To', 'Кая'));
   const buildDisabled = !fromStoreId || !toStoreId || fromStoreId === toStoreId || loading;
 
   const sheetRef = useRef<HTMLDivElement | null>(null);
@@ -111,7 +112,7 @@ export function RouteBuilderWindow({
     onSelect: (id: string | null) => void,
   ) {
     if (!stores.length) {
-      return <div className={styles.routeBuilderDropdownItem}>{isEn ? 'No stores' : 'Нет магазинов'}</div>;
+      return <div className={styles.routeBuilderDropdownItem}>{tr(lang, 'Нет магазинов', 'No stores', 'Кибетләр юк')}</div>;
     }
     return stores.map((store) => (
       <button
@@ -157,14 +158,14 @@ export function RouteBuilderWindow({
 
         <div className={styles.routeBuilderHeader}>
           <span id={TITLE_ID} className={styles.routeBuilderTitle}>
-            {isEn ? 'Route between stores' : 'Маршрут между магазинами'}
+            {tr(lang, 'Маршрут между магазинами', 'Route between stores', 'Кибетләр арасында маршрут')}
           </span>
           {onMobileClose ? (
             <button
               type="button"
               className={styles.routeBuilderMobileClose}
               onClick={onMobileClose}
-              aria-label={isEn ? 'Close route between stores' : 'Закрыть маршрут между магазинами'}
+              aria-label={tr(lang, 'Закрыть маршрут между магазинами', 'Close route between stores', 'Кибетләр арасындагы маршрутны ябу')}
             >
               <X size={18} strokeWidth={2.4} aria-hidden="true" />
             </button>
@@ -221,7 +222,7 @@ export function RouteBuilderWindow({
             onClick={onBuild}
             disabled={buildDisabled}
           >
-            {loading ? (isEn ? 'Building…' : 'Построение…') : (isEn ? 'Build route' : 'Построить маршрут')}
+            {loading ? (tr(lang, 'Построение…', 'Building…', 'Төзелә…')) : (tr(lang, 'Построить маршрут', 'Build route', 'Маршрут төзү'))}
           </button>
         </div>
       </div>

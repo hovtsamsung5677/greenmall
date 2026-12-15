@@ -1,3 +1,4 @@
+import { type Lang, tr } from '@utils/lang';
 import type { RouteAnimationStyle } from '@utils/routeAnimationStyle';
 import {
   ROUTE_ANIMATION_LABELS,
@@ -11,19 +12,19 @@ export function RouteAnimationPicker({
   onChange,
 }: {
   value: RouteAnimationStyle;
-  lang: 'ru' | 'en';
+  lang: Lang;
   onChange: (style: RouteAnimationStyle) => void;
 }) {
   return (
     <label className={styles.routeAnimationPicker}>
       <span aria-hidden="true" className={styles.routeAnimationSparkle}>❄</span>
       <span className={styles.routeAnimationTitle}>
-        {lang === 'en' ? 'Holiday route' : 'Новогодний маршрут'}
+        {tr(lang, 'Новогодний маршрут', 'Holiday route', 'Яңа ел маршруты')}
       </span>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value as RouteAnimationStyle)}
-        aria-label={lang === 'en' ? 'Route animation' : 'Анимация маршрута'}
+        aria-label={tr(lang, 'Анимация маршрута', 'Route animation', 'Маршрут анимациясе')}
       >
         {ROUTE_ANIMATION_STYLES.map((style) => (
           <option key={style} value={style}>

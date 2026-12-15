@@ -1,3 +1,4 @@
+import { weekdaysTT, monthsTT, type Lang, tr, nextLang } from '@utils/lang';
 import type { HeaderBanner } from '@api/headerBanners';
 import { Search } from 'lucide-react';
 import HeaderAdvertisement from './HeaderAdvertisement';
@@ -7,12 +8,14 @@ import qrStyles from '@styles/ShareMapButton.module.css';
 import styles from '@styles/MallMap.module.css';
 import headerStyles from '@styles/HeaderControls.module.css';
 
-type Language = 'ru' | 'en';
+type Language = Lang;
 const WEEKDAYS = {
+  tt: weekdaysTT,
   ru: ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'],
   en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
 };
 const MONTHS = {
+  tt: monthsTT,
   ru: ['Янв', 'Фев', 'Март', 'Апр', 'Май', 'Июнь', 'Июль', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'],
   en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
 };
@@ -56,7 +59,7 @@ export function MallMapHeader({
           <img className="holiday-logo-hat" src="/holiday/santa-hat.png" alt="" aria-hidden="true" />
         ) : null}
       </div>
-      <HeaderAdvertisement banner={banner} />
+      <HeaderAdvertisement lang={lang} banner={banner} />
       <div className={`${styles.headerRight} ${headerStyles.controls}`}>
         <div className={styles.dateTime}>
           <span className={`${styles.time} ${headerStyles.time}`}>{time}</span>
@@ -71,8 +74,8 @@ export function MallMapHeader({
           <button
             className={`${styles.langSwitch} ${headerStyles.language}`}
             type="button"
-            onClick={() => onLangChange(lang === 'en' ? 'ru' : 'en')}
-            aria-label={lang === 'ru' ? 'Переключить на английский' : 'Switch to Russian'}
+            onClick={() => onLangChange(nextLang(lang))}
+            aria-label={tr(lang, 'Переключить на английский', 'Switch to Tatar', 'Рус теленә күчү')}
           >
             <img
               src={globeIcon}
@@ -81,7 +84,7 @@ export function MallMapHeader({
               aria-hidden="true"
               draggable={false}
             />
-            <span className={styles.langLabel}>{lang === 'ru' ? 'РУС' : 'ENG'}</span>
+            <span className={styles.langLabel}>{tr(lang, 'РУС', 'ENG', 'ТАТ')}</span>
           </button>
         </div>
       </div>
@@ -91,7 +94,7 @@ export function MallMapHeader({
             className={styles.mobileSearchButton}
             type="button"
             onClick={onOpenSearch}
-            aria-label={lang === 'ru' ? 'Поиск и категории' : 'Search and categories'}
+            aria-label={tr(lang, 'Поиск и категории', 'Search and categories', 'Эзләү һәм бүлекләр')}
           >
             <Search size={19} strokeWidth={2.4} aria-hidden="true" />
           </button>
@@ -99,8 +102,8 @@ export function MallMapHeader({
         <button
           className={styles.mobileLangButton}
           type="button"
-          onClick={() => onLangChange(lang === 'en' ? 'ru' : 'en')}
-          aria-label={lang === 'ru' ? 'Переключить на английский' : 'Switch to Russian'}
+          onClick={() => onLangChange(nextLang(lang))}
+          aria-label={tr(lang, 'Переключить на английский', 'Switch to Tatar', 'Рус теленә күчү')}
         >
           <img
             src={globeIcon}
@@ -109,7 +112,7 @@ export function MallMapHeader({
             aria-hidden="true"
             draggable={false}
           />
-          <span className={styles.mobileLangButtonLabel}>{lang === 'ru' ? 'РУС' : 'ENG'}</span>
+          <span className={styles.mobileLangButtonLabel}>{tr(lang, 'РУС', 'ENG', 'ТАТ')}</span>
         </button>
       </div>
     </header>
@@ -162,11 +165,11 @@ export function ZoomControls({
       <button
         type="button"
         className={`${styles.qrBtn} ${qrStyles.button}`}
-        aria-label={lang === 'en' ? 'Map to go' : 'Карта с собой'}
+        aria-label={tr(lang, 'Карта с собой', 'Map to go', 'Картаны үзең белән ал')}
         onClick={onShare}
         disabled={shareLoading || !hasRoute}
       >
-        <span className={qrStyles.label}>{lang === 'en' ? 'Map to go' : 'Карта с собой'}</span>
+        <span className={qrStyles.label}>{tr(lang, 'Карта с собой', 'Map to go', 'Картаны үзең белән ал')}</span>
         <span className={qrStyles.icon} aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="currentColor">
             <path fillRule="evenodd" d="M2 2h7v7H2V2zm2 2v3h3V4H4zm11-2h7v7h-7V2zm2 2v3h3V4h-3zM2 15h7v7H2v-7zm2 2v3h3v-3H4z" />
@@ -174,12 +177,12 @@ export function ZoomControls({
           </svg>
         </span>
       </button>
-      <button type="button" className={styles.zoomBtn} aria-label="Уменьшить" onClick={onZoomOut}>
+      <button type="button" className={styles.zoomBtn} aria-label={tr(lang, 'Уменьшить', 'Zoom out', 'Кечерәйтү')} onClick={onZoomOut}>
         <svg viewBox="0 0 24 24" fill="none">
           <path d="M5 12h14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
         </svg>
       </button>
-      <button type="button" className={styles.zoomBtn} aria-label="Увеличить" onClick={onZoomIn}>
+      <button type="button" className={styles.zoomBtn} aria-label={tr(lang, 'Увеличить', 'Zoom in', 'Зурайту')} onClick={onZoomIn}>
         <svg viewBox="0 0 24 24" fill="none">
           <path
             d="M12 5v14M5 12h14"

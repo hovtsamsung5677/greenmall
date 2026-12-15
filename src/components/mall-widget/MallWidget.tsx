@@ -1,3 +1,4 @@
+import { type Lang, placeName, tr } from '@utils/lang';
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Category, SubcategoryItem } from "./types";
 import { matchesStore } from '@utils/storeSearch';
@@ -18,44 +19,44 @@ function firstLetter(name: string): string {
   return trimmed ? Array.from(trimmed)[0].toUpperCase() : '?';
 }
 
-const CATEGORY_TRANSLATIONS: Record<string, Record<'ru' | 'en', string>> = {
-  clothing: { ru: 'Одежда', en: 'Clothing' },
-  shoes: { ru: 'Обувь', en: 'Shoes' },
-  electronics: { ru: 'Техника', en: 'Electronics' },
-  'beauty-and-health': { ru: 'Красота и здоровье', en: 'Beauty & Health' },
-  sport: { ru: 'Спорт', en: 'Sport' },
-  'home-goods': { ru: 'Товары для дома', en: 'Home Goods' },
-  'cafes-and-restaurants': { ru: 'Кафе и рестораны', en: 'Cafes & Restaurants' },
-  groceries: { ru: 'Продукты', en: 'Groceries' },
-  'kids-goods': { ru: 'Детские товары', en: 'Kids Goods' },
-  entertainment: { ru: 'Развлечения', en: 'Entertainment' },
-  services: { ru: 'Услуги', en: 'Services' },
-  infrastructure: { ru: 'Инфраструктура', en: 'Infrastructure' },
-  atms: { ru: 'Банкоматы', en: 'ATMs' },
-  toilets: { ru: 'Туалеты', en: 'Toilets' },
-  parking: { ru: 'Парковка', en: 'Parking' },
+const CATEGORY_TRANSLATIONS: Record<string, Record<Lang, string>> = {
+  clothing: { ru: 'Одежда', en: 'Clothing', tt: 'Кием' },
+  shoes: { ru: 'Обувь', en: 'Shoes', tt: 'Аяк киеме' },
+  electronics: { ru: 'Техника', en: 'Electronics', tt: 'Техника' },
+  'beauty-and-health': { ru: 'Красота и здоровье', en: 'Beauty & Health', tt: 'Матурлык һәм сәламәтлек' },
+  sport: { ru: 'Спорт', en: 'Sport', tt: 'Спорт' },
+  'home-goods': { ru: 'Товары для дома', en: 'Home Goods', tt: 'Өй өчен товарлар' },
+  'cafes-and-restaurants': { ru: 'Кафе и рестораны', en: 'Cafes & Restaurants', tt: 'Кафе һәм рестораннар' },
+  groceries: { ru: 'Продукты', en: 'Groceries', tt: 'Азык-төлек' },
+  'kids-goods': { ru: 'Детские товары', en: 'Kids Goods', tt: 'Балалар товарлары' },
+  entertainment: { ru: 'Развлечения', en: 'Entertainment', tt: 'Күңел ачу' },
+  services: { ru: 'Услуги', en: 'Services', tt: 'Хезмәтләр' },
+  infrastructure: { ru: 'Инфраструктура', en: 'Infrastructure', tt: 'Инфраструктура' },
+  atms: { ru: 'Банкоматы', en: 'ATMs', tt: 'Банкоматлар' },
+  toilets: { ru: 'Туалеты', en: 'Toilets', tt: 'Бәдрәфләр' },
+  parking: { ru: 'Парковка', en: 'Parking', tt: 'Машина кую урыны' },
 };
 
-const STORE_TRANSLATIONS: Record<string, Record<'ru' | 'en', string>> = {
-  sportmaster: { ru: 'Спортмастер', en: 'Sportmaster' },
-  technopark: { ru: 'Технопарк', en: 'Technopark' },
-  'green-coffee': { ru: 'Кофейня GREEN', en: 'GREEN Coffee' },
+const STORE_TRANSLATIONS: Record<string, Record<Lang, string>> = {
+  sportmaster: { ru: 'Спортмастер', en: 'Sportmaster', tt: 'Спортмастер' },
+  technopark: { ru: 'Технопарк', en: 'Technopark', tt: 'Технопарк' },
+  'green-coffee': { ru: 'Кофейня GREEN', en: 'GREEN Coffee', tt: 'GREEN кофеханәсе' },
 };
 
 type Screen = "categories" | "detail" | "store-detail";
 
-function translateCategory(slug: string, fallbackName: string, lang: 'ru' | 'en'): string {
+function translateCategory(slug: string, fallbackName: string, lang: Lang): string {
   return CATEGORY_TRANSLATIONS[slug]?.[lang] ?? CATEGORY_TRANSLATIONS[slug]?.ru ?? fallbackName;
 }
 
-function translateStore(slug: string, fallbackName: string, lang: 'ru' | 'en'): string {
-  return STORE_TRANSLATIONS[slug]?.[lang] ?? STORE_TRANSLATIONS[slug]?.ru ?? fallbackName;
+function translateStore(slug: string, fallbackName: string, lang: Lang): string {
+  return STORE_TRANSLATIONS[slug]?.[lang] ?? STORE_TRANSLATIONS[slug]?.ru ?? placeName(fallbackName, lang);
 }
 
 export interface MallWidgetProps {
   open?: boolean;
   categories?: Category[];
-  lang?: 'ru' | 'en';
+  lang?: Lang;
   refreshKey?: number;
   storeCardRequest?: { store: ApiStore } | null;
   onSelectItem?: (category: Category, floor: number, item: SubcategoryItem) => void;
@@ -183,7 +184,7 @@ export default function MallWidget({
               .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
               .map((store) => ({
                 name: category.slug === 'infrastructure' || category.slug === 'toilets'
-                  ? `${translateStore(store.slug, store.name, lang)} · ${store.floor?.number ?? '—'} ${lang === 'ru' ? 'этаж' : 'floor'}`
+                  ? `${translateStore(store.slug, store.name, lang)} · ${store.floor?.number ?? '—'} ${tr(lang, 'этаж', 'floor', 'кат')}`
                   : translateStore(store.slug, store.name, lang),
                 count: 1,
                 storeId: store.id,
@@ -195,7 +196,7 @@ export default function MallWidget({
         if (storesWithoutCategory.length > 0) {
           const uncategorized: Category = {
             id: '__uncategorized',
-            title: lang === 'ru' ? 'Другое' : 'Other',
+            title: tr(lang, 'Другое', 'Other', 'Башка'),
             icon: 'infrastructure',
             items: [...storesWithoutCategory]
               .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
@@ -296,13 +297,17 @@ export default function MallWidget({
     return cat.id;
   }
 
-  const items: SubcategoryItem[] = currentCategory?.items ?? [];
+  const items: SubcategoryItem[] = categories.find(cat => cat.id === currentCategory?.id)?.items ?? [];
+  const searchResults = useMemo(() => search.trim() ? [...storesById.values()]
+    .filter(store => matchesStore(store, search) || (lang === 'tt' &&
+      placeName(store.name, lang).toLowerCase().includes(search.trim().toLowerCase())))
+    .sort((a, b) => a.name.localeCompare(b.name, lang)) : [], [storesById, search, lang]);
   const isLoading = loading && categories.length === 0;
 
   function formatWorkingHours(workingHours: Record<string, unknown> | null): { days: string; time: string } {
     if (!workingHours || typeof workingHours !== 'object') return { days: '', time: '' };
     const days = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-    const dayNamesRu: Record<string, string> = { mon: 'Пн', tue: 'Вт', wed: 'Ср', thu: 'Чт', fri: 'Пт', sat: 'Сб', sun: 'Вс' };
+    const dayNamesRu: Record<string, string> = lang === 'tt' ? { mon: 'Дүш', tue: 'Сиш', wed: 'Чәр', thu: 'Пән', fri: 'Җом', sat: 'Шим', sun: 'Якш' } : { mon: 'Пн', tue: 'Вт', wed: 'Ср', thu: 'Чт', fri: 'Пт', sat: 'Сб', sun: 'Вс' };
 
     let firstDay = '';
     let lastDay = '';
@@ -346,13 +351,13 @@ export default function MallWidget({
               </svg>
                <input type="search" value={search} onFocus={onExpand}
                  onChange={(event) => setSearch(event.target.value)}
-                 aria-label={lang === 'ru' ? 'Поиск магазина' : 'Search stores'}
-                 placeholder={lang === 'ru' ? 'Название или синоним магазина' : 'Store name or keyword'}
+                 aria-label={tr(lang, 'Поиск магазина', 'Search stores', 'Кибет эзләү')}
+                 placeholder={tr(lang, 'Название или синоним магазина', 'Store name or keyword', 'Исем яки синоним')}
                  style={{width:'100%',minWidth:0,border:0,background:'transparent',font:'inherit',color:'inherit'}} />
             </div>
              <button
                className={`${styles.collapseBtn} ${open ? styles.collapseBtnOpen : ""}`}
-               aria-label={lang === 'ru' ? (open ? 'Свернуть' : 'Открыть') : (open ? 'Collapse' : 'Open')}
+               aria-label={open ? tr(lang, 'Свернуть', 'Collapse', 'Ябу') : tr(lang, 'Открыть', 'Open', 'Ачу')}
                onClick={open ? onCollapse : onExpand}
              >
                <ChevronUpIcon />
@@ -361,26 +366,26 @@ export default function MallWidget({
          ) : screen === "store-detail" && selectedStore ? (
           <>
               <div className={styles.searchPill}>
-                <button className={styles.iconBtn} aria-label={lang === 'ru' ? 'Назад' : 'Back'} onClick={goBackToCategory}>
+                <button className={styles.iconBtn} aria-label={tr(lang, 'Назад', 'Back', 'Артка')} onClick={goBackToCategory}>
                   <BackIcon />
                 </button>
-                <span className={styles.title}>{selectedStore.name}</span>
+                <span className={styles.title}>{placeName(selectedStore.name, lang)}</span>
               </div>
-              <button className={styles.collapseBtn} aria-label={lang === 'ru' ? 'К каталогу' : 'Back to catalog'} onClick={closeDetail}>
+              <button className={styles.collapseBtn} aria-label={tr(lang, 'К каталогу', 'Back to catalog', 'Каталогка')} onClick={closeDetail}>
                 <ChevronUpIcon />
              </button>
           </>
           ) : (
            <>
               <div className={`${styles.searchPill} ${styles.mainSearchPill}`}>
-                <button className={styles.iconBtn} aria-label={lang === 'ru' ? 'Назад' : 'Back'} onClick={closeDetail}>
+                <button className={styles.iconBtn} aria-label={tr(lang, 'Назад', 'Back', 'Артка')} onClick={closeDetail}>
                   <BackIcon />
                 </button>
-                <span className={styles.searchPlaceholder}>{currentCategory?.title ?? (lang === 'ru' ? 'Куда отправимся?' : 'Where to?')}</span>
+                <span className={styles.searchPlaceholder}>{categories.find(cat => cat.id === currentCategory?.id)?.title ?? (tr(lang, 'Куда отправимся?', 'Where to?', 'Кая барабыз?'))}</span>
               </div>
               <button
                 className={`${styles.collapseBtn} ${open ? styles.collapseBtnOpen : ""}`}
-                aria-label={lang === 'ru' ? (open ? 'Свернуть' : 'Открыть') : (open ? 'Collapse' : 'Open')}
+                aria-label={open ? tr(lang, 'Свернуть', 'Collapse', 'Ябу') : tr(lang, 'Открыть', 'Open', 'Ачу')}
                 onClick={open ? onCollapse : onExpand}
               >
                 <ChevronUpIcon />
@@ -407,28 +412,26 @@ export default function MallWidget({
           ) : screen === "categories" && search.trim() ? (
             <div className={styles.content}>
               <div className={styles.grid}>
-                {[...storesById.values()]
-                  .filter(store => matchesStore(store, search))
-                  .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+                {searchResults
                   .map(store => (
                     <button key={store.id} className={styles.catCard} onClick={() => openStore(store)}>
-                      <span>{store.name}</span><small>{lang === 'ru' ? 'Этаж' : 'Floor'} {store.floor?.number}</small>
+                      <span>{placeName(store.name, lang)}</span><small>{tr(lang, 'Этаж', 'Floor', 'Кат')} {store.floor?.number}</small>
                     </button>
                   ))}
               </div>
-              {![...storesById.values()].some(store => matchesStore(store, search)) && <p role="status">{lang === 'ru' ? 'Магазины не найдены. Попробуйте другое название.' : 'No stores found. Try another name.'}</p>}
+              {!searchResults.length && <p role="status">{tr(lang, 'Магазины не найдены. Попробуйте другое название.', 'No stores found. Try another name.', 'Кибетләр табылмады. Башка исем кертегез.')}</p>}
             </div>
           ) : screen === "categories" ? (
             <div className={styles.content}>
                 {loadError ? (
                   <div className={styles.emptyState}>
-                    <p>{lang === 'ru' ? 'Не удалось загрузить категории' : 'Failed to load categories'}</p>
+                    <p>{tr(lang, 'Не удалось загрузить категории', 'Failed to load categories', 'Бүлекләрне йөкләп булмады')}</p>
                     <button
                       type="button"
                       className={styles.retryBtn}
                       onClick={() => loadDataRef.current()}
                     >
-                      {lang === 'ru' ? 'Повторить' : 'Retry'}
+                      {tr(lang, 'Повторить', 'Retry', 'Кабатлау')}
                     </button>
                   </div>
                 ) : null}
@@ -463,10 +466,10 @@ export default function MallWidget({
               <div className={styles.storeCard}>
                 {selectedStore.coverAsset ? (
                   <div className={styles.storeCover}>
-                    <img src={resolveAssetUrl(selectedStore.coverAsset?.url)} alt={selectedStore.name} />
+                    <img src={resolveAssetUrl(selectedStore.coverAsset?.url)} alt={placeName(selectedStore.name, lang)} />
                     {selectedStore.logoAsset ? (
                       <div className={styles.storeLogo}>
-                        <img src={resolveAssetUrl(selectedStore.logoAsset.url)} alt={selectedStore.name} />
+                        <img src={resolveAssetUrl(selectedStore.logoAsset.url)} alt={placeName(selectedStore.name, lang)} />
                       </div>
                     ) : null}
                   </div>
@@ -474,7 +477,7 @@ export default function MallWidget({
                 <div className={styles.storeBody}>
                   <div className={styles.storeTopRow}>
                     {selectedStore.category ? (
-                      <span className={styles.storeCategory}>{selectedStore.category.name}</span>
+                      <span className={styles.storeCategory}>{translateCategory(selectedStore.category.slug, selectedStore.category.name, lang)}</span>
                     ) : null}
                     {(() => {
                       const wh = formatWorkingHours(selectedStore.workingHours);
@@ -486,12 +489,12 @@ export default function MallWidget({
                       ) : null;
                     })()}
                   </div>
-                  <h3 className={styles.storeName}>{selectedStore.name}</h3>
+                  <h3 className={styles.storeName}>{placeName(selectedStore.name, lang)}</h3>
                   {selectedStore.description ? (
                     <p className={styles.storeDescription}>{selectedStore.description}</p>
                   ) : null}
                   {selectedStore.floor ? (
-                    <p className={styles.storeFloor}>{selectedStore.floor.number} {lang === 'ru' ? 'этаж' : 'floor'}</p>
+                    <p className={styles.storeFloor}>{selectedStore.floor.number} {tr(lang, 'этаж', 'floor', 'кат')}</p>
                   ) : null}
                   {storePromotions.length > 0 ? (
                     <div className={styles.storePromotions}>
@@ -538,7 +541,7 @@ export default function MallWidget({
                       }}
                     >
                       <span aria-hidden="true">360°</span>
-                      {lang === 'ru' ? '3D-панорама' : '3D panorama'}
+                      {tr(lang, '3D-панорама', '3D panorama', '3D-панорама')}
                     </button>
                   ) : null}
                   <button
@@ -548,14 +551,14 @@ export default function MallWidget({
                       if (selectedStore) onPickStore?.(selectedStore);
                     }}
                   >
-                    {lang === 'ru' ? 'Построить маршрут' : 'Build route'}
+                    {tr(lang, 'Построить маршрут', 'Build route', 'Маршрут төзү')}
                   </button>
                 </div>
               </div>
               {selectedStore.panoramaAsset?.url ? (
                 <StorePanoramaModal
                   open={panoramaOpen}
-                  title={selectedStore.name}
+                  title={placeName(selectedStore.name, lang)}
                   imageUrl={resolveAssetUrl(selectedStore.panoramaAsset.url)}
                   onClose={() => {
                     setPanoramaOpen(false);
@@ -569,7 +572,7 @@ export default function MallWidget({
             <div className={styles.content}>
               <div className={styles.subcatList}>
                 {items.length === 0 ? (
-                  <div className={styles.emptyState}>{lang === 'ru' ? 'В этой категории пока ничего нет' : 'Nothing here yet'}</div>
+                  <div className={styles.emptyState}>{tr(lang, 'В этой категории пока ничего нет', 'Nothing here yet', 'Бу бүлектә әлегә берни дә юк')}</div>
                 ) : (
                   items.map((item) => (
                     <button

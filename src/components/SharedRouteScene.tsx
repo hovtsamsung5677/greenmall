@@ -1,3 +1,4 @@
+import { loadLang, tr } from '@utils/lang';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import { Plane, Raycaster, Vector2, Vector3 } from 'three';
@@ -39,7 +40,7 @@ function ModelError() {
   return (
     <div className={styles.modelPlaceholder} style={{ backgroundColor: '#ffcccc' }}>
       <span className={styles.modelPlaceholderLabel}>
-        Ошибка загрузки 3D-модели
+        {tr(loadLang(), 'Ошибка загрузки 3D-модели', 'Failed to load 3D model', '3D-модельне йөкләп булмады')}
       </span>
     </div>
   );
@@ -326,12 +327,12 @@ export default function SharedRouteScene({
       {floorsError ? (
         <div className={styles.errorOverlay}>
           <p>{floorsError}</p>
-          <button type="button" className={styles.retryBtn} onClick={() => retry()}>Повторить</button>
+          <button type="button" className={styles.retryBtn} onClick={() => retry()}>{tr(loadLang(), 'Повторить', 'Retry', 'Кабатлау')}</button>
         </div>
       ) : sceneError ? (
         <div className={styles.errorOverlay}>
           <p>{sceneError}</p>
-          <button type="button" className={styles.retryBtn} onClick={() => retry()}>Повторить</button>
+          <button type="button" className={styles.retryBtn} onClick={() => retry()}>{tr(loadLang(), 'Повторить', 'Retry', 'Кабатлау')}</button>
         </div>
       ) : !modelUrl ? (
         <div
@@ -339,7 +340,7 @@ export default function SharedRouteScene({
           style={{ backgroundColor: FLOOR_PLACEHOLDER_COLOR[activeFloor] }}
         >
           <span className={styles.modelPlaceholderLabel}>
-            {loading ? 'Загрузка...' : `3D-модель · этаж ${activeFloor}`}
+            {loading ? tr(loadLang(), 'Загрузка...', 'Loading…', 'Йөкләнә…') : loadLang() === 'tt' ? `3D-модель · ${activeFloor} кат` : `3D-модель · этаж ${activeFloor}`}
           </span>
         </div>
       ) : gltfLoading || isSceneLoading || !gltf ? (
@@ -348,7 +349,7 @@ export default function SharedRouteScene({
           style={{ backgroundColor: FLOOR_PLACEHOLDER_COLOR[activeFloor] }}
         >
           <span className={styles.modelPlaceholderLabel}>
-            Загрузка 3D-модели...
+            {tr(loadLang(), 'Загрузка 3D-модели...', 'Loading 3D model…', '3D-модель йөкләнә…')}
           </span>
         </div>
       ) : gltfError ? (
@@ -405,12 +406,12 @@ export default function SharedRouteScene({
           ))}
         </div>
         <div className={styles.zoomControls}>
-          <button type="button" className={styles.zoomBtn} aria-label="Уменьшить" onClick={() => handleZoom(1 / 1.2)}>
+          <button type="button" className={styles.zoomBtn} aria-label={tr(loadLang(), 'Уменьшить', 'Zoom out', 'Кечерәйтү')} onClick={() => handleZoom(1 / 1.2)}>
             <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M5 12h14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
             </svg>
           </button>
-          <button type="button" className={styles.zoomBtn} aria-label="Увеличить" onClick={() => handleZoom(1.2)}>
+          <button type="button" className={styles.zoomBtn} aria-label={tr(loadLang(), 'Увеличить', 'Zoom in', 'Зурайту')} onClick={() => handleZoom(1.2)}>
             <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M5 12h14M12 5v14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
             </svg>

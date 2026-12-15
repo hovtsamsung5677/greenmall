@@ -1,3 +1,4 @@
+import { type Lang, placeName, tr } from '@utils/lang';
 // @refresh reset
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -66,10 +67,10 @@ const FLOOR_GAP_RATIO = 0.7;
 // анимации камеры сверху→сбоке→сверху, и для таймаута страховки.
 const TRANSFER_DURATION = 5.0;
 
-const TRANSFER_TYPE_LABELS: Record<string, { ru: string; en: string }> = {
-  ELEVATOR: { ru: 'Подъём на лифте', en: 'Elevator' },
-  ESCALATOR: { ru: 'Подъём по эскалатору', en: 'Escalator' },
-  STAIRS: { ru: 'Подъём по лестнице', en: 'Stairs' },
+const TRANSFER_TYPE_LABELS: Record<string, { ru: string; en: string; tt: string }> = {
+  ELEVATOR: { ru: 'Подъём на лифте', en: 'Elevator', tt: 'Лифт' },
+  ESCALATOR: { ru: 'Подъём по эскалатору', en: 'Escalator', tt: 'Эскалатор' },
+  STAIRS: { ru: 'Подъём по лестнице', en: 'Stairs', tt: 'Баскыч' },
 };
 
 // Включите для диагностики: покажет оси X/Y/Z в начале координат.
@@ -102,8 +103,9 @@ export default function MallMap({
     return () => clearInterval(timer);
   }, []);
 
-  const [lang, setLang] = useState<'ru' | 'en'>(() => loadLang());
-  const changeLang = useCallback((next: 'ru' | 'en') => {
+  const [lang, setLang] = useState<Lang>(() => loadLang());
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  const changeLang = useCallback((next: Lang) => {
     setLang(next);
     saveLang(next);
   }, []);
@@ -222,6 +224,9 @@ export default function MallMap({
   } = useMallMapData(floors, activeFloor, scene?.stores);
 
   // Стойки/инфо-стойки этажа — показываем map-pin маркером на карте.
+  const displayStores = useMemo(() => lang === 'tt'
+    ? allStores.map(store => ({ ...store, name: placeName(store.name, lang) }))
+    : allStores, [allStores, lang]);
   const panelMarkers = useMemo(
     () => routeNodes.filter((n) => n.type === 'PANEL' || n.type === 'INFO_DESK'),
     [routeNodes],
@@ -413,7 +418,7 @@ export default function MallMap({
     if (!floors.length) return;
     const firstFloor = floors.find((floor) => floor.number === 1);
     if (!firstFloor) {
-      setRouteError(lang === 'en' ? 'First floor not found' : 'Первый этаж не найден');
+      setRouteError(tr(lang, 'Первый этаж не найден', 'First floor not found', 'Беренче кат табылмады'));
       return;
     }
 
@@ -432,9 +437,7 @@ export default function MallMap({
       const startNode = findRouteStartNode(firstFloorNodes, firstFloorEdges);
       if (!startNode) {
         throw new Error(
-          lang === 'en'
-            ? 'Start panel not found on the first floor'
-            : 'Не найдена стартовая панель на первом этаже',
+          tr(lang, 'Не найдена стартовая панель на первом этаже', 'Start panel not found on the first floor', 'Беренче каттагы башлангыч терминал табылмады'),
         );
       }
 
@@ -472,7 +475,7 @@ export default function MallMap({
     } catch (err) {
       console.log('[MallMap] buildRouteToStore failed', err);
       setActiveRoute(null);
-      setRouteError(err instanceof Error ? err.message : (lang === 'en' ? 'Failed to build route' : 'Не удалось построить маршрут'));
+      setRouteError(lang !== 'tt' && err instanceof Error ? err.message : (tr(lang, 'Не удалось построить маршрут', 'Failed to build route', 'Маршрут төзеп булмады')));
     } finally {
       setRouteLoading(false);
      }
@@ -484,7 +487,7 @@ export default function MallMap({
     const fromStoreId = routeBetweenFromStoreId;
     const toStoreId = routeBetweenToStoreId;
     if (!fromStoreId || !toStoreId || fromStoreId === toStoreId) {
-      setRouteBetweenError(lang === 'en' ? 'Select both stores' : 'Выберите оба магазина');
+      setRouteBetweenError(tr(lang, 'Выберите оба магазина', 'Select both stores', 'Ике кибетне дә сайлагыз'));
       return;
     }
     setRouteBetweenError(null);
@@ -499,7 +502,7 @@ export default function MallMap({
       );
       if (!endpoints) {
         setRouteBetweenError(
-          lang === 'en' ? 'Store route points not found' : 'Маршрутные точки магазинов не найдены',
+          tr(lang, 'Маршрутные точки магазинов не найдены', 'Store route points not found', 'Кибетләрнең маршрут нокталары табылмады'),
         );
         return;
       }
@@ -537,7 +540,7 @@ export default function MallMap({
       setRouteBetweenToStoreId(null);
       setMobileRouteBuilderOpen(false);
     } catch (err) {
-      setRouteBetweenError(err instanceof Error ? err.message : (lang === 'en' ? 'Failed to build route' : 'Не удалось построить маршрут'));
+      setRouteBetweenError(lang !== 'tt' && err instanceof Error ? err.message : (tr(lang, 'Не удалось построить маршрут', 'Failed to build route', 'Маршрут төзеп булмады')));
       setActiveRoute(null);
     } finally {
       setRouteLoading(false);
@@ -569,7 +572,7 @@ export default function MallMap({
 
   async function handleShareRoute() {
     if (!activeRoute) {
-      setShareError('Сначала постройте маршрут');
+      setShareError(tr(lang, 'Сначала постройте маршрут', 'Build a route first', 'Башта маршрут төзегез'));
       return;
     }
     setShareLoading(true);
@@ -578,7 +581,7 @@ export default function MallMap({
       const { token } = await createSharedRoute(activeRoute);
       setShareToken(token);
     } catch (err) {
-      setShareError(err instanceof Error ? err.message : 'Не удалось создать QR-код');
+      setShareError(lang !== 'tt' && err instanceof Error ? err.message : tr(lang, 'Не удалось создать QR-код', 'Failed to generate QR code', 'QR-код төзеп булмады'));
       setShareToken(null);
     } finally {
       setShareLoading(false);
@@ -586,8 +589,8 @@ export default function MallMap({
   }
 
   const shareUrl = useMemo(
-    () => (shareToken ? buildShareUrl(shareToken) : ''),
-    [shareToken],
+    () => (shareToken ? buildShareUrl(shareToken).replace('/#/', lang === 'tt' ? '/?lang=tt#/' : '/#/') : ''),
+    [shareToken, lang],
   );
 
   // ---------- включение контролов после открытия ----------
@@ -667,7 +670,7 @@ export default function MallMap({
         className={styles.modelPlaceholder}
       >
         <span className={styles.modelPlaceholderLabel}>
-          {loading ? 'Загрузка...' : `3D-модель · этаж ${activeFloor}`}
+          {loading ? tr(lang, 'Загрузка...', 'Loading…', 'Йөкләнә…') : lang === 'tt' ? `3D-модель · ${activeFloor} кат` : `3D-модель · этаж ${activeFloor}`}
         </span>
       </div>
     );
@@ -679,7 +682,7 @@ export default function MallMap({
         className={styles.modelPlaceholder}
       >
         <span className={styles.modelPlaceholderLabel}>
-          {gltfLoading ? 'Загрузка модели…' : `3D-модель · этаж ${activeFloor}`}
+          {gltfLoading ? tr(lang, 'Загрузка модели…', 'Loading model…', 'Модель йөкләнә…') : lang === 'tt' ? `3D-модель · ${activeFloor} кат` : `3D-модель · этаж ${activeFloor}`}
         </span>
       </div>
     );
@@ -687,7 +690,7 @@ export default function MallMap({
     viewport = (
       <SceneErrorBoundary onError={() => setCanvasError(true)}>
         <SceneCanvas
-          stores={allStores}
+          stores={displayStores}
           selectedStoreId={storeCardRequest?.store.id}
           onStoreClick={store => {
             setStoreCardRequest({ store });
@@ -783,13 +786,13 @@ export default function MallMap({
         <div ref={viewportRef} className={styles.modelViewport}>
           {floorsError ? (
             <div className={styles.errorOverlay}>
-              <p>{floorsError}</p>
-              <button type="button" className={styles.retryBtn} onClick={retryFloors}>Повторить</button>
+              <p>{lang === 'tt' ? 'Катларны йөкләп булмады' : floorsError}</p>
+              <button type="button" className={styles.retryBtn} onClick={retryFloors}>{tr(lang, 'Повторить', 'Retry', 'Кабатлау')}</button>
             </div>
           ) : sceneError ? (
             <div className={styles.errorOverlay}>
-              <p>{sceneError}</p>
-              <button type="button" className={styles.retryBtn} onClick={retryScene}>Повторить</button>
+              <p>{lang === 'tt' ? 'Картаны йөкләп булмады' : sceneError}</p>
+              <button type="button" className={styles.retryBtn} onClick={retryScene}>{tr(lang, 'Повторить', 'Retry', 'Кабатлау')}</button>
             </div>
           ) : (
             viewport
@@ -800,17 +803,17 @@ export default function MallMap({
           {(routeLoading || routeError || activeRoute) ? (
             <div className={styles.routeStatus} data-snow-cap="status">
               {routeLoading ? (
-                <span>Построение маршрута…</span>
+                <span>{tr(lang, 'Построение маршрута…', 'Building route…', 'Маршрут төзелә…')}</span>
               ) : routeError ? (
                 <span className={styles.routeError}>{routeError}</span>
               ) : activeRoute ? (
                 <span>
-                  {lang === 'en'
+                  {lang === 'tt' ? `«${placeName(activeRoute.targetStore?.name ?? 'Кибет', lang)}» — маршрут: ` : lang === 'en'
                     ? `Route to “${activeRoute.targetStore?.name ?? 'store'}”: `
                     : `Маршрут до «${activeRoute.targetStore?.name ?? 'магазина'}»: `}
                   {formatRouteDistance(activeRoute.totalDistance, lang)} ·{' '}
                   {activeRoute.instructions.length}{' '}
-                  {lang === 'en' ? 'steps' : 'шагов'}
+                  {tr(lang, 'шагов', 'steps', 'адым')}
                 </span>
               ) : null}
             </div>
@@ -818,10 +821,8 @@ export default function MallMap({
 
           {showEvacuationHint && activeRoute?.evacuation?.route ? (
             <div className={styles.evacuationStatus} data-snow-cap="status">
-              {lang === 'en'
-                ? 'Nearest fire staircase: '
-                : 'Ближайшая пожарная лестница: '}
-              {activeRoute.evacuation.stair.name ?? (lang === 'en' ? 'fire staircase' : 'пожарная лестница')}{' '}
+              {tr(lang, 'Ближайшая пожарная лестница: ', 'Nearest fire staircase: ', 'Иң якын янгын баскычы: ')}
+              {placeName(activeRoute.evacuation.stair.name ?? (tr(lang, 'пожарная лестница', 'fire staircase', 'янгын баскычы')), lang)}{' '}
               · {formatRouteDistance(activeRoute.evacuation.route.totalDistance, lang)}
             </div>
           ) : null}
@@ -830,7 +831,7 @@ export default function MallMap({
             <div className={styles.transferOverlay}>
               <span className={styles.transferOverlayBadge} />
               <span className={styles.transferOverlayTitle}>
-                {lang === 'en'
+                {lang === 'tt' ? `${transferTarget} нче катка күчү` : lang === 'en'
                   ? `Floor ${transferTarget}`
                   : `Переход на ${transferTarget}-й этаж`}
               </span>
@@ -842,9 +843,7 @@ export default function MallMap({
                   const labels = type ? TRANSFER_TYPE_LABELS[type] : null;
                   return labels
                     ? labels[lang]
-                    : lang === 'en'
-                      ? 'Changing floors'
-                      : 'Смена этажа';
+                    : tr(lang, 'Смена этажа', 'Changing floors', 'Башка катка күчү');
                 })()}
               </span>
             </div>
@@ -856,9 +855,7 @@ export default function MallMap({
 
         {showMapHint && !activeRoute ? (
           <div className={styles.mapHint} role="status">
-            {lang === 'en'
-              ? 'Drag to rotate · Pinch or use +/− to zoom'
-              : 'Перетаскивайте — вращение · Жест или +/− — масштаб'}
+            {tr(lang, 'Перетаскивайте — вращение · Жест или +/− — масштаб', 'Drag to rotate · Pinch or use +/− to zoom', 'Сөйрәп борыгыз · Масштаб +/−')}
           </div>
         ) : null}
 
@@ -888,7 +885,7 @@ export default function MallMap({
       </div>
 
       <RouteBuilderWindow
-        stores={allStores}
+        stores={displayStores}
         fromStoreId={routeBetweenFromStoreId}
         toStoreId={routeBetweenToStoreId}
         error={routeBetweenError}

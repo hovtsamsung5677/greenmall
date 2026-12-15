@@ -1,3 +1,4 @@
+import { loadLang, tr } from '@utils/lang';
 import { useEffect, useState } from 'react';
 import { fetchStores } from '@api/categories';
 import { resolveAssetUrl } from '@api/fileAssets';
@@ -18,13 +19,13 @@ export default function PanoramaRoute({ storeId, onClose }: PanoramaRouteProps) 
     fetchStores(200, controller.signal)
       .then((stores) => {
         const found = stores.find((s) => s.id === storeId) ?? null;
-        if (!found) setError('Магазин не найден');
-        else if (!found.panoramaAsset?.url) setError('Панорама не загружена');
+        if (!found) setError(tr(loadLang(), 'Магазин не найден', 'Store not found', 'Кибет табылмады'));
+        else if (!found.panoramaAsset?.url) setError(tr(loadLang(), 'Панорама не загружена', 'Panorama unavailable', 'Панорама йөкләнмәгән'));
         else setStore(found);
       })
       .catch((err) => {
         if ((err as { name?: string }).name !== 'AbortError') {
-          setError('Не удалось загрузить панораму');
+          setError(tr(loadLang(), 'Не удалось загрузить панораму', 'Failed to load panorama', 'Панораманы йөкләп булмады'));
         }
       });
     return () => controller.abort();
@@ -35,7 +36,7 @@ export default function PanoramaRoute({ storeId, onClose }: PanoramaRouteProps) 
       <div style={{ position: 'fixed', inset: 0, display: 'grid', placeItems: 'center', background: '#111', color: '#fff', fontFamily: 'sans-serif' }}>
         <div style={{ textAlign: 'center' }}>
           <p>{error}</p>
-          <button onClick={onClose} style={{ marginTop: 16, padding: '10px 18px' }}>Назад</button>
+          <button onClick={onClose} style={{ marginTop: 16, padding: '10px 18px' }}>{tr(loadLang(), 'Назад', 'Back', 'Артка')}</button>
         </div>
       </div>
     );
@@ -44,7 +45,7 @@ export default function PanoramaRoute({ storeId, onClose }: PanoramaRouteProps) 
   if (!store?.panoramaAsset?.url) {
     return (
       <div style={{ position: 'fixed', inset: 0, display: 'grid', placeItems: 'center', background: '#111', color: '#fff', fontFamily: 'sans-serif' }}>
-        Загрузка панорамы…
+        {tr(loadLang(), 'Загрузка панорамы…', 'Loading panorama…', 'Панорама йөкләнә…')}
       </div>
     );
   }

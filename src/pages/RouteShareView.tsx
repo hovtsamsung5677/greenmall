@@ -1,3 +1,4 @@
+import { loadLang, placeName, tr } from '@utils/lang';
 import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getSharedRoute } from '@api/sharedRoutes';
@@ -10,6 +11,7 @@ import styles from '@styles/MallMap.module.css';
 import type { ApiRouteToStoreResponse } from '@api/types';
 
 export default function RouteShareView({ token }: { token: string }) {
+  const lang = loadLang();
   const { data: route, isLoading, error } = useQuery<ApiRouteToStoreResponse>({
     queryKey: queryKeys.sharedRoute(token),
     queryFn: () => getSharedRoute<ApiRouteToStoreResponse>(token),
@@ -31,7 +33,7 @@ export default function RouteShareView({ token }: { token: string }) {
     return (
       <div className={styles.page}>
         <div className={styles.modelPlaceholder} style={{ backgroundColor: '#9BA0AB' }}>
-          <span className={styles.modelPlaceholderLabel}>Загрузка маршрута…</span>
+          <span className={styles.modelPlaceholderLabel}>{tr(lang, 'Загрузка маршрута…', 'Loading route…', 'Маршрут йөкләнә…')}</span>
         </div>
       </div>
     );
@@ -41,7 +43,7 @@ export default function RouteShareView({ token }: { token: string }) {
     return (
       <div className={styles.page}>
         <div className={styles.modelPlaceholder} style={{ backgroundColor: '#ffcccc' }}>
-          <span className={styles.modelPlaceholderLabel}>{routeError}</span>
+          <span className={styles.modelPlaceholderLabel}>{lang === 'tt' ? 'Маршрутны йөкләп булмады' : routeError}</span>
         </div>
       </div>
     );
@@ -51,9 +53,9 @@ export default function RouteShareView({ token }: { token: string }) {
     <div className={styles.routeStatus}>
       <span>
         {route?.targetStore?.name
-          ? `Маршрут до «${route.targetStore.name}»`
-          : 'Маршрут'}:{' '}
-        {formatRouteDistance(route?.totalDistance, 'ru')} · {route?.instructions.length} шагов
+          ? lang === "tt" ? `«${placeName(route.targetStore.name, lang)}» — маршрут` : `Маршрут до «${route.targetStore.name}»`
+          : tr(lang, 'Маршрут', 'Route', 'Маршрут')}:{' '}
+        {formatRouteDistance(route?.totalDistance, lang)} · {route?.instructions.length} {tr(lang, "шагов", "steps", "адым")}
       </span>
     </div>
   ) : null;

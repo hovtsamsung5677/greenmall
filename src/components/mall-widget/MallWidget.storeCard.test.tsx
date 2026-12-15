@@ -65,8 +65,12 @@ describe('store marker card integration', () => {
       />,
     );
 
+    const onNavigation = vi.fn();
+    window.addEventListener('popstate', onNavigation, { once: true });
     fireEvent.click(await screen.findByRole('button', { name: '3D-панорама' }));
     expect(onPanoramaOpenChange).toHaveBeenCalledWith(true);
-    expect(screen.getByRole('dialog')).toHaveTextContent('Панорама Панорамный магазин');
+    expect(onNavigation).toHaveBeenCalledOnce();
+    expect(new URLSearchParams(location.search).get('mode')).toBe('panorama=panorama-store');
+    history.replaceState({}, '', '/');
   });
 });

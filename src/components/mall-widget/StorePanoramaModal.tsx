@@ -1,3 +1,4 @@
+import { loadLang, tr } from '@utils/lang';
 import { useEffect, useRef, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
@@ -89,17 +90,17 @@ export default function StorePanoramaModal({ open, title, imageUrl, onClose }: S
       className={styles.overlay}
       role="dialog"
       aria-modal="true"
-      aria-label={`Панорама магазина ${title}`}
+      aria-label={loadLang() === "tt" ? `${title} панорамасы` : `Панорама магазина ${title}`}
     >
       <div className={styles.header}>
         <div>
           <strong>{title}</strong>
-          <span>Потяните для обзора, колесо/пинч для приближения</span>
+          <span>{tr(loadLang(), 'Потяните для обзора, колесо/пинч для приближения', 'Drag to look around, scroll or pinch to zoom', 'Карау өчен сөйрәгез, якынайту өчен ике бармакны аерыгыз яки тычкан тәгәрмәчен әйләндерегез')}</span>
         </div>
       </div>
 
       {ready && !loadError ? (
-        <div className={styles.viewer} role="img" aria-label={`Панорамный обзор магазина ${title}`}>
+        <div className={styles.viewer} role="img" aria-label={loadLang() === "tt" ? `${title} панорамасы` : `Панорамный обзор магазина ${title}`}>
           <Canvas camera={{ fov: 75, near: 0.1, far: 2000, position: [0, 0, 0.1] }}>
             <PanoramaSphere texture={texture} />
             <FovZoom />
@@ -113,15 +114,15 @@ export default function StorePanoramaModal({ open, title, imageUrl, onClose }: S
         className={styles.closeButton}
         onPointerDown={(event) => event.stopPropagation()}
         onClick={onClose}
-        aria-label="Закрыть панораму"
+        aria-label={tr(loadLang(), 'Закрыть панораму', 'Close panorama', 'Панораманы ябу')}
       >
         ×
       </button>
 
       {loadError ? (
-        <div className={styles.loading}>Не удалось загрузить панораму</div>
+        <div className={styles.loading}>{tr(loadLang(), 'Не удалось загрузить панораму', 'Failed to load panorama', 'Панораманы йөкләп булмады')}</div>
       ) : !ready ? (
-        <div className={styles.loading}>Загрузка панорамы…</div>
+        <div className={styles.loading}>{tr(loadLang(), 'Загрузка панорамы…', 'Loading panorama…', 'Панорама йөкләнә…')}</div>
       ) : null}
     </div>
   );

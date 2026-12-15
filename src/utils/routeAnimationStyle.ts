@@ -8,11 +8,11 @@ export type RouteAnimationStyle = (typeof ROUTE_ANIMATION_STYLES)[number];
 
 export const ROUTE_ANIMATION_LABELS: Record<
   RouteAnimationStyle,
-  { ru: string; en: string }
+  { ru: string; en: string; tt: string }
 > = {
-  lights: { ru: 'Гирлянда', en: 'Festive lights' },
-  snowfall: { ru: 'Снегопад', en: 'Snowfall' },
-  'sleigh-trail': { ru: 'След саней', en: 'Sleigh trail' },
+  lights: { ru: 'Гирлянда', en: 'Festive lights', tt: 'Гирлянда' },
+  snowfall: { ru: 'Снегопад', en: 'Snowfall', tt: 'Кар яву' },
+  'sleigh-trail': { ru: 'След саней', en: 'Sleigh trail', tt: 'Чана эзе' },
 };
 
 const STORAGE_KEY = 'greenmall-route-animation-style';

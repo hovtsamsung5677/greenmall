@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import styles from '@styles/LoadingScreen.module.css';
-import { loadLang, type Lang } from '@utils/lang';
+import { loadLang, tr, weekdaysTT, monthsTT, type Lang } from '@utils/lang';
 
 import logoGreenMall from '@assets/icons/logo_greenmall.webp';
 import fingerIcon from '@assets/icons/finger_icon.webp';
@@ -30,9 +30,9 @@ function formatTime(date: Date): string {
   return `${hh}:${mm}`;
 }
 
-function formatDate(date: Date, lang: 'ru' | 'en'): string {
-  const weekdays = lang === 'ru' ? WEEKDAYS_RU : WEEKDAYS_EN;
-  const months = lang === 'ru' ? MONTHS_RU : MONTHS_EN;
+function formatDate(date: Date, lang: Lang): string {
+  const weekdays = lang === 'ru' ? WEEKDAYS_RU : lang === "tt" ? weekdaysTT : WEEKDAYS_EN;
+  const months = lang === 'ru' ? MONTHS_RU : lang === "tt" ? monthsTT : MONTHS_EN;
   const weekday = weekdays[date.getDay()];
   const day = date.getDate();
   const month = months[date.getMonth()];
@@ -94,10 +94,10 @@ export default function LoadingScreen({ onContinue }: LoadingScreenProps) {
           e.stopPropagation();
           onContinue?.();
         }}
-        aria-label={lang === 'ru' ? 'Открыть карту торгового центра' : 'Open the mall map'}
+        aria-label={tr(lang, 'Открыть карту торгового центра', 'Open the mall map', 'Сәүдә үзәге картасын ачу')}
       >
         <span className={styles.tapText}>
-          {lang === 'ru' ? 'Коснитесь' : 'Tap to continue'}
+          {tr(lang, 'Коснитесь', 'Tap to continue', 'Экранга кагылыгыз')}
         </span>
         <img src={fingerIcon} alt="" className={styles.fingerIcon} draggable={false} />
       </button>
