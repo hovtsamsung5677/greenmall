@@ -1,11 +1,20 @@
 import { publicApiGet } from './client';
 import type { ApiCategory, ApiStore } from './types';
 
-export function fetchCategories(signal?: AbortSignal): Promise<ApiCategory[]> {
-  return publicApiGet<ApiCategory[]>('/public/categories', signal);
+const BACKEND_MAX_PAGE_SIZE = 100;
+
+export async function fetchCategories(signal?: AbortSignal): Promise<ApiCategory[]> {
+  const categories: ApiCategory[] = [];
+  for (let page = 1; ; page++) {
+    const batch = await publicApiGet<ApiCategory[]>(
+      `/public/categories?limit=${BACKEND_MAX_PAGE_SIZE}&page=${page}`,
+      signal,
+    );
+    categories.push(...batch);
+    if (batch.length < BACKEND_MAX_PAGE_SIZE) return categories;
+  }
 }
 
-const BACKEND_MAX_PAGE_SIZE = 100;
 export const MAX_STORES = 200;
 
 export async function fetchStores(

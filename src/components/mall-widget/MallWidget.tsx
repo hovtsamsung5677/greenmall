@@ -174,12 +174,13 @@ export default function MallWidget({
           storesByIdMap.set(store.id, store);
         }
 
-        const mapped = apiCategories.map((category) => {
+        const mapped: Category[] = apiCategories.map((category) => {
           const categoryStores = storesByCategory.get(category.id) ?? [];
           return {
             id: category.id,
             title: translateCategory(category.slug, category.name, lang),
             icon: category.icon ?? category.slug,
+            iconKey: (category.icon && ICON_MAP[category.icon]) ? category.icon : category.slug,
             items: [...categoryStores]
               .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
               .map((store) => ({
@@ -450,7 +451,13 @@ export default function MallWidget({
                       onClick={() => openCategory(cat)}
                     >
                       {iconUrl ? (
-                        <img className={styles.catIcon} src={iconUrl} alt="" />
+                        <img className={styles.catIcon} src={iconUrl} alt=""
+                          onError={({ currentTarget }) => {
+                            if (iconEntry && currentTarget.getAttribute('src') !== iconEntry) {
+                              currentTarget.src = iconEntry;
+                            }
+                          }}
+                        />
                       ) : (
                         <div className={styles.catIconFallback}>{firstLetter(cat.title)}</div>
                       )}
