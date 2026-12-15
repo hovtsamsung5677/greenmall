@@ -1,10 +1,11 @@
+import { mapIconSize } from './mapIconSize';
 import { CATEGORY_ICONS } from '@utils/categoryIcons';
 import { useMemo, useRef } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { Vector3 } from 'three';
 import type { ApiStore } from '@api/types';
-import { boxesOverlap, labelCenter, projectedClearance, type LabelBox } from './firstFloorStoreLabels';
+import { boxesOverlap, labelCenter, type LabelBox } from './firstFloorStoreLabels';
 import { STORE_LABELS_BY_FLOOR } from './storeLabelPlacements';
 import { useInfrastructureIcons } from '@api/infrastructureIcons';
 import styles from '@styles/StoreLabelLayer.module.css';
@@ -23,11 +24,6 @@ function firstLetter(name: string): string {
   return trimmed ? Array.from(trimmed)[0].toUpperCase() : '?';
 }
 
-// Мировой размер, который должен занимать значок. Пересчитывается в пиксели
-// каждый кадр (как у иконок инфраструктуры), поэтому значок масштабируется с зумом.
-const MARKER_WORLD_SIZE = 20;
-const MIN_ICON_PX = 14;
-const MAX_ICON_PX = 26;
 const SELECTED_SCALE = 1.4;
 
 export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, selectedStoreId }: {
@@ -43,14 +39,14 @@ export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, select
     const placements = STORE_LABELS_BY_FLOOR[floor] ?? [];
     const bySlug = new Map<string, (typeof placements)[number]>();
     for (const p of placements) bySlug.set(p.slug, p);
-    const result: { store: ApiStore; center: { x: number; y: number }; interior: readonly [number, number, number, number]; compact: boolean; fixed: boolean }[] = [];
+    const result: { store: ApiStore; center: { x: number; y: number }; compact: boolean; fixed: boolean }[] = [];
     // 1) Магазины из хардкод-карты комнат (fallback-позиция).
     for (const placement of placements) {
       const store = stores.find(item => item.slug === placement.slug && item.floor?.number === floor && item.isActive && item.isVisible);
       if (!store) continue;
       const hasCoords = store.mapX != null && store.mapY != null;
       const center = hasCoords ? { x: store.mapX!, y: store.mapY! } : labelCenter(placement);
-      result.push({ store, center, interior: placement.interior, compact: placement.compact, fixed: hasCoords });
+      result.push({ store, center, compact: placement.compact, fixed: hasCoords });
     }
     // 2) Магазины с координатами из админки, которых нет в хардкоде.
     for (const store of stores) {
@@ -59,7 +55,7 @@ export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, select
       if (bySlug.has(store.slug)) continue;
       const x = store.mapX;
       const y = store.mapY;
-      result.push({ store, center: { x, y }, interior: [x - 18, y - 18, x + 18, y + 18], compact: true, fixed: true });
+      result.push({ store, center: { x, y }, compact: true, fixed: true });
     }
     return result.sort((a, b) => Number(b.store.id === selectedStoreId) - Number(a.store.id === selectedStoreId) ||
       Number(a.compact) - Number(b.compact));
@@ -71,27 +67,14 @@ export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, select
       const p = new Vector3(x - 450, elevation, y - 300).project(camera);
       return { x: (p.x + 1) * size.width / 2, y: (1 - p.y) * size.height / 2, z: p.z };
     };
+    const iconSize = mapIconSize(project);
     const visibleIcons: LabelBox[] = infrastructureIcons.map(point => {
       const p = project(point.x, point.y);
-      return { x: p.x, y: p.y, width: 28, height: 28 };
+      return { x: p.x, y: p.y, width: iconSize + 2, height: iconSize + 2 };
     });
     const projected = entries.map(entry => {
-      const { center, interior, compact, fixed } = entry;
+      const { center, fixed } = entry;
       const p = project(center.x, center.y);
-      const [l, t, r, b] = interior;
-      const radius = projectedClearance(p, [project(l, t), project(r, t), project(r, b), project(l, b)]);
-
-      // Вычисляем размер иконки в пикселях через проекцию мирового размера
-      // (как в InfrastructureLayer), чтобы иконки масштабировались при зуме.
-      const p2 = project(center.x + MARKER_WORLD_SIZE, center.y);
-      const rawPx = Math.abs(p2.x - p.x);
-      let iconSize = Math.max(MIN_ICON_PX, Math.min(MAX_ICON_PX, Math.round(rawPx)));
-
-      // Для компактных иконок немного уменьшаем
-      if (!fixed && compact) {
-        iconSize = Math.max(MIN_ICON_PX, Math.round(iconSize * 0.85));
-      }
-
       const selected = entry.store.id === selectedStoreId;
       const footprint = iconSize * (selected ? SELECTED_SCALE : 1);
       const box = { x: p.x, y: p.y, width: footprint, height: footprint };

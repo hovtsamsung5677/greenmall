@@ -239,9 +239,8 @@
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  height: 36px;
-  width: auto;
-  max-width: 54px;
+  height: 42px;
+  width: 42px;
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -297,8 +296,8 @@
 
   .catIcon {
     top: 38%;
-    height: 25px;
-    max-width: 42px;
+    height: 30px;
+    width: 30px;
   }
 
   .catCard span {
@@ -765,8 +764,8 @@
   }
 
   .catIcon {
-    height: calc(40px * var(--k));
-    max-width: calc(60px * var(--k));
+    height: calc(46px * var(--k));
+    width: calc(46px * var(--k));
   }
 
   .catCard span {

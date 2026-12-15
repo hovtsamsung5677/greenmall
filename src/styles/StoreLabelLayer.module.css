@@ -16,6 +16,7 @@
   font: 500 11px/14px system-ui, sans-serif;
   text-align: center;
 }
+.marker img { object-fit: contain; }
 .marker img, .neutral {
   display: block;
   box-sizing: border-box;
