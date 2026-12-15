@@ -97,7 +97,7 @@ export default function LoadingScreen({ onContinue }: LoadingScreenProps) {
         aria-label={tr(lang, 'Открыть карту торгового центра', 'Open the mall map', 'Сәүдә үзәге картасын ачу')}
       >
         <span className={styles.tapText}>
-          {tr(lang, 'Коснитесь', 'Tap to continue', 'Экранга кагылыгыз')}
+          {tr(lang, 'Коснитесь', 'Tap to continue', 'Экранга басыгыз')}
         </span>
         <img src={fingerIcon} alt="" className={styles.fingerIcon} draggable={false} />
       </button>
