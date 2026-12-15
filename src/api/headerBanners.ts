@@ -69,3 +69,7 @@ export async function updateHeaderBanner(
 export async function deleteHeaderBanner(id: string): Promise<HeaderBanner> {
   return apiDelete<HeaderBanner>(`/admin/header-banners/${id}`);
 }
+
+export function isBannerVideo(asset: { mimeType?: string | null; url: string }): boolean {
+  return asset.mimeType?.startsWith('video/') || /\.(mp4|webm|m4v)(?:[?#]|$)/i.test(asset.url);
+}

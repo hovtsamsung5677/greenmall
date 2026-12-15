@@ -1,3 +1,4 @@
+import { isBannerVideo } from '@api/headerBanners';
 import React, { useState } from 'react';
 import type { ApiStore, ApiFileAsset } from '@api/types';
 import Modal from '@components/admin/Modal';
@@ -149,11 +150,11 @@ export default function BannersTab({
     setUploading(true);
     setError(null);
     try {
-      const asset = await uploadFileAsset(file, 'IMAGE');
+      const asset = await uploadFileAsset(file, isBannerVideo({ mimeType: file.type, url: file.name }) ? 'VIDEO' : 'IMAGE');
       setBannerForm((prev) => ({ ...prev, assetId: asset.id }));
       setFileAssets((prev) => [asset, ...prev]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось загрузить изображение');
+      setError(err instanceof Error ? err.message : 'Не удалось загрузить файл');
     } finally {
       setUploading(false);
       if (e.target) {
@@ -265,11 +266,14 @@ export default function BannersTab({
       {activePreview && activePreview.asset ? (
         <section className={styles.panel}>
           <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-            <img
+            {isBannerVideo(activePreview.asset) ? (
+              <video src={resolveAssetUrl(activePreview.asset.url)} muted autoPlay playsInline loop
+                style={{ width: '100%', aspectRatio: '40/3', objectFit: 'cover', borderRadius: 8 }} />
+            ) : <img
               src={resolveAssetUrl(activePreview.asset.url)}
               alt={activePreview.title}
               style={{ maxHeight: 200, borderRadius: 12, objectFit: 'contain' }}
-            />
+            />}
           </div>
         </section>
       ) : null}
@@ -350,7 +354,7 @@ export default function BannersTab({
             />
           </label>
           <label className={styles.field}>
-            <span className={styles.label}>Изображение / GIF</span>
+            <span className={styles.label}>Изображение или видео</span>
             <select
               className={styles.input}
               value={bannerForm.assetId}
@@ -367,13 +371,13 @@ export default function BannersTab({
             </select>
             <input
               type="file"
-              accept="image/*,video/*"
+              accept="image/*,video/mp4,video/webm"
               onChange={handleFileUpload}
               disabled={uploading}
               style={{ marginTop: 8 }}
             />
             <span className={styles.hint}>
-              Рекомендуемый размер: 1200×400 px. Поддерживаются JPG, PNG, GIF, WEBP.
+              JPG, PNG, GIF, WEBP, MP4 или WebM. Для видео — 1920×144 px. Края могут обрезаться.
             </span>
           </label>
           <label className={styles.field}>
@@ -419,7 +423,10 @@ export default function BannersTab({
             <div className={styles.preview}>
               <div className={styles.storePreviewCard}>
                 <div className={styles.previewCover} style={{ aspectRatio: 'auto' }}>
-                  {previewAsset ? (
+                  {previewAsset && isBannerVideo(previewAsset) ? (
+                    <video src={resolveAssetUrl(previewAsset.url)} muted autoPlay playsInline loop
+                      style={{ width: '100%', aspectRatio: '40/3', objectFit: 'cover' }} />
+                  ) : previewAsset ? (
                     <img src={resolveAssetUrl(previewAsset.url)} alt={bannerForm.title || 'Banner preview'} />
                   ) : (
                     <div style={{ padding: 16, color: '#666' }}>Без изображения</div>
