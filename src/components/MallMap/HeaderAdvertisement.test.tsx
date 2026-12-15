@@ -25,3 +25,17 @@ it('prefers campaign media, then the demo video, then the static fallback', () =
   } }} />);
   expect(container.querySelector('img')?.src).toContain('/sale.jpg');
 });
+
+it('replaces a failed campaign image and removes its link', () => {
+  const banner = {title:'Campaign',linkUrl:'https://example.com',asset:{url:'/missing.png'}} as HeaderBanner;
+  const {container,rerender}=render(<HeaderAdvertisement banner={banner} />);
+  const initial=container.querySelector('img')!;
+  fireEvent.error(initial);
+  expect(container.querySelector('a')).toBeNull();
+  fireEvent.error(container.querySelector('video')!);
+  expect(container.querySelector('image')?.getAttribute('href')).toContain('greenmall-banner-wide');
+  expect(container.querySelector('svg')?.getAttribute('preserveAspectRatio')).toBe('xMidYMid meet');
+  rerender(<HeaderAdvertisement banner={{...banner,asset:{...banner.asset!,url:'/new.png'}}} />);
+  expect(container.querySelector('a')).not.toBeNull();
+  expect(container.querySelector('img')?.src).toContain('/new.png');
+});
