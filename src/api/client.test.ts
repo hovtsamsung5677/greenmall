@@ -49,6 +49,24 @@ describe('API error normalization', () => {
     expect(error.message).not.toContain('Prisma');
   });
 
+  it('translates known backend error messages into Russian', () => {
+    const error = toApiError({
+      isAxiosError: true,
+      response: { status: 404, data: { message: 'Store not found' } },
+    });
+
+    expect(error.message).toBe('Магазин не найден');
+  });
+
+  it('replaces unknown English backend messages with a safe Russian hint', () => {
+    const error = toApiError({
+      isAxiosError: true,
+      response: { status: 400, data: { message: 'Some internal validation failed' } },
+    });
+
+    expect(error.message).toBe('Проверьте введённые данные и повторите попытку.');
+  });
+
   it('returns a clear message for network failures', () => {
     const error = toApiError({ isAxiosError: true, request: {} });
 

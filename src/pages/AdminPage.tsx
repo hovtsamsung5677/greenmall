@@ -49,41 +49,55 @@ import type {
 } from '@api/types';
 import CategoriesTab, { emptyCategoryForm, type AdminCategoryForm } from '@components/admin/CategoriesTab';
 import StoresTab, {
-  emptyStoreForm,
+  createEmptyStoreForm,
   serializeWorkingHours,
+  WEEK_DAYS,
   type AdminStoreForm,
 } from '@components/admin/StoresTab';
 import TenantsTab, {
   emptyTenantForm,
   type AdminTenantForm,
 } from '@components/admin/TenantsTab';
-import BannersTab, { type BannersTabProps } from '@components/admin/BannersTab';
+import BannersTab from '@components/admin/BannersTab';
+import type { PromotionForm } from '@components/admin/PromotionsTab';
 import StatisticsTab from '@components/admin/StatisticsTab';
 import { AdminErrorBoundary } from '@components/admin/AdminErrorBoundary';
 import styles from '@styles/AdminPage.module.css';
 import { rankByTrigram } from '@utils/trigram';
+import {
+  focusFirstInvalidField,
+  isValidOptionalCtaUrl,
+  isValidOptionalEmail,
+  maxLengthError,
+  normalizeWebsite,
+  parseOptionalSortOrder,
+  parseSortOrderInput,
+  type FieldErrors,
+} from '@utils/adminValidation';
 
 const InfrastructureIconsTab = lazy(() => import('@components/admin/InfrastructureIconsTab'));
 const RouteAdminPanel = lazy(() => import('@components/route-editor/RouteAdminPanel'));
 const PromotionsTab = lazy(() => import('@components/admin/PromotionsTab'));
 const RouteSharePreview = lazy(() => import('./RouteSharePreview'));
 
-const emptyPromotionForm: CreatePromotionInput & { id?: string | null } = {
-  title: '',
-  slug: '',
-  description: '',
-  terms: '',
-  buttonText: '',
-  buttonUrl: '',
-  tenantId: null,
-  storeId: null,
-  imageAssetId: null,
-  startsAt: null,
-  endsAt: null,
-  isActive: true,
-  sortOrder: 0,
-  metadata: null,
-};
+function createEmptyPromotionForm(): PromotionForm {
+  return {
+    title: '',
+    slug: '',
+    description: '',
+    terms: '',
+    buttonText: '',
+    buttonUrl: '',
+    tenantId: null,
+    storeId: null,
+    imageAssetId: null,
+    startsAt: null,
+    endsAt: null,
+    isActive: true,
+    sortOrder: '0',
+    metadata: null,
+  };
+}
 
 type Tab = 'categories' | 'stores' | 'tenants' | 'routes' | 'icons' | 'banners' | 'statistics' | 'promotions';
 
@@ -130,6 +144,15 @@ export interface AdminPageProps {
 
 export default function AdminPage({ onClose }: AdminPageProps = {}) {
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [categoryErrors, setCategoryErrors] = useState<FieldErrors>({});
+  const [storeErrors, setStoreErrors] = useState<FieldErrors>({});
+  const [tenantErrors, setTenantErrors] = useState<FieldErrors>({});
+  const [promotionErrors, setPromotionErrors] = useState<FieldErrors>({});
+  const [categoryBaseline, setCategoryBaseline] = useState<string | null>(null);
+  const [storeBaseline, setStoreBaseline] = useState<string | null>(null);
+  const [tenantBaseline, setTenantBaseline] = useState<string | null>(null);
+  const [promotionBaseline, setPromotionBaseline] = useState<string | null>(null);
   const [adminPath, navigateAdmin] = useAdminPath();
   const tab: Tab = tabFromPath(adminPath) as Tab;
   const setTab = (next: Tab) => navigateAdmin(pathFromTab(next as AdminTab));
@@ -141,10 +164,10 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
   const [tenants, setTenants] = useState<ApiTenant[]>([]);
   const [fileAssets, setFileAssets] = useState<ApiFileAsset[]>([]);
   const [promotions, setPromotions] = useState<PromotionAdmin[]>([]);
-  const [promotionForm, setPromotionForm] = useState<CreatePromotionInput & { id?: string | null }>(emptyPromotionForm);
+  const [promotionForm, setPromotionForm] = useState<PromotionForm>(() => createEmptyPromotionForm());
   const [editingPromotionId, setEditingPromotionId] = useState<string | null>(null);
   const [categoryForm, setCategoryForm] = useState<AdminCategoryForm>(emptyCategoryForm);
-  const [storeForm, setStoreForm] = useState<AdminStoreForm>(emptyStoreForm);
+  const [storeForm, setStoreForm] = useState<AdminStoreForm>(() => createEmptyStoreForm());
   const [tenantForm, setTenantForm] = useState<AdminTenantForm>(emptyTenantForm);
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [editingStoreId, setEditingStoreId] = useState<string | null>(null);
@@ -190,7 +213,72 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
 
   React.useEffect(() => {
     setError(null);
+    setNotice(null);
   }, [tab]);
+
+  React.useEffect(() => {
+    if (editingCategoryId !== null) {
+      setCategoryBaseline(JSON.stringify(categoryForm));
+    } else {
+      setCategoryBaseline(null);
+    }
+    setCategoryErrors({});
+    // Снимок формы нужен только в момент открытия/смены редактируемой записи.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingCategoryId]);
+
+  React.useEffect(() => {
+    if (editingStoreId !== null) {
+      setStoreBaseline(JSON.stringify(storeForm));
+    } else {
+      setStoreBaseline(null);
+    }
+    setStoreErrors({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingStoreId]);
+
+  React.useEffect(() => {
+    if (editingTenantId !== null) {
+      setTenantBaseline(JSON.stringify(tenantForm));
+    } else {
+      setTenantBaseline(null);
+    }
+    setTenantErrors({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingTenantId]);
+
+  React.useEffect(() => {
+    if (editingPromotionId !== null) {
+      setPromotionBaseline(JSON.stringify(promotionForm));
+    } else {
+      setPromotionBaseline(null);
+    }
+    setPromotionErrors({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingPromotionId]);
+
+  React.useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const categoryDirty =
+    editingCategoryId !== null &&
+    categoryBaseline !== null &&
+    JSON.stringify(categoryForm) !== categoryBaseline;
+  const storeDirty =
+    editingStoreId !== null &&
+    storeBaseline !== null &&
+    JSON.stringify(storeForm) !== storeBaseline;
+  const tenantDirty =
+    editingTenantId !== null &&
+    tenantBaseline !== null &&
+    JSON.stringify(tenantForm) !== tenantBaseline;
+  const promotionDirty =
+    editingPromotionId !== null &&
+    promotionBaseline !== null &&
+    JSON.stringify(promotionForm) !== promotionBaseline;
 
   async function loadData() {
     try {
@@ -214,6 +302,12 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
   }
 
   function resetAdminData() {
+    setError(null);
+    setNotice(null);
+    setCategoryErrors({});
+    setStoreErrors({});
+    setTenantErrors({});
+    setPromotionErrors({});
     setCategories([]);
     setStores([]);
     setFloors([]);
@@ -225,16 +319,254 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     setEditingTenantId(null);
     setEditingPromotionId(null);
     setCategoryForm(emptyCategoryForm);
-    setStoreForm(emptyStoreForm);
+    setStoreForm(createEmptyStoreForm());
     setTenantForm(emptyTenantForm);
-    setPromotionForm(emptyPromotionForm);
+    setPromotionForm(createEmptyPromotionForm());
+  }
+
+  function validateCategoryForm(form: AdminCategoryForm): FieldErrors {
+    const errors: FieldErrors = {};
+    const name = form.name.trim();
+    if (!name) {
+      errors.name = 'Введите название категории';
+    } else {
+      const nameError = maxLengthError(name, 120, 'Название категории');
+      if (nameError) errors.name = nameError;
+    }
+    const slug = form.slug.trim();
+    const slugError = maxLengthError(slug, 160, 'Slug категории');
+    if (slugError) errors.slug = slugError;
+    const icon = form.icon.trim();
+    const iconError = maxLengthError(icon, 80, 'Иконка категории');
+    if (iconError) errors.icon = iconError;
+    if (parseSortOrderInput(form.sortOrder) === null) {
+      errors.sortOrder = 'Порядок категории должен быть целым числом от 0 до 1 000 000';
+    }
+    return errors;
+  }
+
+  function validateStoreForm(form: AdminStoreForm): FieldErrors {
+    const errors: FieldErrors = {};
+    const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+    const isCreate = !editingStoreId || editingStoreId === 'new';
+    const name = form.name.trim();
+    if (!name) {
+      errors.name = 'Введите название магазина';
+    } else {
+      const nameError = maxLengthError(name, 160, 'Название магазина');
+      if (nameError) errors.name = nameError;
+    }
+    const slug = form.slug.trim();
+    const slugError = maxLengthError(slug, 180, 'Slug магазина');
+    if (slugError) errors.slug = slugError;
+    if (isCreate) {
+      if (!form.categoryId) errors.categoryId = 'Выберите категорию';
+      if (!form.floorId) errors.floorId = 'Выберите этаж';
+      if (isSuperAdmin && !form.tenantId) errors.tenantId = 'Выберите арендатора';
+    } else if (!isSuperAdmin) {
+      const existingStore = stores.find((store) => store.id === editingStoreId);
+      if (existingStore && form.tenantId !== (existingStore.tenant?.id ?? '')) {
+        errors.tenantId = 'Изменять арендатора магазина может только супер-администратор';
+      }
+    }
+    if (form.email.trim() && !isValidOptionalEmail(form.email)) {
+      errors.email = 'Укажите корректный email магазина';
+    }
+    const roomNumber = form.roomNumber.trim();
+    const phone = form.phone.trim();
+    const website = form.website.trim();
+    const roomError = maxLengthError(roomNumber, 80, 'Кабинет / номер');
+    if (roomError) errors.roomNumber = roomError;
+    const phoneError = maxLengthError(phone, 32, 'Телефон');
+    if (phoneError) errors.phone = phoneError;
+    if (website) {
+      const normalized = normalizeWebsite(website);
+      if (normalized === null) {
+        errors.website = 'Укажите корректный адрес сайта (например, example.com)';
+      } else {
+        const websiteError = maxLengthError(normalized, 255, 'Сайт');
+        if (websiteError) errors.website = websiteError;
+      }
+    }
+    const mapX = form.mapX.trim();
+    if (mapX !== '') {
+      const parsed = Number(mapX);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        errors.mapX = 'Координата X должна быть неотрицательным числом';
+      }
+    }
+    const mapY = form.mapY.trim();
+    if (mapY !== '') {
+      const parsed = Number(mapY);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        errors.mapY = 'Координата Y должна быть неотрицательным числом';
+      }
+    }
+    for (const day of WEEK_DAYS) {
+      const dayHours = form.workingHours[day.key];
+      if (!dayHours.open) continue;
+      if (!dayHours.from || !dayHours.to) {
+        errors.workingHours = `Часы работы (${day.label}): укажите время начала и окончания`;
+        break;
+      }
+      if (dayHours.from >= dayHours.to) {
+        errors.workingHours = `Часы работы (${day.label}): время окончания должно быть позже времени начала`;
+        break;
+      }
+    }
+    return errors;
+  }
+
+  function validateTenantForm(form: AdminTenantForm): FieldErrors {
+    const errors: FieldErrors = {};
+    const name = form.name.trim();
+    if (!name) {
+      errors.name = 'Введите название арендатора';
+    } else {
+      const nameError = maxLengthError(name, 160, 'Название арендатора');
+      if (nameError) errors.name = nameError;
+    }
+    const legalName = form.legalName.trim();
+    const legalError = maxLengthError(legalName, 200, 'Юридическое название');
+    if (legalError) errors.legalName = legalError;
+    const phone = form.phone.trim();
+    const phoneError = maxLengthError(phone, 32, 'Телефон');
+    if (phoneError) errors.phone = phoneError;
+    if (form.email.trim() && !isValidOptionalEmail(form.email)) {
+      errors.email = 'Укажите корректный email арендатора';
+    }
+    const website = form.website.trim();
+    if (website) {
+      const normalized = normalizeWebsite(website);
+      if (normalized === null) {
+        errors.website = 'Укажите корректный адрес сайта (например, example.com)';
+      } else {
+        const websiteError = maxLengthError(normalized, 255, 'Сайт');
+        if (websiteError) errors.website = websiteError;
+      }
+    }
+    return errors;
+  }
+
+  function validatePromotionForm(form: PromotionForm): FieldErrors {
+    const errors: FieldErrors = {};
+    const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+    const title = form.title.trim();
+    const slug = form.slug.trim();
+    if (!title) {
+      errors.title = 'Введите название акции';
+    } else {
+      const titleError = maxLengthError(title, 200, 'Название акции');
+      if (titleError) errors.title = titleError;
+    }
+    if (!slug) {
+      errors.slug = 'Введите slug акции или сгенерируйте его из названия';
+    } else {
+      const slugError = maxLengthError(slug, 200, 'Slug акции');
+      if (slugError) errors.slug = slugError;
+    }
+    const description = form.description?.trim() ?? '';
+    const terms = form.terms?.trim() ?? '';
+    const buttonText = form.buttonText?.trim() ?? '';
+    const buttonUrl = form.buttonUrl?.trim() ?? '';
+    const lengthChecks: Array<[string, string | null, string]> = [
+      ['description', maxLengthError(description, 5000, 'Описание'), 'description'],
+      ['terms', maxLengthError(terms, 20000, 'Условия'), 'terms'],
+      ['buttonText', maxLengthError(buttonText, 120, 'Текст кнопки'), 'buttonText'],
+      ['buttonUrl', maxLengthError(buttonUrl, 2048, 'Ссылка кнопки'), 'buttonUrl'],
+    ];
+    for (const [key, message] of lengthChecks) {
+      if (message) errors[key] = message;
+    }
+    if (!errors.buttonUrl && !isValidOptionalCtaUrl(buttonUrl)) {
+      errors.buttonUrl = 'Ссылка кнопки должна начинаться с «/» или с «http://» / «https://»';
+    }
+    if (parseOptionalSortOrder(form.sortOrder) === null) {
+      errors.sortOrder = 'Порядок акции должен быть целым числом от 0 до 1 000 000';
+    }
+
+    const isActive = form.isActive ?? true;
+    const startsAtRaw = form.startsAt ?? '';
+    const endsAtRaw = form.endsAt ?? '';
+    const startsMs = startsAtRaw ? Date.parse(startsAtRaw) : null;
+    const endsMs = endsAtRaw ? Date.parse(endsAtRaw) : null;
+    if (isActive && !startsAtRaw) errors.startsAt = 'Укажите дату начала акции';
+    else if (startsAtRaw && (startsMs === null || !Number.isFinite(startsMs))) {
+      errors.startsAt = 'Укажите корректную дату начала';
+    }
+    if (isActive && !endsAtRaw) errors.endsAt = 'Укажите дату окончания акции';
+    else if (endsAtRaw && (endsMs === null || !Number.isFinite(endsMs))) {
+      errors.endsAt = 'Укажите корректную дату окончания';
+    }
+    if (!errors.startsAt && !errors.endsAt && startsMs !== null && endsMs !== null && startsMs >= endsMs) {
+      errors.endsAt = 'Дата окончания должна быть позже даты начала';
+    }
+
+    const storeId = form.storeId || null;
+    const selectedStore = storeId ? stores.find((store) => store.id === storeId) ?? null : null;
+    if (storeId && !selectedStore) {
+      errors.storeId = 'Выбранный магазин не найден. Обновите данные и повторите попытку.';
+    }
+    if (isActive) {
+      if (!selectedStore) {
+        if (!errors.storeId) errors.storeId = 'Для активной акции выберите магазин';
+      } else if (!selectedStore.isActive || !selectedStore.isVisible) {
+        errors.storeId = 'Нельзя опубликовать акцию: выбранный магазин неактивен или скрыт';
+      } else if (!selectedStore.tenantId) {
+        errors.tenantId = 'У выбранного магазина не указан арендатор — акцию нельзя опубликовать';
+      } else {
+        const tenant = tenants.find((item) => item.id === selectedStore.tenantId);
+        if (!tenant) {
+          errors.tenantId = 'Арендатор выбранного магазина не найден';
+        } else if (!tenant.isActive) {
+          errors.tenantId = 'Нельзя опубликовать акцию: арендатор магазина неактивен';
+        }
+      }
+    }
+    void isSuperAdmin;
+    return errors;
+  }
+
+  function validateBlurField(
+    validator: () => FieldErrors,
+    setErrors: React.Dispatch<React.SetStateAction<FieldErrors>>,
+    field: string,
+  ) {
+    const message = validator()[field] ?? null;
+    setErrors((prev) => {
+      const next = { ...prev };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+  }
+
+  function clearFieldError(
+    setErrors: React.Dispatch<React.SetStateAction<FieldErrors>>,
+    field: string,
+  ) {
+    setErrors((prev) => {
+      if (!(field in prev)) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
   }
 
   async function submitCategory() {
-    if (!categoryForm.name.trim()) {
-      setError('Название категории обязательно');
+    const errors = validateCategoryForm(categoryForm);
+    if (Object.keys(errors).length > 0) {
+      setCategoryErrors(errors);
+      setError(null);
+      focusFirstInvalidField(errors);
       return;
     }
+    setCategoryErrors({});
+    const name = categoryForm.name.trim();
+    const slug = categoryForm.slug.trim();
+    const description = categoryForm.description.trim();
+    const icon = categoryForm.icon.trim();
+    const sortOrder = parseSortOrderInput(categoryForm.sortOrder) as number;
 
     setActionLoading(editingCategoryId ?? 'new-category');
     setError(null);
@@ -242,28 +574,30 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     try {
       if (editingCategoryId && editingCategoryId !== 'new') {
         const dto: UpdateCategoryInput = {
-          name: categoryForm.name.trim(),
-          slug: categoryForm.slug.trim() || undefined,
-          description: categoryForm.description.trim() || undefined,
-          icon: categoryForm.icon.trim() ? categoryForm.icon.trim() : null,
-          sortOrder: Number(categoryForm.sortOrder) || 0,
+          name,
+          slug: slug || undefined,
+          description: description || null,
+          icon: icon || null,
+          sortOrder,
           isActive: categoryForm.isActive,
         };
         const updated = await updateAdminCategory(editingCategoryId, dto);
         setCategories((prev) =>
           prev.map((cat) => (cat.id === updated.id ? updated : cat)),
         );
+        setNotice('Категория сохранена.');
       } else {
         const dto: CreateCategoryInput = {
-          name: categoryForm.name.trim(),
-          slug: categoryForm.slug.trim() || undefined,
-          description: categoryForm.description.trim() || undefined,
-          icon: categoryForm.icon.trim() || undefined,
-          sortOrder: Number(categoryForm.sortOrder) || 0,
+          name,
+          slug: slug || undefined,
+          description: description || null,
+          icon: icon || null,
+          sortOrder,
           isActive: categoryForm.isActive,
         };
         const created = await createAdminCategory(dto);
         setCategories((prev) => [...prev, created]);
+        setNotice('Категория создана.');
       }
 
       setCategoryForm(emptyCategoryForm);
@@ -282,6 +616,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     try {
       const deleted = await deleteAdminCategory(id);
       setCategories((prev) => prev.map((cat) => (cat.id === deleted.id ? deleted : cat)));
+      setNotice('Категория скрыта.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось удалить категорию');
     } finally {
@@ -290,47 +625,51 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
   }
 
   async function submitStore() {
-    if (!storeForm.name.trim()) {
-      setError('Название магазина обязательно');
+    const errors = validateStoreForm(storeForm);
+    if (Object.keys(errors).length > 0) {
+      setStoreErrors(errors);
+      setError(null);
+      focusFirstInvalidField(errors);
       return;
     }
-
-    if (!storeForm.tenantId) {
-      setError('Выберите арендатора');
-      return;
-    }
-
-    if (!storeForm.categoryId) {
-      setError('Выберите категорию');
-      return;
-    }
+    setStoreErrors({});
+    const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+    const name = storeForm.name.trim();
+    const slug = storeForm.slug.trim();
+    const email = storeForm.email.trim();
+    const roomNumber = storeForm.roomNumber.trim();
+    const phone = storeForm.phone.trim();
+    const website = normalizeWebsite(storeForm.website) ?? '';
+    const mapX = storeForm.mapX.trim() === '' ? null : Number(storeForm.mapX.trim());
+    const mapY = storeForm.mapY.trim() === '' ? null : Number(storeForm.mapY.trim());
 
     setActionLoading(editingStoreId ?? 'new-store');
     setError(null);
 
     const workingHoursParsed = serializeWorkingHours(storeForm.workingHours);
+    const tenantField = isSuperAdmin ? { tenantId: storeForm.tenantId || null } : {};
 
     try {
       if (editingStoreId && editingStoreId !== 'new') {
         const dto: UpdateStoreInput = {
-          name: storeForm.name.trim(),
-          slug: storeForm.slug.trim() || undefined,
-          tenantId: storeForm.tenantId || null,
+          name,
+          slug: slug || undefined,
+          ...tenantField,
           categoryId: storeForm.categoryId || null,
           floorId: storeForm.floorId || null,
-          description: storeForm.description.trim() || undefined,
-          roomNumber: storeForm.roomNumber.trim() || undefined,
-          phone: storeForm.phone.trim() || undefined,
-          email: storeForm.email.trim() || undefined,
-          website: storeForm.website.trim() || undefined,
-          workingHours: workingHoursParsed,
-          searchKeywords: storeForm.searchKeywords.trim() || undefined,
+          description: storeForm.description.trim() || null,
+          roomNumber: roomNumber || null,
+          phone: phone || null,
+          email: email || null,
+          website: website || null,
+          workingHours: workingHoursParsed ?? null,
+          searchKeywords: storeForm.searchKeywords.trim() || null,
           logoAssetId: storeForm.logoAssetId || null,
           clearLogoAsset: !storeForm.logoAssetId,
           coverAssetId: storeForm.coverAssetId || null,
           panoramaAssetId: storeForm.panoramaAssetId || null,
-          mapX: storeForm.mapX.trim() === '' ? null : Number(storeForm.mapX),
-          mapY: storeForm.mapY.trim() === '' ? null : Number(storeForm.mapY),
+          mapX,
+          mapY,
           isActive: storeForm.isActive,
           isVisible: storeForm.isVisible,
         };
@@ -338,33 +677,35 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
         setStores((prev) =>
           prev.map((store) => (store.id === updated.id ? updated : store)),
         );
+        setNotice('Магазин сохранён.');
       } else {
         const dto: CreateStoreInput = {
-          name: storeForm.name.trim(),
-          slug: storeForm.slug.trim() || undefined,
-          tenantId: storeForm.tenantId || null,
+          name,
+          slug: slug || undefined,
+          ...tenantField,
           categoryId: storeForm.categoryId || null,
           floorId: storeForm.floorId || null,
-          description: storeForm.description.trim() || undefined,
-          roomNumber: storeForm.roomNumber.trim() || undefined,
-          phone: storeForm.phone.trim() || undefined,
-          email: storeForm.email.trim() || undefined,
-          website: storeForm.website.trim() || undefined,
-          workingHours: workingHoursParsed,
-          searchKeywords: storeForm.searchKeywords.trim() || undefined,
+          description: storeForm.description.trim() || null,
+          roomNumber: roomNumber || null,
+          phone: phone || null,
+          email: email || null,
+          website: website || null,
+          workingHours: workingHoursParsed ?? null,
+          searchKeywords: storeForm.searchKeywords.trim() || null,
           logoAssetId: storeForm.logoAssetId || null,
           coverAssetId: storeForm.coverAssetId || null,
           panoramaAssetId: storeForm.panoramaAssetId || null,
-          mapX: storeForm.mapX.trim() === '' ? null : Number(storeForm.mapX),
-          mapY: storeForm.mapY.trim() === '' ? null : Number(storeForm.mapY),
+          mapX,
+          mapY,
           isActive: storeForm.isActive,
           isVisible: storeForm.isVisible,
         };
         const created = await createAdminStore(dto);
         setStores((prev) => [...prev, created]);
+        setNotice('Магазин создан.');
       }
 
-      setStoreForm(emptyStoreForm);
+      setStoreForm(createEmptyStoreForm());
       setEditingStoreId(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось сохранить магазин');
@@ -380,6 +721,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     try {
       const deleted = await deleteAdminStore(id);
       setStores((prev) => prev.map((store) => (store.id === deleted.id ? deleted : store)));
+      setNotice('Магазин скрыт.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось удалить магазин');
     } finally {
@@ -388,10 +730,19 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
   }
 
   async function submitTenant() {
-    if (!tenantForm.name.trim()) {
-      setError('Название арендатора обязательно');
+    const errors = validateTenantForm(tenantForm);
+    if (Object.keys(errors).length > 0) {
+      setTenantErrors(errors);
+      setError(null);
+      focusFirstInvalidField(errors);
       return;
     }
+    setTenantErrors({});
+    const name = tenantForm.name.trim();
+    const legalName = tenantForm.legalName.trim();
+    const phone = tenantForm.phone.trim();
+    const email = tenantForm.email.trim();
+    const website = normalizeWebsite(tenantForm.website) ?? '';
 
     setActionLoading(editingTenantId ?? 'new-tenant');
     setError(null);
@@ -399,30 +750,32 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     try {
       if (editingTenantId && editingTenantId !== 'new') {
         const dto: UpdateTenantInput = {
-          name: tenantForm.name.trim(),
-          legalName: tenantForm.legalName.trim() || undefined,
-          description: tenantForm.description.trim() || undefined,
-          phone: tenantForm.phone.trim() || undefined,
-          email: tenantForm.email.trim() || undefined,
-          website: tenantForm.website.trim() || undefined,
+          name,
+          legalName: legalName || null,
+          description: tenantForm.description.trim() || null,
+          phone: phone || null,
+          email: email || null,
+          website: website || null,
           logoAssetId: tenantForm.logoAssetId || null,
           isActive: tenantForm.isActive,
         };
         const updated = await updateAdminTenant(editingTenantId, dto);
         setTenants((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+        setNotice('Арендатор сохранён.');
       } else {
         const dto: CreateTenantInput = {
-          name: tenantForm.name.trim(),
-          legalName: tenantForm.legalName.trim() || undefined,
-          description: tenantForm.description.trim() || undefined,
-          phone: tenantForm.phone.trim() || undefined,
-          email: tenantForm.email.trim() || undefined,
-          website: tenantForm.website.trim() || undefined,
+          name,
+          legalName: legalName || null,
+          description: tenantForm.description.trim() || null,
+          phone: phone || null,
+          email: email || null,
+          website: website || null,
           logoAssetId: tenantForm.logoAssetId || null,
           isActive: tenantForm.isActive,
         };
         const created = await createAdminTenant(dto);
         setTenants((prev) => [...prev, created]);
+        setNotice('Арендатор создан.');
       }
 
       setTenantForm(emptyTenantForm);
@@ -441,6 +794,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     try {
       const deleted = await deleteAdminTenant(id);
       setTenants((prev) => prev.map((t) => (t.id === deleted.id ? deleted : t)));
+      setNotice('Арендатор скрыт.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось удалить арендатора');
     } finally {
@@ -449,45 +803,58 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
   }
 
   async function submitPromotion() {
-    if (!promotionForm.title.trim()) {
-      setError('Название акции обязательно');
+    const errors = validatePromotionForm(promotionForm);
+    if (Object.keys(errors).length > 0) {
+      setPromotionErrors(errors);
+      setError(null);
+      focusFirstInvalidField(errors);
       return;
     }
-    if (!promotionForm.slug.trim()) {
-      setError('Slug акции обязательно');
-      return;
-    }
+    setPromotionErrors({});
+    const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+    const title = promotionForm.title.trim();
+    const slug = promotionForm.slug.trim();
+    const description = promotionForm.description?.trim() ?? '';
+    const terms = promotionForm.terms?.trim() ?? '';
+    const buttonText = promotionForm.buttonText?.trim() ?? '';
+    const buttonUrl = promotionForm.buttonUrl?.trim() ?? '';
+    const sortOrder = parseOptionalSortOrder(promotionForm.sortOrder) as number;
+    const storeId = promotionForm.storeId || null;
+    const isActive = promotionForm.isActive ?? true;
 
     setActionLoading(editingPromotionId ?? 'new-promotion');
     setError(null);
 
     try {
       const dto: CreatePromotionInput = {
-        title: promotionForm.title.trim(),
-        slug: promotionForm.slug.trim(),
-        description: promotionForm.description?.trim() || null,
-        terms: promotionForm.terms?.trim() || null,
-        buttonText: promotionForm.buttonText?.trim() || null,
-        buttonUrl: promotionForm.buttonUrl?.trim() || null,
-        tenantId: promotionForm.tenantId || null,
-        storeId: promotionForm.storeId || null,
+        title,
+        slug,
+        description: description || null,
+        terms: terms || null,
+        buttonText: buttonText || null,
+        buttonUrl: buttonUrl || null,
+        // Если выбран магазин, арендатор определяется бэкендом по магазину.
+        tenantId: storeId ? null : isSuperAdmin ? promotionForm.tenantId || null : null,
+        storeId,
         imageAssetId: promotionForm.imageAssetId || null,
         startsAt: promotionForm.startsAt || null,
         endsAt: promotionForm.endsAt || null,
-        isActive: promotionForm.isActive ?? true,
-        sortOrder: Number(promotionForm.sortOrder) || 0,
+        isActive,
+        sortOrder,
         metadata: promotionForm.metadata ?? null,
       };
 
       if (editingPromotionId && editingPromotionId !== 'new') {
         const updated = await updateAdminPromotion(editingPromotionId, dto);
         setPromotions((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+        setNotice('Акция сохранена.');
       } else {
         const created = await createAdminPromotion(dto);
         setPromotions((prev) => [created, ...prev]);
+        setNotice('Акция создана.');
       }
       setEditingPromotionId(null);
-      setPromotionForm(emptyPromotionForm);
+      setPromotionForm(createEmptyPromotionForm());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось сохранить акцию');
     } finally {
@@ -502,6 +869,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     try {
       const deleted = await deleteAdminPromotion(id);
       setPromotions((prev) => prev.map((p) => (p.id === deleted.id ? deleted : p)));
+      setNotice('Акция удалена.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось удалить акцию');
     } finally {
@@ -510,6 +878,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
   }
 
   function startEditPromotion(promotion: PromotionAdmin) {
+    setError(null);
     setEditingPromotionId(promotion.id);
     setPromotionForm({
       id: promotion.id,
@@ -525,8 +894,8 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       startsAt: promotion.startsAt,
       endsAt: promotion.endsAt,
       isActive: promotion.isActive,
-      sortOrder: promotion.sortOrder,
-      metadata: null,
+      sortOrder: String(promotion.sortOrder ?? 0),
+      metadata: promotion.metadata ?? null,
     });
   }
 
@@ -628,7 +997,10 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     }
   }
 
-  const categoryOptions = useMemo(() => categories.filter((cat) => cat.isActive), [categories]);
+  const categoryOptions = useMemo(() => {
+    const selectedId = storeForm.categoryId;
+    return categories.filter((cat) => cat.isActive || cat.id === selectedId);
+  }, [categories, storeForm.categoryId]);
 
   async function refreshData() {
     setRefreshing(true);
@@ -678,7 +1050,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
             <h2>Вход</h2>
             <p>Панель управления торговым центром</p>
           </div>
-          <form className={styles.loginForm} onSubmit={handleLogin}>
+          <form className={styles.loginForm} onSubmit={handleLogin} noValidate>
             <label className={styles.field}>
               <span className={styles.label}>Email</span>
               <input
@@ -729,7 +1101,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
                 </button>
               </span>
             </label>
-            {loginError ? <p className={styles.error}>{loginError}</p> : null}
+            {loginError ? <p className={styles.error} role="alert">{loginError}</p> : null}
             <button className={styles.primaryBtn} type="submit" disabled={loginLoading}>
               {loginLoading ? 'Вход…' : 'Войти'}
             </button>
@@ -826,6 +1198,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
           </div>
         </header>
         <main className={styles.content + (tab === 'routes' ? ' ' + styles.contentFixed : '')}>
+      {notice ? <p className={styles.notice} role="status">{notice}</p> : null}
       {SEARCHABLE_TABS.includes(tab) ? (
         <div className={styles.searchRow} role="search">
           <span className={styles.searchIcon} aria-hidden="true">⌕</span>
@@ -893,11 +1266,20 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
             tenants={tenants}
             fileAssets={fileAssets}
             error={error}
+            setError={setError}
+            fieldErrors={promotionErrors}
+            onBlurField={(field) =>
+              validateBlurField(() => validatePromotionForm(promotionForm), setPromotionErrors, field)
+            }
+            onClearFieldError={(field) => clearFieldError(setPromotionErrors, field)}
+            isDirty={promotionDirty}
+            canAssignTenant={user.role === 'SUPER_ADMIN'}
             onSubmit={submitPromotion}
             onRemove={removePromotion}
             onAddNew={() => {
               setEditingPromotionId(null);
-              setPromotionForm(emptyPromotionForm);
+              setPromotionForm(createEmptyPromotionForm());
+              setError(null);
             }}
             onEdit={startEditPromotion}
           />
@@ -918,11 +1300,19 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
                   setEditingCategoryId={setEditingCategoryId}
                   actionLoading={actionLoading}
                   error={error}
+                  setError={setError}
+                  fieldErrors={categoryErrors}
+                  onBlurField={(field) =>
+                    validateBlurField(() => validateCategoryForm(categoryForm), setCategoryErrors, field)
+                  }
+                  onClearFieldError={(field) => clearFieldError(setCategoryErrors, field)}
+                  isDirty={categoryDirty}
                   onSubmit={submitCategory}
                   onRemove={removeCategory}
                   onAddNew={() => {
                     setCategoryForm(emptyCategoryForm);
                     setEditingCategoryId(null);
+                    setError(null);
                   }}
                   onIconUpload={handleCategoryIconUpload}
                   iconFileInputRef={categoryIconFileInputRef}
@@ -944,11 +1334,20 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
                   fileAssets={fileAssets}
                   categoryOptions={categoryOptions}
                   error={error}
+                  setError={setError}
+                  fieldErrors={storeErrors}
+                  onBlurField={(field) =>
+                    validateBlurField(() => validateStoreForm(storeForm), setStoreErrors, field)
+                  }
+                  onClearFieldError={(field) => clearFieldError(setStoreErrors, field)}
+                  isDirty={storeDirty}
+                  canAssignTenant={user.role === 'SUPER_ADMIN'}
                   onSubmit={submitStore}
                   onRemove={removeStore}
                   onAddNew={() => {
-                    setStoreForm(emptyStoreForm);
+                    setStoreForm(createEmptyStoreForm());
                     setEditingStoreId(null);
+                    setError(null);
                   }}
                   onCoverUpload={handleCoverUpload}
                   onLogoUpload={handleLogoUpload}
@@ -970,11 +1369,19 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
                   actionLoading={actionLoading}
                   fileAssets={fileAssets}
                   error={error}
+                  setError={setError}
+                  fieldErrors={tenantErrors}
+                  onBlurField={(field) =>
+                    validateBlurField(() => validateTenantForm(tenantForm), setTenantErrors, field)
+                  }
+                  onClearFieldError={(field) => clearFieldError(setTenantErrors, field)}
+                  isDirty={tenantDirty}
                   onSubmit={submitTenant}
                   onRemove={removeTenant}
                   onAddNew={() => {
                     setTenantForm(emptyTenantForm);
                     setEditingTenantId(null);
+                    setError(null);
                   }}
                   onTenantLogoUpload={handleTenantLogoUpload}
                   uploadingTenantLogo={uploadingTenantLogo}

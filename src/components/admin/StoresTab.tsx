@@ -4,8 +4,11 @@ import type { ApiStore, ApiCategory, ApiTenant, ApiFloor, ApiFileAsset } from '@
 import type { UpdateStoreInput, CreateStoreInput } from '@api/admin';
 import { resolveAssetUrl } from '@api/fileAssets';
 import Modal from '@components/admin/Modal';
+import UnsavedChangesModal from '@components/admin/UnsavedChangesModal';
 import DeleteConfirmModal from '@components/admin/DeleteConfirmModal';
+import FilterableSelect from '@components/admin/FilterableSelect';
 import StorePositionPicker from '@components/admin/StorePositionPicker';
+import { slugify, type FieldErrors } from '@utils/adminValidation';
 import styles from '@styles/AdminPage.module.css';
 
 export type DayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
@@ -142,27 +145,29 @@ export function storeToForm(store: ApiStore): AdminStoreForm {
   };
 }
 
-export const emptyStoreForm: AdminStoreForm = {
-  name: '',
-  slug: '',
-  tenantId: '',
-  categoryId: '',
-  floorId: '',
-  description: '',
-  roomNumber: '',
-  phone: '',
-  email: '',
-  website: '',
-  workingHours: emptyWorkingHours(),
-  searchKeywords: '',
-  logoAssetId: '',
-  coverAssetId: '',
-  panoramaAssetId: '',
-  mapX: '',
-  mapY: '',
-  isActive: true,
-  isVisible: true,
-};
+export function createEmptyStoreForm(): AdminStoreForm {
+  return {
+    name: '',
+    slug: '',
+    tenantId: '',
+    categoryId: '',
+    floorId: '',
+    description: '',
+    roomNumber: '',
+    phone: '',
+    email: '',
+    website: '',
+    workingHours: emptyWorkingHours(),
+    searchKeywords: '',
+    logoAssetId: '',
+    coverAssetId: '',
+    panoramaAssetId: '',
+    mapX: '',
+    mapY: '',
+    isActive: true,
+    isVisible: true,
+  };
+}
 
 export type StoresTabProps = {
   stores: ApiStore[];
@@ -178,6 +183,12 @@ export type StoresTabProps = {
   fileAssets: ApiFileAsset[];
   categoryOptions: ApiCategory[];
   error: string | null;
+  setError: (error: string | null) => void;
+  fieldErrors: FieldErrors;
+  onBlurField: (field: string) => void;
+  onClearFieldError: (field: string) => void;
+  isDirty: boolean;
+  canAssignTenant: boolean;
   onSubmit: () => Promise<void>;
   onRemove: (id: string) => Promise<void>;
   onAddNew: () => void;
@@ -203,6 +214,12 @@ export default function StoresTab({
   fileAssets,
   categoryOptions,
   error,
+  setError,
+  fieldErrors,
+  onBlurField,
+  onClearFieldError,
+  isDirty,
+  canAssignTenant,
   onSubmit,
   onRemove,
   onAddNew,
@@ -215,14 +232,22 @@ export default function StoresTab({
   panoramaFileInputRef,
 }: StoresTabProps) {
   const isOpen = editingStoreId !== null;
+  const isCreate = !editingStoreId || editingStoreId === 'new';
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
 
   // Фильтр по этажу: '' — все этажи.
   const [floorFilter, setFloorFilter] = useState<string>('');
   // Показывать скрытые магазины (isVisible === false); по умолчанию скрыты.
   const [showHidden, setShowHidden] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+
+  useEffect(() => {
+    setSlugTouched(Boolean(editingStoreId && editingStoreId !== 'new'));
+  }, [editingStoreId]);
+
   const shownStores = (() => {
     let list = showHidden ? filteredStores : filteredStores.filter((s) => s.isVisible !== false);
     if (floorFilter) {
@@ -249,6 +274,7 @@ export default function StoresTab({
     currentPage * PAGE_SIZE,
   );
 
+  const imageAssets = fileAssets.filter((asset) => asset.mimeType?.startsWith('image/'));
   const coverUrl = storeForm.coverAssetId
     ? resolveAssetUrl(fileAssets.find((a) => a.id === storeForm.coverAssetId)?.url) ?? ''
     : '';
@@ -256,9 +282,58 @@ export default function StoresTab({
     ? resolveAssetUrl(fileAssets.find((a) => a.id === storeForm.logoAssetId)?.url) ?? ''
     : '';
 
+  const tenantOptions = [...tenants]
+    .sort((a, b) => Number(b.isActive) - Number(a.isActive))
+    .map((tenant) => ({
+      value: tenant.id,
+      label: tenant.isActive ? tenant.name : `${tenant.name} (неактивен)`,
+    }));
+  const categorySelectOptions = categoryOptions.map((category) => ({
+    value: category.id,
+    label: category.isActive ? category.name : `${category.name} (неактивна)`,
+  }));
+  const floorOptions = floors.map((floor) => ({
+    value: floor.id,
+    label: `${floor.number} — ${floor.name}`,
+  }));
+
+  function closeForm() {
+    setError(null);
+    onAddNew();
+  }
+
+  function requestClose() {
+    if (isDirty) {
+      setConfirmCloseOpen(true);
+      return;
+    }
+    closeForm();
+  }
+
+  function handleNameChange(value: string) {
+    onClearFieldError('name');
+    setStoreForm((prev) => ({
+      ...prev,
+      name: value,
+      slug: slugTouched ? prev.slug : slugify(value),
+    }));
+    if (!slugTouched) onClearFieldError('slug');
+  }
+
+  function updateWorkingHours(dayKey: DayKey, patch: Partial<DayHours>) {
+    onClearFieldError('workingHours');
+    setStoreForm((prev) => ({
+      ...prev,
+      workingHours: {
+        ...prev.workingHours,
+        [dayKey]: { ...prev.workingHours[dayKey], ...patch },
+      },
+    }));
+  }
+
   return (
     <>
-      {error ? <p className={styles.error}>{error}</p> : null}
+      {error && !isOpen ? <p className={styles.error} role="alert">{error}</p> : null}
 
       <section className={styles.panel}>
         <div className={styles.panelHeader}>
@@ -299,7 +374,11 @@ export default function StoresTab({
             <button
               className={styles.primaryBtn}
               type="button"
-              onClick={() => setEditingStoreId('new')}
+              onClick={() => {
+                setError(null);
+                onAddNew();
+                setEditingStoreId('new');
+              }}
               disabled={actionLoading !== null}
             >
               <span aria-hidden="true">＋</span>
@@ -353,6 +432,7 @@ export default function StoresTab({
                         className={styles.smallBtn}
                         type="button"
                         onClick={() => {
+                          setError(null);
                           setEditingStoreId(store.id);
                           setStoreForm(storeToForm(store));
                         }}
@@ -366,9 +446,18 @@ export default function StoresTab({
                           setDeleteTarget({ id: store.id, name: store.name });
                           setDeleteOpen(true);
                         }}
-                        disabled={actionLoading === `delete-store-${store.id}` || deleteOpen}
+                        disabled={
+                          !store.isActive ||
+                          actionLoading === `delete-store-${store.id}` ||
+                          deleteOpen
+                        }
+                        title={!store.isActive ? 'Магазин уже скрыт' : undefined}
                       >
-                        {actionLoading === `delete-store-${store.id}` ? '...' : 'Удалить'}
+                        {actionLoading === `delete-store-${store.id}`
+                          ? '...'
+                          : store.isActive
+                            ? 'Скрыть'
+                            : 'Скрыт'}
                       </button>
                     </div>
                   </div>
@@ -413,9 +502,9 @@ export default function StoresTab({
 
       <DeleteConfirmModal
         open={deleteOpen}
-        title="Удалить магазин"
-        message={`Подтвердите удаление магазина «${deleteTarget?.name ?? ''}».`}
-        confirmLabel="Удалить"
+        title="Скрыть магазин"
+        message={`Магазин «${deleteTarget?.name ?? ''}» будет деактивирован и скрыт. Его активные акции также будут сняты с публикации; данные магазина сохранятся.`}
+        confirmLabel="Скрыть"
         cancelLabel="Отмена"
         busy={actionLoading === `delete-store-${deleteTarget?.id ?? ''}`}
         onConfirm={() => {
@@ -430,18 +519,22 @@ export default function StoresTab({
       />
 
       <Modal
-        open={isOpen}
+        open={isOpen && !confirmCloseOpen}
         title={
           editingStoreId && editingStoreId !== 'new'
             ? `Редактировать ${storeForm.name.trim() || 'магазин'}`
             : 'Новый магазин'
         }
         subtitle="Карточка, расположение, медиа и часы работы."
-        onClose={onAddNew}
+        onClose={requestClose}
         labelledBy="store-modal-title"
+        error={error}
         footer={
           <>
-            <button className={styles.ghostBtn} type="button" onClick={onAddNew}>
+            {isDirty ? (
+              <span className={styles.dirtyHint}>Есть несохранённые изменения</span>
+            ) : null}
+            <button className={styles.ghostBtn} type="button" onClick={requestClose}>
               Отмена
             </button>
             <button
@@ -455,404 +548,565 @@ export default function StoresTab({
           </>
         }
       >
-        <div className={styles.form}>
-                <label className={styles.field}>
-                  <span className={styles.label}>Название *</span>
-                  <input
-                    className={styles.input}
-                    value={storeForm.name}
-                    onChange={(e) =>
-                      setStoreForm((prev) => ({ ...prev, name: e.target.value }))
-                    }
-                  />
-                </label>
-                <label className={styles.field}>
-                  <span className={styles.label}>Slug</span>
-                  <input
-                    className={styles.input}
-                    value={storeForm.slug}
-                    onChange={(e) =>
-                      setStoreForm((prev) => ({ ...prev, slug: e.target.value }))
-                    }
-                  />
-                </label>
-                <label className={styles.field}>
-                  <span className={styles.label}>Категория</span>
-                  <select
-                    className={styles.input}
-                    value={storeForm.categoryId}
-                    onChange={(e) =>
-                      setStoreForm((prev) => ({ ...prev, categoryId: e.target.value }))
-                    }
+        <div className={styles.form} onChange={() => setError(null)}>
+          <h3 className={styles.formSectionTitle}>Основное</h3>
+          <label className={styles.field}>
+            <span className={styles.label}>Название <span className={styles.requiredMark}>*</span></span>
+            <input
+              className={styles.input}
+              name="name"
+              maxLength={160}
+              value={storeForm.name}
+              aria-invalid={Boolean(fieldErrors.name) || undefined}
+              aria-describedby={fieldErrors.name ? 'store-name-error' : undefined}
+              onChange={(e) => handleNameChange(e.target.value)}
+              onBlur={() => onBlurField('name')}
+            />
+            {fieldErrors.name ? (
+              <span id="store-name-error" className={styles.fieldError} role="alert">
+                {fieldErrors.name}
+              </span>
+            ) : null}
+          </label>
+          <div className={styles.field}>
+            <span className={styles.label}>Slug</span>
+            <input
+              className={styles.input}
+              name="slug"
+              maxLength={180}
+              placeholder="создаётся автоматически из названия"
+              value={storeForm.slug}
+              aria-invalid={Boolean(fieldErrors.slug) || undefined}
+              aria-describedby={fieldErrors.slug ? 'store-slug-error' : 'store-slug-hint'}
+              onChange={(e) => {
+                setSlugTouched(true);
+                onClearFieldError('slug');
+                setStoreForm((prev) => ({ ...prev, slug: e.target.value }));
+              }}
+              onBlur={() => onBlurField('slug')}
+            />
+            {fieldErrors.slug ? (
+              <span id="store-slug-error" className={styles.fieldError} role="alert">
+                {fieldErrors.slug}
+              </span>
+            ) : (
+              <span id="store-slug-hint" className={styles.hint}>
+                Создаётся автоматически из названия. После ручного изменения больше не перезаписывается.
+              </span>
+            )}
+          </div>
+          <div className={styles.field}>
+            <span className={styles.label}>
+              Категория {isCreate ? <span className={styles.requiredMark}>*</span> : null}
+            </span>
+            <FilterableSelect
+              value={storeForm.categoryId}
+              onChange={(value) => {
+                onClearFieldError('categoryId');
+                setStoreForm((prev) => ({ ...prev, categoryId: value }));
+              }}
+              options={categorySelectOptions}
+              placeholder="— выберите категорию —"
+              ariaLabel="Категория магазина"
+              name="categoryId"
+              invalid={Boolean(fieldErrors.categoryId)}
+              describedBy={fieldErrors.categoryId ? 'store-category-error' : undefined}
+              searchPlaceholder="Поиск категории…"
+            />
+            {fieldErrors.categoryId ? (
+              <span id="store-category-error" className={styles.fieldError} role="alert">
+                {fieldErrors.categoryId}
+              </span>
+            ) : null}
+          </div>
+          <div className={styles.field}>
+            <span className={styles.label}>
+              Арендатор{' '}
+              {isCreate || canAssignTenant ? <span className={styles.requiredMark}>*</span> : null}
+            </span>
+            <FilterableSelect
+              value={storeForm.tenantId}
+              onChange={(value) => {
+                onClearFieldError('tenantId');
+                setStoreForm((prev) => ({ ...prev, tenantId: value }));
+              }}
+              options={tenantOptions}
+              placeholder={canAssignTenant ? '— выберите арендатора —' : '— без арендатора —'}
+              disabled={!canAssignTenant}
+              ariaLabel="Арендатор магазина"
+              name="tenantId"
+              invalid={Boolean(fieldErrors.tenantId)}
+              describedBy={fieldErrors.tenantId ? 'store-tenant-error' : undefined}
+              searchPlaceholder="Поиск арендатора…"
+            />
+            {fieldErrors.tenantId ? (
+              <span id="store-tenant-error" className={styles.fieldError} role="alert">
+                {fieldErrors.tenantId}
+              </span>
+            ) : null}
+            {!canAssignTenant ? (
+              <span className={styles.hint}>
+                Назначать арендатора магазину может только супер-администратор.
+              </span>
+            ) : null}
+          </div>
+          <label className={styles.field}>
+            <span className={styles.label}>Кабинет / номер</span>
+            <input
+              className={styles.input}
+              name="roomNumber"
+              maxLength={80}
+              placeholder="1-105"
+              value={storeForm.roomNumber}
+              aria-invalid={Boolean(fieldErrors.roomNumber) || undefined}
+              aria-describedby={fieldErrors.roomNumber ? 'store-room-error' : undefined}
+              onChange={(e) => {
+                onClearFieldError('roomNumber');
+                setStoreForm((prev) => ({ ...prev, roomNumber: e.target.value }));
+              }}
+              onBlur={() => onBlurField('roomNumber')}
+            />
+            {fieldErrors.roomNumber ? (
+              <span id="store-room-error" className={styles.fieldError} role="alert">
+                {fieldErrors.roomNumber}
+              </span>
+            ) : null}
+          </label>
+          <div className={styles.checkboxRow}>
+            <label className={styles.checkboxField}>
+              <input
+                type="checkbox"
+                name="isActive"
+                checked={storeForm.isActive}
+                onChange={(e) =>
+                  setStoreForm((prev) => ({ ...prev, isActive: e.target.checked }))
+                }
+              />
+              <span>Активен</span>
+            </label>
+            <label className={styles.checkboxField}>
+              <input
+                type="checkbox"
+                name="isVisible"
+                checked={storeForm.isVisible}
+                onChange={(e) =>
+                  setStoreForm((prev) => ({ ...prev, isVisible: e.target.checked }))
+                }
+              />
+              <span>Видимый</span>
+            </label>
+          </div>
+
+          <h3 className={styles.formSectionTitle}>Расположение на карте</h3>
+          <div className={styles.field}>
+            <span className={styles.label}>
+              Этаж {isCreate ? <span className={styles.requiredMark}>*</span> : null}
+            </span>
+            <FilterableSelect
+              value={storeForm.floorId}
+              onChange={(value) => {
+                onClearFieldError('floorId');
+                setStoreForm((prev) => ({ ...prev, floorId: value }));
+              }}
+              options={floorOptions}
+              placeholder="— выберите этаж —"
+              ariaLabel="Этаж магазина"
+              name="floorId"
+              invalid={Boolean(fieldErrors.floorId)}
+              describedBy={fieldErrors.floorId ? 'store-floor-error' : undefined}
+              searchPlaceholder="Поиск этажа…"
+            />
+            {fieldErrors.floorId ? (
+              <span id="store-floor-error" className={styles.fieldError} role="alert">
+                {fieldErrors.floorId}
+              </span>
+            ) : null}
+          </div>
+          <div className={styles.field}>
+            <span className={styles.label}>Позиция на карте (план 900×600)</span>
+            <div className={styles.coordRow}>
+              <input
+                className={styles.input}
+                name="mapX"
+                type="number"
+                min={0}
+                placeholder="X"
+                value={storeForm.mapX}
+                aria-invalid={Boolean(fieldErrors.mapX) || undefined}
+                aria-describedby={fieldErrors.mapX ? 'store-mapx-error' : undefined}
+                onChange={(e) => {
+                  onClearFieldError('mapX');
+                  setStoreForm((prev) => ({ ...prev, mapX: e.target.value }));
+                }}
+                onBlur={() => onBlurField('mapX')}
+              />
+              <input
+                className={styles.input}
+                name="mapY"
+                type="number"
+                min={0}
+                placeholder="Y"
+                value={storeForm.mapY}
+                aria-invalid={Boolean(fieldErrors.mapY) || undefined}
+                aria-describedby={fieldErrors.mapY ? 'store-mapy-error' : undefined}
+                onChange={(e) => {
+                  onClearFieldError('mapY');
+                  setStoreForm((prev) => ({ ...prev, mapY: e.target.value }));
+                }}
+                onBlur={() => onBlurField('mapY')}
+              />
+              <button
+                type="button"
+                className={styles.smallBtn}
+                onClick={() => setPickerOpen(true)}
+              >
+                Поставить на карте
+              </button>
+            </div>
+            {fieldErrors.mapX ? (
+              <span id="store-mapx-error" className={styles.fieldError} role="alert">
+                {fieldErrors.mapX}
+              </span>
+            ) : null}
+            {fieldErrors.mapY ? (
+              <span id="store-mapy-error" className={styles.fieldError} role="alert">
+                {fieldErrors.mapY}
+              </span>
+            ) : null}
+            <span className={styles.hint}>
+              Координаты можно указать вручную или отметить позицию на плане этажа.
+            </span>
+          </div>
+
+          <h3 className={styles.formSectionTitle}>Контакты и описание</h3>
+          <label className={styles.field}>
+            <span className={styles.label}>Описание</span>
+            <textarea
+              className={styles.textarea}
+              name="description"
+              value={storeForm.description}
+              onChange={(e) =>
+                setStoreForm((prev) => ({ ...prev, description: e.target.value }))
+              }
+            />
+          </label>
+          <label className={styles.field}>
+            <span className={styles.label}>Телефон</span>
+            <input
+              className={styles.input}
+              name="phone"
+              type="tel"
+              maxLength={32}
+              placeholder="+7 999 000-00-00"
+              value={storeForm.phone}
+              aria-invalid={Boolean(fieldErrors.phone) || undefined}
+              aria-describedby={fieldErrors.phone ? 'store-phone-error' : undefined}
+              onChange={(e) => {
+                onClearFieldError('phone');
+                setStoreForm((prev) => ({ ...prev, phone: e.target.value }));
+              }}
+              onBlur={() => onBlurField('phone')}
+            />
+            {fieldErrors.phone ? (
+              <span id="store-phone-error" className={styles.fieldError} role="alert">
+                {fieldErrors.phone}
+              </span>
+            ) : null}
+          </label>
+          <label className={styles.field}>
+            <span className={styles.label}>Email</span>
+            <input
+              className={styles.input}
+              name="email"
+              type="email"
+              maxLength={255}
+              placeholder="store@example.com"
+              value={storeForm.email}
+              aria-invalid={Boolean(fieldErrors.email) || undefined}
+              aria-describedby={fieldErrors.email ? 'store-email-error' : undefined}
+              onChange={(e) => {
+                onClearFieldError('email');
+                setStoreForm((prev) => ({ ...prev, email: e.target.value }));
+              }}
+              onBlur={() => onBlurField('email')}
+            />
+            {fieldErrors.email ? (
+              <span id="store-email-error" className={styles.fieldError} role="alert">
+                {fieldErrors.email}
+              </span>
+            ) : null}
+          </label>
+          <label className={styles.field}>
+            <span className={styles.label}>Сайт</span>
+            <input
+              className={styles.input}
+              name="website"
+              maxLength={255}
+              placeholder="example.com"
+              value={storeForm.website}
+              aria-invalid={Boolean(fieldErrors.website) || undefined}
+              aria-describedby={fieldErrors.website ? 'store-website-error' : 'store-website-hint'}
+              onChange={(e) => {
+                onClearFieldError('website');
+                setStoreForm((prev) => ({ ...prev, website: e.target.value }));
+              }}
+              onBlur={() => onBlurField('website')}
+            />
+            {fieldErrors.website ? (
+              <span id="store-website-error" className={styles.fieldError} role="alert">
+                {fieldErrors.website}
+              </span>
+            ) : (
+              <span id="store-website-hint" className={styles.hint}>
+                Можно указать без https:// — схема добавится автоматически.
+              </span>
+            )}
+          </label>
+
+          <h3 className={styles.formSectionTitle}>Часы работы</h3>
+          <div className={styles.field}>
+            <div className={styles.whEditor}>
+              {WEEK_DAYS.map((day) => {
+                const d = storeForm.workingHours[day.key];
+                return (
+                  <div
+                    key={day.key}
+                    className={`${styles.whRow} ${d.open ? '' : styles.whRowOff}`}
                   >
-                    <option value="">— без категории —</option>
-                    {categoryOptions.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className={styles.field}>
-                  <span className={styles.label}>Арендатор *</span>
-                  <select
-                    className={styles.input}
-                    value={storeForm.tenantId}
-                    onChange={(e) =>
-                      setStoreForm((prev) => ({ ...prev, tenantId: e.target.value }))
-                    }
-                  >
-                    <option value="">— без арендатора —</option>
-                    {tenants.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className={styles.field}>
-                  <span className={styles.label}>Этаж</span>
-                  <select
-                    className={styles.input}
-                    value={storeForm.floorId}
-                    onChange={(e) =>
-                      setStoreForm((prev) => ({ ...prev, floorId: e.target.value }))
-                    }
-                  >
-                    <option value="">— не выбран —</option>
-                    {floors.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.number} — {f.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className={styles.field}>
-                  <span className={styles.label}>Описание</span>
-                  <textarea
-                    className={styles.textarea}
-                    value={storeForm.description}
-                    onChange={(e) =>
-                      setStoreForm((prev) => ({ ...prev, description: e.target.value }))
-                    }
-                  />
-                </label>
-                <label className={styles.field}>
-                  <span className={styles.label}>Кабинет / номер</span>
-                  <input
-                    className={styles.input}
-                    value={storeForm.roomNumber}
-                    onChange={(e) =>
-                      setStoreForm((prev) => ({ ...prev, roomNumber: e.target.value }))
-                    }
-                  />
-                </label>
-                <label className={styles.field}>
-                  <span className={styles.label}>Телефон</span>
-                  <input
-                    className={styles.input}
-                    value={storeForm.phone}
-                    onChange={(e) =>
-                      setStoreForm((prev) => ({ ...prev, phone: e.target.value }))
-                    }
-                  />
-                </label>
-                <label className={styles.field}>
-                  <span className={styles.label}>Email</span>
-                  <input
-                    className={styles.input}
-                    type="email"
-                    value={storeForm.email}
-                    onChange={(e) =>
-                      setStoreForm((prev) => ({ ...prev, email: e.target.value }))
-                    }
-                  />
-                </label>
-                <label className={styles.field}>
-                  <span className={styles.label}>Сайт</span>
-                  <input
-                    className={styles.input}
-                    value={storeForm.website}
-                    onChange={(e) =>
-                      setStoreForm((prev) => ({ ...prev, website: e.target.value }))
-                    }
-                  />
-                </label>
-                <label className={styles.field}>
-                  <span className={styles.label}>Часы работы</span>
-                  <div className={styles.whEditor}>
-                    {WEEK_DAYS.map((day) => {
-                      const d = storeForm.workingHours[day.key];
-                      return (
-                        <div
-                          key={day.key}
-                          className={`${styles.whRow} ${d.open ? '' : styles.whRowOff}`}
-                        >
-                          <label className={styles.whOpen}>
-                            <input
-                              type="checkbox"
-                              checked={d.open}
-                              onChange={(e) =>
-                                setStoreForm((prev) => ({
-                                  ...prev,
-                                  workingHours: {
-                                    ...prev.workingHours,
-                                    [day.key]: { ...d, open: e.target.checked },
-                                  },
-                                }))
-                              }
-                            />
-                            <span>{day.label}</span>
-                          </label>
-                          <div className={styles.whTimes}>
-                            <input
-                              type="time"
-                              className={styles.input}
-                              value={d.from}
-                              disabled={!d.open}
-                              onChange={(e) =>
-                                setStoreForm((prev) => ({
-                                  ...prev,
-                                  workingHours: {
-                                    ...prev.workingHours,
-                                    [day.key]: { ...d, from: e.target.value },
-                                  },
-                                }))
-                              }
-                            />
-                            <span className={styles.whDash}>—</span>
-                            <input
-                              type="time"
-                              className={styles.input}
-                              value={d.to}
-                              disabled={!d.open}
-                              onChange={(e) =>
-                                setStoreForm((prev) => ({
-                                  ...prev,
-                                  workingHours: {
-                                    ...prev.workingHours,
-                                    [day.key]: { ...d, to: e.target.value },
-                                  },
-                                }))
-                              }
-                            />
-                          </div>
-                          <em className={styles.whClosedTag}>выходной</em>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <span className={styles.hint}>Отметьте дни и укажите время. Снятый чекбокс — выходной.</span>
-                </label>
-                <label className={styles.field}>
-                  <span className={styles.label}>Иконка / логотип</span>
-                  <div className={styles.coverField}>
-                    <input
-                      ref={logoFileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={onLogoUpload}
-                      style={{ display: 'none' }}
-                    />
-                    {logoUrl ? (
-                      <img className={styles.iconPreview} src={logoUrl} alt="" />
-                    ) : null}
-                    <button
-                      type="button"
-                      className={styles.uploadBtn}
-                      onClick={() => logoFileInputRef.current?.click()}
-                      disabled={uploadingCover}
-                    >
-                      Загрузить лого
-                    </button>
-                    {storeForm.logoAssetId ? (
-                      <button
-                        type="button"
-                        className={styles.uploadBtn}
-                        onClick={() =>
-                          setStoreForm((prev) => ({ ...prev, logoAssetId: '' }))
-                        }
-                      >
-                        Удалить лого
-                      </button>
-                    ) : null}
-                  </div>
-                </label>
-                <label className={styles.field}>
-                  <span className={styles.label}>Обложка</span>
-                  <div className={styles.coverField}>
-                    <select
-                      className={styles.input}
-                      value={storeForm.coverAssetId}
-                      onChange={(e) =>
-                        setStoreForm((prev) => ({ ...prev, coverAssetId: e.target.value }))
-                      }
-                    >
-                      <option value="">— без обложки —</option>
-                      {fileAssets.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.originalName ?? a.filename}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      ref={coverFileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={onCoverUpload}
-                      style={{ display: 'none' }}
-                    />
-                    <button
-                      type="button"
-                      className={styles.uploadBtn}
-                      onClick={() => coverFileInputRef.current?.click()}
-                      disabled={uploadingCover}
-                    >
-                      {uploadingCover ? 'Загрузка…' : 'Загрузить с ПК'}
-                    </button>
-                  </div>
-                </label>
-                {storeForm.coverAssetId ? (
-                  <div className={styles.coverPreview}>
-                    <img src={coverUrl} alt="" />
-                  </div>
-                ) : null}
-                <label className={styles.field}>
-                  <span className={styles.label}>Панорама 360°</span>
-                  <div className={styles.coverField}>
-                    <select
-                      className={styles.input}
-                      value={storeForm.panoramaAssetId}
-                      onChange={(e) =>
-                        setStoreForm((prev) => ({ ...prev, panoramaAssetId: e.target.value }))
-                      }
-                    >
-                      <option value="">— без панорамы —</option>
-                      {fileAssets.filter((asset) => asset.mimeType?.startsWith('image/')).map((asset) => (
-                        <option key={asset.id} value={asset.id}>
-                          {asset.originalName ?? asset.filename}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      ref={panoramaFileInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={onPanoramaUpload}
-                      style={{ display: 'none' }}
-                    />
-                    <button
-                      type="button"
-                      className={styles.uploadBtn}
-                      onClick={() => panoramaFileInputRef.current?.click()}
-                      disabled={uploadingCover}
-                    >
-                      {uploadingCover ? 'Загрузка…' : 'Загрузить панораму'}
-                    </button>
-                  </div>
-                  <span className={styles.hint}>Используйте панорамное изображение в формате 2:1.</span>
-                </label>
-                <label className={styles.field}>
-                  <span className={styles.label}>Ключевые слова</span>
-                  <input
-                    className={styles.input}
-                    value={storeForm.searchKeywords}
-                    onChange={(e) =>
-                      setStoreForm((prev) => ({ ...prev, searchKeywords: e.target.value }))
-                    }
-                  />
-                </label>
-                <label className={styles.field}>
-                  <span className={styles.label}>Позиция на карте (план 900×600)</span>
-                  <div className={styles.coordRow}>
-                    <input
-                      className={styles.input}
-                      type="number"
-                      placeholder="X"
-                      value={storeForm.mapX}
-                      onChange={(e) =>
-                        setStoreForm((prev) => ({ ...prev, mapX: e.target.value }))
-                      }
-                    />
-                    <input
-                      className={styles.input}
-                      type="number"
-                      placeholder="Y"
-                      value={storeForm.mapY}
-                      onChange={(e) =>
-                        setStoreForm((prev) => ({ ...prev, mapY: e.target.value }))
-                      }
-                    />
-                    <button
-                      type="button"
-                      className={styles.smallBtn}
-                      onClick={() => setPickerOpen(true)}
-                    >
-                      Поставить на карте
-                    </button>
-                  </div>
-                </label>
-                <div className={styles.checkboxRow}>
-                  <label className={styles.checkboxField}>
-                    <input
-                      type="checkbox"
-                      checked={storeForm.isActive}
-                      onChange={(e) =>
-                        setStoreForm((prev) => ({ ...prev, isActive: e.target.checked }))
-                      }
-                    />
-                    <span>Активен</span>
-                  </label>
-                  <label className={styles.checkboxField}>
-                    <input
-                      type="checkbox"
-                      checked={storeForm.isVisible}
-                      onChange={(e) =>
-                        setStoreForm((prev) => ({ ...prev, isVisible: e.target.checked }))
-                      }
-                    />
-                    <span>Видимый</span>
-                  </label>
-                </div>
-                {storeForm.name ? (
-                  <div className={styles.preview}>
-                    <h3 className={styles.previewTitle}>Предпросмотр карточки</h3>
-                    <div className={styles.storePreviewCard}>
-                      {storeForm.coverAssetId ? (
-                        <div className={styles.previewCover}>
-                          <img src={coverUrl} alt="" />
-                          {storeForm.logoAssetId ? (
-                            <div className={styles.previewLogo}>
-                              <img src={logoUrl} alt="" />
-                            </div>
-                          ) : null}
-                        </div>
-                      ) : null}
-                      <div className={styles.previewBody}>
-                        <div className={styles.previewTopRow}>
-                          {storeForm.categoryId ? (
-                            <span className={styles.previewCategory}>
-                              {categoryOptions.find((c) => c.id === storeForm.categoryId)?.name ?? ''}
-                            </span>
-                          ) : null}
-                          {storeForm.workingHours ? (
-                            <span className={styles.previewHours}>
-                              {formatWorkingHoursFromForm(storeForm.workingHours)}
-                            </span>
-                          ) : null}
-                        </div>
-                        <h4 className={styles.previewName}>{storeForm.name}</h4>
-                        {storeForm.floorId ? (
-                          <p className={styles.previewFloor}>
-                            {floors.find((f) => f.id === storeForm.floorId)?.number ?? ''} этаж
-                          </p>
-                        ) : null}
-                      </div>
+                    <label className={styles.whOpen}>
+                      <input
+                        type="checkbox"
+                        checked={d.open}
+                        onChange={(e) => updateWorkingHours(day.key, { open: e.target.checked })}
+                      />
+                      <span>{day.label}</span>
+                    </label>
+                    <div className={styles.whTimes}>
+                      <input
+                        type="time"
+                        className={styles.input}
+                        value={d.from}
+                        disabled={!d.open}
+                        aria-label={`${day.label}: время открытия`}
+                        onChange={(e) => updateWorkingHours(day.key, { from: e.target.value })}
+                      />
+                      <span className={styles.whDash}>—</span>
+                      <input
+                        type="time"
+                        className={styles.input}
+                        value={d.to}
+                        disabled={!d.open}
+                        aria-label={`${day.label}: время закрытия`}
+                        onChange={(e) => updateWorkingHours(day.key, { to: e.target.value })}
+                      />
                     </div>
+                    <em className={styles.whClosedTag}>выходной</em>
+                  </div>
+                );
+              })}
+            </div>
+            {fieldErrors.workingHours ? (
+              <span className={styles.fieldError} role="alert">
+                {fieldErrors.workingHours}
+              </span>
+            ) : (
+              <span className={styles.hint}>Отметьте дни и укажите время. Снятый чекбокс — выходной.</span>
+            )}
+          </div>
+
+          <h3 className={styles.formSectionTitle}>Медиа</h3>
+          <div className={styles.field}>
+            <span className={styles.label}>Иконка / логотип</span>
+            <div className={styles.coverField}>
+              <input
+                ref={logoFileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={onLogoUpload}
+                style={{ display: 'none' }}
+              />
+              {logoUrl ? (
+                <img className={styles.iconPreview} src={logoUrl} alt="" />
+              ) : null}
+              <button
+                type="button"
+                className={styles.uploadBtn}
+                onClick={() => logoFileInputRef.current?.click()}
+                disabled={uploadingCover}
+              >
+                Загрузить лого
+              </button>
+              {storeForm.logoAssetId ? (
+                <button
+                  type="button"
+                  className={styles.uploadBtn}
+                  onClick={() =>
+                    setStoreForm((prev) => ({ ...prev, logoAssetId: '' }))
+                  }
+                >
+                  Удалить лого
+                </button>
+              ) : null}
+            </div>
+            {imageAssets.length > 0 ? (
+              <FilterableSelect
+                value={storeForm.logoAssetId}
+                onChange={(value) =>
+                  setStoreForm((prev) => ({ ...prev, logoAssetId: value }))
+                }
+                options={imageAssets.map((asset) => ({
+                  value: asset.id,
+                  label: asset.originalName ?? asset.filename,
+                }))}
+                placeholder="— выбрать из загруженных —"
+                ariaLabel="Логотип магазина из загруженных файлов"
+                name="logoAssetId"
+                searchPlaceholder="Поиск изображения…"
+                minOptionsForSearch={5}
+              />
+            ) : null}
+          </div>
+          <div className={styles.field}>
+            <span className={styles.label}>Обложка</span>
+            <div className={styles.coverField}>
+              <FilterableSelect
+                value={storeForm.coverAssetId}
+                onChange={(value) =>
+                  setStoreForm((prev) => ({ ...prev, coverAssetId: value }))
+                }
+                options={imageAssets.map((asset) => ({
+                  value: asset.id,
+                  label: asset.originalName ?? asset.filename,
+                }))}
+                placeholder="— без обложки —"
+                ariaLabel="Обложка магазина"
+                name="coverAssetId"
+                searchPlaceholder="Поиск изображения…"
+                minOptionsForSearch={6}
+              />
+              <input
+                ref={coverFileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={onCoverUpload}
+                style={{ display: 'none' }}
+              />
+              <button
+                type="button"
+                className={styles.uploadBtn}
+                onClick={() => coverFileInputRef.current?.click()}
+                disabled={uploadingCover}
+              >
+                {uploadingCover ? 'Загрузка…' : 'Загрузить с ПК'}
+              </button>
+            </div>
+          </div>
+          {storeForm.coverAssetId ? (
+            <div className={styles.coverPreview}>
+              <img src={coverUrl} alt="" />
+            </div>
+          ) : null}
+          <div className={styles.field}>
+            <span className={styles.label}>Панорама 360°</span>
+            <div className={styles.coverField}>
+              <FilterableSelect
+                value={storeForm.panoramaAssetId}
+                onChange={(value) =>
+                  setStoreForm((prev) => ({ ...prev, panoramaAssetId: value }))
+                }
+                options={imageAssets.map((asset) => ({
+                  value: asset.id,
+                  label: asset.originalName ?? asset.filename,
+                }))}
+                placeholder="— без панорамы —"
+                ariaLabel="Панорама магазина"
+                name="panoramaAssetId"
+                searchPlaceholder="Поиск изображения…"
+                minOptionsForSearch={6}
+              />
+              <input
+                ref={panoramaFileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={onPanoramaUpload}
+                style={{ display: 'none' }}
+              />
+              <button
+                type="button"
+                className={styles.uploadBtn}
+                onClick={() => panoramaFileInputRef.current?.click()}
+                disabled={uploadingCover}
+              >
+                {uploadingCover ? 'Загрузка…' : 'Загрузить панораму'}
+              </button>
+            </div>
+            <span className={styles.hint}>Используйте панорамное изображение в формате 2:1.</span>
+          </div>
+
+          <h3 className={styles.formSectionTitle}>Дополнительно</h3>
+          <label className={styles.field}>
+            <span className={styles.label}>Ключевые слова</span>
+            <input
+              className={styles.input}
+              name="searchKeywords"
+              placeholder="coffee, cafe, кофе"
+              value={storeForm.searchKeywords}
+              onChange={(e) =>
+                setStoreForm((prev) => ({ ...prev, searchKeywords: e.target.value }))
+              }
+            />
+            <span className={styles.hint}>
+              Через запятую или пробел — используются в поиске по магазинам.
+            </span>
+          </label>
+
+          {storeForm.name ? (
+            <div className={styles.preview}>
+              <h3 className={styles.previewTitle}>Предпросмотр карточки</h3>
+              <div className={styles.storePreviewCard}>
+                {storeForm.coverAssetId ? (
+                  <div className={styles.previewCover}>
+                    <img src={coverUrl} alt="" />
+                    {storeForm.logoAssetId ? (
+                      <div className={styles.previewLogo}>
+                        <img src={logoUrl} alt="" />
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
+                <div className={styles.previewBody}>
+                  <div className={styles.previewTopRow}>
+                    {storeForm.categoryId ? (
+                      <span className={styles.previewCategory}>
+                        {categoryOptions.find((c) => c.id === storeForm.categoryId)?.name ?? ''}
+                      </span>
+                    ) : null}
+                    {storeForm.workingHours ? (
+                      <span className={styles.previewHours}>
+                        {formatWorkingHoursFromForm(storeForm.workingHours)}
+                      </span>
+                    ) : null}
+                  </div>
+                  <h4 className={styles.previewName}>{storeForm.name}</h4>
+                  {storeForm.floorId ? (
+                    <p className={styles.previewFloor}>
+                      {floors.find((f) => f.id === storeForm.floorId)?.number ?? ''} этаж
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          ) : null}
         </div>
       </Modal>
+      <UnsavedChangesModal
+        open={confirmCloseOpen}
+        onStay={() => setConfirmCloseOpen(false)}
+        onDiscard={() => {
+          setConfirmCloseOpen(false);
+          closeForm();
+        }}
+      />
       <StorePositionPicker
         open={pickerOpen}
         floorId={storeForm.floorId}
@@ -862,6 +1116,8 @@ export default function StoresTab({
         onClose={() => setPickerOpen(false)}
         onPick={(x, y) => {
           setStoreForm((prev) => ({ ...prev, mapX: String(x), mapY: String(y) }));
+          onClearFieldError('mapX');
+          onClearFieldError('mapY');
           setPickerOpen(false);
         }}
       />

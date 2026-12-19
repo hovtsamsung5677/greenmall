@@ -37,7 +37,7 @@ describe('useAdminSession', () => {
 
     act(() => {
       result.current.setEmail('admin@example.com');
-      result.current.setPassword('secret');
+      result.current.setPassword('secret123');
     });
     await act(async () => result.current.handleLogin({ preventDefault: vi.fn() } as never));
     expect(setAccessToken).toHaveBeenCalledWith('token');

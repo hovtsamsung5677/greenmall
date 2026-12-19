@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { login } from '@api/admin';
+import { EMAIL_PATTERN } from '@utils/adminValidation';
 import {
   ApiError,
   AUTH_EXPIRED_EVENT,
@@ -57,9 +58,26 @@ export function useAdminSession({ loadData, resetData }: AdminSessionOptions) {
   async function handleLogin(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    const normalizedEmail = email.trim();
+    if (!normalizedEmail) {
+      setError('Введите email');
+      return;
+    }
+    if (!EMAIL_PATTERN.test(normalizedEmail)) {
+      setError('Введите корректный email');
+      return;
+    }
+    if (!password) {
+      setError('Введите пароль');
+      return;
+    }
+    if (password.length < 8) {
+      setError('Пароль должен содержать не менее 8 символов');
+      return;
+    }
     setLoginLoading(true);
     try {
-      const response = await login(email, password);
+      const response = await login(normalizedEmail, password);
       setAccessToken(response.accessToken);
       setUser(response.user);
       await loadDataRef.current();

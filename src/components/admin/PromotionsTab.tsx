@@ -1,36 +1,25 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { ApiStore, ApiFileAsset, ApiTenant } from '@api/types';
 import Modal from '@components/admin/Modal';
+import UnsavedChangesModal from '@components/admin/UnsavedChangesModal';
 import DeleteConfirmModal from '@components/admin/DeleteConfirmModal';
+import FilterableSelect from '@components/admin/FilterableSelect';
 import styles from '@styles/AdminPage.module.css';
 import {
-  fetchAdminPromotions,
-  createAdminPromotion,
-  updateAdminPromotion,
-  deleteAdminPromotion,
   type CreatePromotionInput,
   type PromotionAdmin,
-  type UpdatePromotionInput,
 } from '@api/promotionsAdmin';
 import { uploadFileAsset, resolveAssetUrl } from '@api/fileAssets';
+import {
+  isoToLocalDateTimeInput,
+  localDateTimeInputToIso,
+  slugify,
+  type FieldErrors,
+} from '@utils/adminValidation';
 
-export type PromotionForm = CreatePromotionInput & { id?: string | null };
-
-export const emptyPromotionForm: PromotionForm = {
-  title: '',
-  slug: '',
-  description: null,
-  terms: null,
-  buttonText: null,
-  buttonUrl: null,
-  tenantId: null,
-  storeId: null,
-  imageAssetId: null,
-  startsAt: null,
-  endsAt: null,
-  isActive: true,
-  sortOrder: 0,
-  metadata: null,
+export type PromotionForm = Omit<CreatePromotionInput, 'sortOrder'> & {
+  id?: string | null;
+  sortOrder: string;
 };
 
 export type PromotionsTabProps = {
@@ -45,14 +34,17 @@ export type PromotionsTabProps = {
   tenants: ApiTenant[];
   fileAssets: ApiFileAsset[];
   error: string | null;
+  setError: (error: string | null) => void;
+  fieldErrors: FieldErrors;
+  onBlurField: (field: string) => void;
+  onClearFieldError: (field: string) => void;
+  isDirty: boolean;
+  canAssignTenant: boolean;
   onSubmit: () => Promise<void>;
   onRemove: (id: string) => Promise<void>;
   onAddNew: () => void;
   onEdit: (promotion: PromotionAdmin) => void;
 };
-
-const imageOptions = (fileAssets: ApiFileAsset[]) =>
-  fileAssets.filter((a) => a.mimeType?.startsWith('image/') || a.mimeType?.startsWith('image/'));
 
 export default function PromotionsTab({
   promotions,
@@ -66,6 +58,12 @@ export default function PromotionsTab({
   tenants,
   fileAssets: initialFileAssets,
   error,
+  setError,
+  fieldErrors,
+  onBlurField,
+  onClearFieldError,
+  isDirty,
+  canAssignTenant,
   onSubmit,
   onRemove,
   onAddNew,
@@ -73,28 +71,46 @@ export default function PromotionsTab({
 }: PromotionsTabProps) {
   const [fileAssets, setFileAssets] = React.useState<ApiFileAsset[]>(initialFileAssets);
   const [uploading, setUploading] = React.useState(false);
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
 
   React.useEffect(() => {
     setFileAssets(initialFileAssets);
   }, [initialFileAssets]);
+
+  useEffect(() => {
+    setSlugTouched(Boolean(editingPromotionId && editingPromotionId !== 'new'));
+  }, [editingPromotionId]);
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setUploading(true);
+    setError(null);
     try {
       const asset = await uploadFileAsset(file, 'IMAGE');
       setFileAssets((prev) => [asset, ...prev]);
       setPromotionForm((prev) => ({ ...prev, imageAssetId: asset.id }));
+      onClearFieldError('imageAssetId');
     } catch (err) {
-      console.error(err);
+      setError(err instanceof Error ? err.message : 'Не удалось загрузить изображение');
     } finally {
       setUploading(false);
       if (e.target) {
         e.target.value = '';
       }
     }
+  }
+
+  function handleTitleChange(value: string) {
+    onClearFieldError('title');
+    setPromotionForm((prev) => ({
+      ...prev,
+      title: value,
+      slug: slugTouched ? prev.slug : slugify(value),
+    }));
+    if (!slugTouched) onClearFieldError('slug');
   }
 
   const previewAsset = React.useMemo(() => {
@@ -105,14 +121,48 @@ export default function PromotionsTab({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const isEditing = editingPromotionId !== null && editingPromotionId !== 'new';
+  const isActive = promotionForm.isActive ?? true;
+
+  const selectedStore = promotionForm.storeId
+    ? stores.find((store) => store.id === promotionForm.storeId) ?? null
+    : null;
+  const derivedTenant = selectedStore?.tenantId
+    ? tenants.find((tenant) => tenant.id === selectedStore.tenantId) ?? null
+    : null;
+
   const closeForm = () => {
+    setError(null);
+    setConfirmCloseOpen(false);
     setEditingPromotionId(null);
     onAddNew();
   };
 
+  const requestClose = () => {
+    if (isDirty) {
+      setConfirmCloseOpen(true);
+      return;
+    }
+    closeForm();
+  };
+
+  const storeOptions = stores.map((store) => ({
+    value: store.id,
+    label: `${store.name} (${store.slug})${store.isActive && store.isVisible ? '' : ' — неактивен'}`,
+  }));
+  const tenantOptions = tenants.map((tenant) => ({
+    value: tenant.id,
+    label: `${tenant.name} (${tenant.slug})${tenant.isActive ? '' : ' — неактивен'}`,
+  }));
+  const imageOptions = fileAssets
+    .filter((asset) => asset.mimeType?.startsWith('image/'))
+    .map((asset) => ({
+      value: asset.id,
+      label: asset.originalName ?? asset.filename,
+    }));
+
   return (
     <>
-      {error ? <p className={styles.error}>{error}</p> : null}
+      {error && !isOpen ? <p className={styles.error} role="alert">{error}</p> : null}
       <div className={styles.layout}>
         <section className={styles.panel}>
           <div className={styles.panelHeader}>
@@ -126,7 +176,8 @@ export default function PromotionsTab({
               className={styles.primaryBtn}
               type="button"
               onClick={() => {
-                setPromotionForm(emptyPromotionForm);
+                setError(null);
+                onAddNew();
                 setEditingPromotionId('new');
               }}
               disabled={actionLoading !== null}
@@ -182,7 +233,7 @@ export default function PromotionsTab({
       <DeleteConfirmModal
         open={deleteOpen}
         title="Удалить акцию"
-        message={`Подтвердите удаление акции «${deleteTarget?.name ?? ''}».`}
+        message={`Акция «${deleteTarget?.name ?? ''}» будет снята с публикации и удалена из списка. Связанные магазин и арендатор останутся без изменений.`}
         confirmLabel="Удалить"
         cancelLabel="Отмена"
         busy={actionLoading === `delete-promotion-${deleteTarget?.id ?? ''}`}
@@ -198,13 +249,17 @@ export default function PromotionsTab({
       />
 
       <Modal
-        open={isOpen}
         title={isEditing ? `Редактировать ${promotionForm.title.trim() || 'акцию'}` : 'Новая акция'}
         subtitle="Предложения магазинов, сроки и публикация."
-        onClose={closeForm}
+        open={isOpen && !confirmCloseOpen}
+        onClose={requestClose}
         labelledBy="promotion-modal-title"
+        error={error}
         footer={
           <>
+            {isDirty ? (
+              <span className={styles.dirtyHint}>Есть несохранённые изменения</span>
+            ) : null}
             <button className={styles.ghostBtn} type="button" onClick={closeForm}>
               Отмена
             </button>
@@ -223,101 +278,207 @@ export default function PromotionsTab({
           </>
         }
       >
-        <div className={styles.form}>
+        <div className={styles.form} onChange={() => setError(null)}>
+          <h3 className={styles.formSectionTitle}>Основное</h3>
           <label className={styles.field}>
-            <span className={styles.label}>Заголовок *</span>
+            <span className={styles.label}>Название <span className={styles.requiredMark}>*</span></span>
             <input
               className={styles.input}
+              name="title"
+              maxLength={200}
               value={promotionForm.title}
-              onChange={(e) => setPromotionForm((prev) => ({ ...prev, title: e.target.value }))}
+              aria-invalid={Boolean(fieldErrors.title) || undefined}
+              aria-describedby={fieldErrors.title ? 'promotion-title-error' : undefined}
+              onChange={(e) => handleTitleChange(e.target.value)}
+              onBlur={() => onBlurField('title')}
             />
+            {fieldErrors.title ? (
+              <span id="promotion-title-error" className={styles.fieldError} role="alert">
+                {fieldErrors.title}
+              </span>
+            ) : null}
           </label>
-          <label className={styles.field}>
-            <span className={styles.label}>Slug *</span>
+          <div className={styles.field}>
+            <span className={styles.label}>Slug <span className={styles.requiredMark}>*</span></span>
             <input
               className={styles.input}
+              name="slug"
+              maxLength={200}
+              placeholder="создаётся автоматически из названия"
               value={promotionForm.slug}
-              onChange={(e) => setPromotionForm((prev) => ({ ...prev, slug: e.target.value }))}
+              aria-invalid={Boolean(fieldErrors.slug) || undefined}
+              aria-describedby={fieldErrors.slug ? 'promotion-slug-error' : 'promotion-slug-hint'}
+              onChange={(e) => {
+                setSlugTouched(true);
+                onClearFieldError('slug');
+                setPromotionForm((prev) => ({ ...prev, slug: e.target.value }));
+              }}
+              onBlur={() => onBlurField('slug')}
             />
-          </label>
+            {fieldErrors.slug ? (
+              <span id="promotion-slug-error" className={styles.fieldError} role="alert">
+                {fieldErrors.slug}
+              </span>
+            ) : (
+              <span id="promotion-slug-hint" className={styles.hint}>
+                Создаётся автоматически из названия. После ручного изменения больше не перезаписывается.
+              </span>
+            )}
+          </div>
           <label className={styles.field}>
             <span className={styles.label}>Описание</span>
             <textarea
               className={styles.textarea}
+              name="description"
+              maxLength={5000}
               value={promotionForm.description ?? ''}
-              onChange={(e) => setPromotionForm((prev) => ({ ...prev, description: e.target.value }))}
+              aria-invalid={Boolean(fieldErrors.description) || undefined}
+              aria-describedby={fieldErrors.description ? 'promotion-description-error' : undefined}
+              onChange={(e) => {
+                onClearFieldError('description');
+                setPromotionForm((prev) => ({ ...prev, description: e.target.value }));
+              }}
+              onBlur={() => onBlurField('description')}
             />
+            {fieldErrors.description ? (
+              <span id="promotion-description-error" className={styles.fieldError} role="alert">
+                {fieldErrors.description}
+              </span>
+            ) : null}
           </label>
           <label className={styles.field}>
             <span className={styles.label}>Условия</span>
             <textarea
               className={styles.textarea}
+              name="terms"
+              maxLength={20000}
               value={promotionForm.terms ?? ''}
-              onChange={(e) => setPromotionForm((prev) => ({ ...prev, terms: e.target.value }))}
+              aria-invalid={Boolean(fieldErrors.terms) || undefined}
+              aria-describedby={fieldErrors.terms ? 'promotion-terms-error' : undefined}
+              onChange={(e) => {
+                onClearFieldError('terms');
+                setPromotionForm((prev) => ({ ...prev, terms: e.target.value }));
+              }}
+              onBlur={() => onBlurField('terms')}
             />
+            {fieldErrors.terms ? (
+              <span id="promotion-terms-error" className={styles.fieldError} role="alert">
+                {fieldErrors.terms}
+              </span>
+            ) : null}
           </label>
-          <label className={styles.field}>
-            <span className={styles.label}>Текст кнопки</span>
-            <input
-              className={styles.input}
-              value={promotionForm.buttonText ?? ''}
-              onChange={(e) => setPromotionForm((prev) => ({ ...prev, buttonText: e.target.value }))}
-            />
-          </label>
-          <label className={styles.field}>
-            <span className={styles.label}>Ссылка кнопки</span>
-            <input
-              className={styles.input}
-              value={promotionForm.buttonUrl ?? ''}
-              onChange={(e) => setPromotionForm((prev) => ({ ...prev, buttonUrl: e.target.value }))}
-            />
-          </label>
-          <label className={styles.field}>
-            <span className={styles.label}>Магазин</span>
-            <select
-              className={styles.input}
+
+          <h3 className={styles.formSectionTitle}>Магазин и арендатор</h3>
+          <div className={styles.field}>
+            <span className={styles.label}>
+              Магазин {isActive ? <span className={styles.requiredMark}>*</span> : null}
+            </span>
+            <FilterableSelect
               value={promotionForm.storeId ?? ''}
-              onChange={(e) => setPromotionForm((prev) => ({ ...prev, storeId: e.target.value || null }))}
-            >
-              <option value="">— без магазина —</option>
-              {stores.map((store) => (
-                <option key={store.id} value={store.id}>
-                  {store.name} ({store.slug})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={styles.field}>
+              onChange={(value) => {
+                const storeId = value || null;
+                const store = storeId ? stores.find((item) => item.id === storeId) : null;
+                onClearFieldError('storeId');
+                onClearFieldError('tenantId');
+                setPromotionForm((prev) => ({
+                  ...prev,
+                  storeId,
+                  tenantId: store ? store.tenantId ?? null : null,
+                }));
+              }}
+              options={storeOptions}
+              placeholder="— без магазина —"
+              ariaLabel="Магазин акции"
+              name="storeId"
+              invalid={Boolean(fieldErrors.storeId)}
+              describedBy={fieldErrors.storeId ? 'promotion-store-error' : 'promotion-store-hint'}
+              searchPlaceholder="Поиск магазина…"
+              onBlur={() => onBlurField('storeId')}
+            />
+            {fieldErrors.storeId ? (
+              <span id="promotion-store-error" className={styles.fieldError} role="alert">
+                {fieldErrors.storeId}
+              </span>
+            ) : isActive ? (
+              <span id="promotion-store-hint" className={styles.hint}>
+                Для активной акции магазин обязателен. Арендатор определяется по магазину.
+              </span>
+            ) : (
+              <span id="promotion-store-hint" className={styles.hint}>
+                Для черновика магазин можно не выбирать.
+              </span>
+            )}
+          </div>
+          <div className={styles.field}>
             <span className={styles.label}>Арендатор</span>
-            <select
-              className={styles.input}
-              value={promotionForm.tenantId ?? ''}
-              onChange={(e) => setPromotionForm((prev) => ({ ...prev, tenantId: e.target.value || null }))}
-            >
-              <option value="">— без арендатора —</option>
-              {tenants.map((tenant) => (
-                <option key={tenant.id} value={tenant.id}>
-                  {tenant.name} ({tenant.slug})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={styles.field}>
+            {selectedStore ? (
+              <>
+                <div className={styles.readOnlyValue} aria-live="polite">
+                  {derivedTenant
+                    ? `${derivedTenant.name} (${derivedTenant.slug})`
+                    : 'У выбранного магазина не указан арендатор'}
+                </div>
+                <span className={styles.hint}>
+                  Арендатор берётся из выбранного магазина и не редактируется здесь.
+                </span>
+              </>
+            ) : canAssignTenant ? (
+              <>
+                <FilterableSelect
+                  value={promotionForm.tenantId ?? ''}
+                  onChange={(value) => {
+                    onClearFieldError('tenantId');
+                    setPromotionForm((prev) => ({ ...prev, tenantId: value || null }));
+                  }}
+                  options={tenantOptions}
+                  placeholder="— без арендатора —"
+                  ariaLabel="Арендатор акции"
+                  name="tenantId"
+                  invalid={Boolean(fieldErrors.tenantId)}
+                  describedBy={fieldErrors.tenantId ? 'promotion-tenant-error' : 'promotion-tenant-hint'}
+                  searchPlaceholder="Поиск арендатора…"
+                  onBlur={() => onBlurField('tenantId')}
+                />
+                {fieldErrors.tenantId ? (
+                  <span id="promotion-tenant-error" className={styles.fieldError} role="alert">
+                    {fieldErrors.tenantId}
+                  </span>
+                ) : (
+                  <span id="promotion-tenant-hint" className={styles.hint}>
+                    Для черновика можно выбрать вручную. Для публикации нужен магазин с арендатором.
+                  </span>
+                )}
+              </>
+            ) : (
+              <>
+                <div className={styles.readOnlyValue}>
+                  Определяется автоматически по выбранному магазину
+                </div>
+                {fieldErrors.tenantId ? (
+                  <span className={styles.fieldError} role="alert">
+                    {fieldErrors.tenantId}
+                  </span>
+                ) : null}
+              </>
+            )}
+          </div>
+
+          <h3 className={styles.formSectionTitle}>Медиа</h3>
+          <div className={styles.field}>
             <span className={styles.label}>Изображение</span>
-            <select
-              className={styles.input}
+            <FilterableSelect
               value={promotionForm.imageAssetId ?? ''}
-              onChange={(e) => setPromotionForm((prev) => ({ ...prev, imageAssetId: e.target.value || null }))}
-            >
-              <option value="">— без изображения —</option>
-              {fileAssets
-                .filter((a) => a.mimeType?.startsWith('image/'))
-                .map((asset) => (
-                  <option key={asset.id} value={asset.id}>
-                    {asset.originalName ?? asset.filename}
-                  </option>
-                ))}
-            </select>
+              onChange={(value) => {
+                onClearFieldError('imageAssetId');
+                setPromotionForm((prev) => ({ ...prev, imageAssetId: value || null }));
+              }}
+              options={imageOptions}
+              placeholder="— без изображения —"
+              ariaLabel="Изображение акции"
+              name="imageAssetId"
+              searchPlaceholder="Поиск изображения…"
+              minOptionsForSearch={5}
+            />
             <input
               type="file"
               accept="image/*"
@@ -325,61 +486,173 @@ export default function PromotionsTab({
               disabled={uploading}
               style={{ marginTop: 8 }}
             />
+            {uploading ? <span className={styles.hint}>Загрузка изображения…</span> : null}
             <span className={styles.hint}>
               Рекомендуемый размер: 800×400 px. Поддерживаются JPG, PNG, GIF, WEBP.
             </span>
+          </div>
+          {previewAsset ? (
+            <div className={styles.preview}>
+              <div className={styles.storePreviewCard}>
+                <div className={styles.previewCover} style={{ aspectRatio: 'auto' }}>
+                  <img src={resolveAssetUrl(previewAsset.url)} alt={promotionForm.title || 'Preview'} />
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          <h3 className={styles.formSectionTitle}>Период и публикация</h3>
+          <label className={styles.checkboxField}>
+            <input
+              type="checkbox"
+              name="isActive"
+              checked={isActive}
+              onChange={(e) => {
+                onClearFieldError('startsAt');
+                onClearFieldError('endsAt');
+                onClearFieldError('storeId');
+                setPromotionForm((prev) => ({ ...prev, isActive: e.target.checked }));
+              }}
+            />
+            <span>Активна (опубликовать)</span>
           </label>
           <label className={styles.field}>
-            <span className={styles.label}>Дата начала</span>
+            <span className={styles.label}>
+              Дата начала {isActive ? <span className={styles.requiredMark}>*</span> : null}
+            </span>
             <input
               className={styles.input}
+              name="startsAt"
               type="datetime-local"
-              value={(promotionForm.startsAt ?? '').slice(0, 16)}
-              onChange={(e) => setPromotionForm((prev) => ({ ...prev, startsAt: e.target.value ? new Date(e.target.value).toISOString() : null }))}
+              value={isoToLocalDateTimeInput(promotionForm.startsAt)}
+              aria-invalid={Boolean(fieldErrors.startsAt) || undefined}
+              aria-describedby={fieldErrors.startsAt ? 'promotion-starts-error' : undefined}
+              onChange={(e) => {
+                onClearFieldError('startsAt');
+                onClearFieldError('endsAt');
+                setPromotionForm((prev) => ({
+                  ...prev,
+                  startsAt: localDateTimeInputToIso(e.target.value),
+                }));
+              }}
+              onBlur={() => onBlurField('startsAt')}
             />
+            {fieldErrors.startsAt ? (
+              <span id="promotion-starts-error" className={styles.fieldError} role="alert">
+                {fieldErrors.startsAt}
+              </span>
+            ) : null}
           </label>
           <label className={styles.field}>
-            <span className={styles.label}>Дата окончания</span>
+            <span className={styles.label}>
+              Дата окончания {isActive ? <span className={styles.requiredMark}>*</span> : null}
+            </span>
             <input
               className={styles.input}
+              name="endsAt"
               type="datetime-local"
-              value={(promotionForm.endsAt ?? '').slice(0, 16)}
-              onChange={(e) => setPromotionForm((prev) => ({ ...prev, endsAt: e.target.value ? new Date(e.target.value).toISOString() : null }))}
+              value={isoToLocalDateTimeInput(promotionForm.endsAt)}
+              aria-invalid={Boolean(fieldErrors.endsAt) || undefined}
+              aria-describedby={fieldErrors.endsAt ? 'promotion-ends-error' : 'promotion-ends-hint'}
+              onChange={(e) => {
+                onClearFieldError('endsAt');
+                setPromotionForm((prev) => ({
+                  ...prev,
+                  endsAt: localDateTimeInputToIso(e.target.value),
+                }));
+              }}
+              onBlur={() => onBlurField('endsAt')}
             />
+            {fieldErrors.endsAt ? (
+              <span id="promotion-ends-error" className={styles.fieldError} role="alert">
+                {fieldErrors.endsAt}
+              </span>
+            ) : (
+              <span id="promotion-ends-hint" className={styles.hint}>
+                Для активной акции обе даты обязательны, окончание позже начала.
+              </span>
+            )}
           </label>
           <label className={styles.field}>
             <span className={styles.label}>Порядок</span>
             <input
               className={styles.input}
+              name="sortOrder"
               type="number"
               min={0}
+              max={1000000}
+              step={1}
               value={promotionForm.sortOrder}
-              onChange={(e) => setPromotionForm((prev) => ({ ...prev, sortOrder: Number(e.target.value) || 0 }))}
+              aria-invalid={Boolean(fieldErrors.sortOrder) || undefined}
+              aria-describedby={fieldErrors.sortOrder ? 'promotion-sort-error' : 'promotion-sort-hint'}
+              onChange={(e) => {
+                onClearFieldError('sortOrder');
+                setPromotionForm((prev) => ({ ...prev, sortOrder: e.target.value }));
+              }}
+              onBlur={() => onBlurField('sortOrder')}
             />
+            {fieldErrors.sortOrder ? (
+              <span id="promotion-sort-error" className={styles.fieldError} role="alert">
+                {fieldErrors.sortOrder}
+              </span>
+            ) : (
+              <span id="promotion-sort-hint" className={styles.hint}>
+                Чем меньше число, тем выше акция в списке. Можно оставить пустым — будет 0.
+              </span>
+            )}
           </label>
-          <label className={styles.checkboxField}>
+
+          <h3 className={styles.formSectionTitle}>Кнопка</h3>
+          <label className={styles.field}>
+            <span className={styles.label}>Текст кнопки</span>
             <input
-              type="checkbox"
-              checked={promotionForm.isActive}
-              onChange={(e) => setPromotionForm((prev) => ({ ...prev, isActive: e.target.checked }))}
+              className={styles.input}
+              name="buttonText"
+              maxLength={120}
+              value={promotionForm.buttonText ?? ''}
+              aria-invalid={Boolean(fieldErrors.buttonText) || undefined}
+              aria-describedby={fieldErrors.buttonText ? 'promotion-buttontext-error' : undefined}
+              onChange={(e) => {
+                onClearFieldError('buttonText');
+                setPromotionForm((prev) => ({ ...prev, buttonText: e.target.value }));
+              }}
+              onBlur={() => onBlurField('buttonText')}
             />
-            <span>Активна</span>
+            {fieldErrors.buttonText ? (
+              <span id="promotion-buttontext-error" className={styles.fieldError} role="alert">
+                {fieldErrors.buttonText}
+              </span>
+            ) : null}
           </label>
-          {promotionForm.title || previewAsset ? (
-            <div className={styles.preview}>
-              <div className={styles.storePreviewCard}>
-                <div className={styles.previewCover} style={{ aspectRatio: 'auto' }}>
-                  {previewAsset ? (
-                    <img src={resolveAssetUrl(previewAsset.url)} alt={promotionForm.title || 'Preview'} />
-                  ) : (
-                    <div style={{ padding: 16, color: '#666' }}>Без изображения</div>
-                  )}
-                </div>
-              </div>
-            </div>
-          ) : null}
+          <label className={styles.field}>
+            <span className={styles.label}>Ссылка кнопки</span>
+            <input
+              className={styles.input}
+              name="buttonUrl"
+              maxLength={2048}
+              placeholder="/stores/... или https://..."
+              value={promotionForm.buttonUrl ?? ''}
+              aria-invalid={Boolean(fieldErrors.buttonUrl) || undefined}
+              aria-describedby={fieldErrors.buttonUrl ? 'promotion-buttonurl-error' : undefined}
+              onChange={(e) => {
+                onClearFieldError('buttonUrl');
+                setPromotionForm((prev) => ({ ...prev, buttonUrl: e.target.value }));
+              }}
+              onBlur={() => onBlurField('buttonUrl')}
+            />
+            {fieldErrors.buttonUrl ? (
+              <span id="promotion-buttonurl-error" className={styles.fieldError} role="alert">
+                {fieldErrors.buttonUrl}
+              </span>
+            ) : null}
+          </label>
         </div>
       </Modal>
+      <UnsavedChangesModal
+        open={confirmCloseOpen}
+        onStay={() => setConfirmCloseOpen(false)}
+        onDiscard={closeForm}
+      />
     </>
   );
 }

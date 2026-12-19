@@ -6,7 +6,7 @@ export interface CreateRouteNodeInput {
   floorId: string;
   type?: ApiRouteNodeType;
   name?: string;
-  code?: string;
+  code?: string | null;
   x: number;
   y: number;
   z?: number;

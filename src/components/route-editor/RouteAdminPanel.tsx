@@ -165,6 +165,7 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
   const [editX, setEditX] = useState('');
   const [editY, setEditY] = useState('');
   const [editZ, setEditZ] = useState('');
+  const [coordError, setCoordError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchFloors()
@@ -245,7 +246,8 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
     setEditX(selectedNode ? String(selectedNode.x) : '');
     setEditY(selectedNode ? String(selectedNode.y) : '');
     setEditZ(selectedNode ? String(selectedNode.z ?? 0) : '');
-  }, [selectedNode?.code, selectedNode?.mapObjectId, selectedNode?.x, selectedNode?.y, selectedNode?.z]);
+    setCoordError(null);
+  }, [selectedNode?.id, selectedNode?.code, selectedNode?.mapObjectId, selectedNode?.x, selectedNode?.y, selectedNode?.z]);
 
   const planMetrics = useMemo(() => {
     const floor = floors.find((f) => f.id === floorId);
@@ -432,6 +434,8 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
       };
       const created = await createRouteNode(input);
       setNodes((prev) => [...prev, created]);
+      // Сразу открываем созданный узел в панели, чтобы можно было продолжить работу с ним.
+      setSelectedNodeId(created.id);
       const holder: { node: ApiRouteNode } = { node: created };
       recordHistory({
         undo: async () => {
@@ -506,15 +510,34 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
 
   async function handleSaveCoords() {
     if (!selectedNodeId) return;
-    const maxX = planMetrics?.width ?? Number.POSITIVE_INFINITY;
-    const maxY = planMetrics?.height ?? Number.POSITIVE_INFINITY;
-    const x = clampCoord(Number(editX), maxX);
-    const y = clampCoord(Number(editY), maxY);
-    const z = Math.max(0, Math.round(Number(editZ) || 0));
-    if (!Number.isFinite(x) || !Number.isFinite(y)) {
-      setError('Координаты должны быть числами');
+    const rawX = editX.trim();
+    const rawY = editY.trim();
+    const rawZ = editZ.trim();
+    if (!rawX || !rawY) {
+      setCoordError('Введите координаты X и Y');
       return;
     }
+    const parsedX = Number(rawX);
+    const parsedY = Number(rawY);
+    const parsedZ = rawZ === '' ? 0 : Number(rawZ);
+    if (!Number.isFinite(parsedX) || !Number.isFinite(parsedY)) {
+      setCoordError('Координаты X и Y должны быть числами');
+      return;
+    }
+    if (!Number.isFinite(parsedZ)) {
+      setCoordError('Координата Z должна быть числом');
+      return;
+    }
+    if (parsedX < 0 || parsedY < 0 || parsedZ < 0) {
+      setCoordError('Координаты не могут быть отрицательными');
+      return;
+    }
+    const maxX = planMetrics?.width ?? Number.POSITIVE_INFINITY;
+    const maxY = planMetrics?.height ?? Number.POSITIVE_INFINITY;
+    const x = clampCoord(parsedX, maxX);
+    const y = clampCoord(parsedY, maxY);
+    const z = Math.max(0, Math.round(parsedZ));
+    setCoordError(null);
     setEditX(String(x));
     setEditY(String(y));
     setEditZ(String(z));
@@ -582,7 +605,7 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
     setError(null);
     try {
       const updated = await updateRouteNode(selectedNodeId, {
-        code: editingCode.trim() || undefined,
+        code: editingCode.trim() || null,
       });
       setNodes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
     } catch (err) {
@@ -834,6 +857,7 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
             <span>Код (для связи между этажами)</span>
             <input
               className={styles.input}
+              maxLength={120}
               value={newNodeCode}
               onChange={(e) => setNewNodeCode(e.target.value)}
               placeholder="напр. elevator-1, stairs-a"
@@ -931,7 +955,7 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
         hint={hint}
       />
 
-      {error ? <p className={styles.error}>{error}</p> : null}
+      {error ? <p className={styles.error} role="alert">{error}</p> : null}
 
       <div className={styles.body}>
         <div className={styles.canvasWrap}>
@@ -1061,6 +1085,7 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
               <div className={styles.sideScroll}>
               <p className={styles.muted}>ID: {selectedNode.id}</p>
               <p className={styles.muted}>Тип: {NODE_TYPE_LABELS[selectedNode.type]}</p>
+              <h4 className={styles.sideSectionTitle}>Положение на плане</h4>
               <div className={styles.coordRow}>
                 <label className={styles.field}>
                   <span>X</span>
@@ -1068,7 +1093,10 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
                     className={styles.input}
                     type="number"
                     value={editX}
-                    onChange={(e) => setEditX(e.target.value)}
+                    onChange={(e) => {
+                      setEditX(e.target.value);
+                      setCoordError(null);
+                    }}
                     onBlur={() => void handleSaveCoords()}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
@@ -1084,7 +1112,10 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
                     className={styles.input}
                     type="number"
                     value={editY}
-                    onChange={(e) => setEditY(e.target.value)}
+                    onChange={(e) => {
+                      setEditY(e.target.value);
+                      setCoordError(null);
+                    }}
                     onBlur={() => void handleSaveCoords()}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
@@ -1100,7 +1131,10 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
                     className={styles.input}
                     type="number"
                     value={editZ}
-                    onChange={(e) => setEditZ(e.target.value)}
+                    onChange={(e) => {
+                      setEditZ(e.target.value);
+                      setCoordError(null);
+                    }}
                     onBlur={() => void handleSaveCoords()}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
@@ -1119,14 +1153,23 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
                   Сохранить
                 </button>
               </div>
+              {coordError ? (
+                <p className={styles.error} role="alert">{coordError}</p>
+              ) : null}
+              <p className={styles.hint}>
+                Допустимый диапазон: X 0–{planMetrics?.width ?? 900}, Y 0–{planMetrics?.height ?? 600}.
+              </p>
               {selectedNode.mapObjectId ? (
                 <p className={styles.muted}>MapObject: {selectedNode.mapObjectId}</p>
               ) : null}
               {isVerticalType(selectedNode.type) ? (
+                <>
+                <h4 className={styles.sideSectionTitle}>Код между этажами</h4>
                 <label className={styles.field}>
                   <span>Код (для связи между этажами)</span>
                   <input
                     className={styles.input}
+                    maxLength={120}
                     value={editingCode}
                     onChange={(e) => setEditingCode(e.target.value)}
                     placeholder="напр. elevator-1, stairs-a"
@@ -1140,6 +1183,12 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
                     Сохранить код
                   </button>
                 </label>
+                <p className={styles.muted}>
+                  {editingCode.trim()
+                    ? 'Узлы с одинаковым кодом на разных этажах связываются в один переход.'
+                    : 'Укажите код, чтобы связать этот узел с одноимёнными узлами других этажей.'}
+                </p>
+                </>
               ) : null}
               {isVerticalType(selectedNode.type) && editingCode.trim() ? (
                 <VerticalNodeMatches
@@ -1151,6 +1200,8 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
                 />
               ) : null}
               {selectedNode.type === 'STAIRS' ? (
+                <>
+                <h4 className={styles.sideSectionTitle}>Дополнительно</h4>
                 <label className={styles.checkbox}>
                   <input
                     type="checkbox"
@@ -1161,24 +1212,29 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
                   />
                   <span>Пожарная лестница (эвакуация)</span>
                 </label>
+                </>
               ) : null}
-              {selectedNode
-                ? renderBindingControl(
-                    selectedNode.type,
-                    editingAnchorMapObjectId,
-                    setEditingAnchorMapObjectId,
-                  )
-                : null}
               {selectedNode &&
-              MAP_OBJECT_TYPES_BY_NODE[selectedNode.type].length > 0 ? (
-                <button
-                  type="button"
-                  className={styles.modeBtn}
-                  onClick={handleUpdateNodeBinding}
-                  disabled={!selectedNode}
-                >
-                  Сохранить привязку
-                </button>
+              (selectedNode.mapObjectId ||
+                MAP_OBJECT_TYPES_BY_NODE[selectedNode.type].length > 0) ? (
+                <>
+                <h4 className={styles.sideSectionTitle}>Привязка к объекту карты</h4>
+                {renderBindingControl(
+                  selectedNode.type,
+                  editingAnchorMapObjectId,
+                  setEditingAnchorMapObjectId,
+                )}
+                {MAP_OBJECT_TYPES_BY_NODE[selectedNode.type].length > 0 ? (
+                  <button
+                    type="button"
+                    className={styles.modeBtn}
+                    onClick={handleUpdateNodeBinding}
+                    disabled={!selectedNode}
+                  >
+                    Сохранить привязку
+                  </button>
+                ) : null}
+                </>
               ) : null}
               </div>
             </div>

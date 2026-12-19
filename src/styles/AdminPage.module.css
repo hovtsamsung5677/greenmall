@@ -1179,6 +1179,10 @@ select.input:focus {
   animation: adminRise 170ms ease;
 }
 
+.modalCompact {
+  width: min(100%, 420px);
+}
+
 .modalHeader {
   display: flex;
   align-items: flex-start;
@@ -1273,6 +1277,29 @@ select.input:focus {
   }
   .modalFooter { border-radius: 0; }
   .modalFooter > button { flex: 1 1 auto; }
+
+  /* Небольшие окна подтверждения остаются модалками, а не полноэкранными листами. */
+  .modalOverlayCompact {
+    padding: 16px 12px;
+    align-items: center;
+  }
+  .modalCompact {
+    width: min(100%, 420px);
+    max-height: calc(100dvh - 32px);
+    min-height: 0;
+    border: 1px solid var(--admin-line);
+    border-radius: 14px;
+  }
+  .modalCompact .modalHeader {
+    padding: 16px 18px;
+  }
+  .modalCompact .modalBody {
+    padding: 16px 18px;
+  }
+  .modalCompact .modalFooter {
+    padding: 14px 18px;
+    border-radius: 0 0 14px 14px;
+  }
 }
 
 .loginPage {
@@ -1483,4 +1510,88 @@ select.input:focus {
   .brand {
     margin-left: -12px;
   }
+}
+
+/* --- UX-доработки админских форм --- */
+.formSectionTitle {
+  grid-column: 1 / -1;
+  margin: 4px 0 -2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--admin-line);
+  color: var(--admin-ink);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.formSectionTitle:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.fieldError {
+  margin: 0;
+  color: var(--admin-danger);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.requiredMark {
+  color: var(--admin-danger);
+}
+.input[aria-invalid='true'],
+.textarea[aria-invalid='true'] {
+  border-color: #d48a8a;
+  box-shadow: 0 0 0 2px rgba(182, 60, 60, 0.1);
+}
+.notice {
+  margin: 0;
+  padding: 10px 13px;
+  border: 1px solid #cfdcb8;
+  border-radius: 8px;
+  color: #3f5a22;
+  background: #f4f8ec;
+  font-size: 12px;
+  font-weight: 600;
+}
+.readOnlyValue {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid var(--admin-line);
+  border-radius: 6px;
+  color: var(--admin-text);
+  background: #f6f7f6;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+.filterSelect {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.filterSelectSearch {
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.dirtyHint {
+  margin-right: auto;
+  color: #8a6d1f;
+  font-size: 11px;
+  font-weight: 600;
+}
+.savedHint {
+  color: #3f5a22;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.confirmText {
+  margin: 0;
+  color: var(--admin-text);
+  font-size: 13px;
+  line-height: 1.55;
 }

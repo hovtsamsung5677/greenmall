@@ -31,6 +31,7 @@ export interface PromotionAdmin {
   endsAt: string | null;
   isActive: boolean;
   sortOrder: number;
+  metadata: Record<string, unknown> | null;
   createdAt: string;
   updatedAt: string;
   store: PromotionAdminStore | null;

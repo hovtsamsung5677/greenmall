@@ -1,4 +1,4 @@
-import { useState, type FormEvent, useRef } from 'react';
+import { useEffect, useState, type FormEvent, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import {
@@ -14,8 +14,10 @@ import {
 import type { ApiFloor, ApiStore } from '@api/types';
 import InfrastructureGlyph from '@components/MallMap/InfrastructureGlyph';
 import StorePositionPicker from './StorePositionPicker';
+import FilterableSelect from './FilterableSelect';
 import DeleteConfirmModal from './DeleteConfirmModal';
 import Modal from './Modal';
+import UnsavedChangesModal from './UnsavedChangesModal';
 import styles from '@styles/AdminPage.module.css';
 import iconStyles from '@styles/InfrastructureIconsTab.module.css';
 
@@ -34,6 +36,8 @@ function IconForm({
   editing,
   onClose,
   onSave,
+  error,
+  onClearError,
 }: {
   open: boolean;
   floor: ApiFloor;
@@ -41,10 +45,13 @@ function IconForm({
   editing: InfrastructureIcon | null;
   onClose: () => void;
   onSave: (values: { name: string; type: InfrastructureIconType; storeId: string | null; x: number; y: number }) => void;
+  error?: string;
+  onClearError?: () => void;
 }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
 
   const [initialName, setInitialName] = useState('');
   const [initialType, setInitialType] = useState<InfrastructureIconType>('ELEVATOR');
@@ -87,16 +94,41 @@ function IconForm({
   };
 
   const floorStores = stores.filter((store) => store.floorId === floor.id);
+  const saveDisabled = busy || pickerOpen || !draft?.position || !draft.name.trim();
+  const isDirty = editing
+    ? !draft ||
+      draft.name !== editing.name ||
+      draft.type !== editing.type ||
+      draft.storeId !== editing.storeId ||
+      !draft.position ||
+      draft.position.x !== editing.x ||
+      draft.position.y !== editing.y
+    : draft !== null && (draft.name.trim() !== '' || Boolean(draft.position));
+
+  function requestClose() {
+    if (isDirty) {
+      setConfirmCloseOpen(true);
+      return;
+    }
+    onClose();
+  }
+
+  function discardAndClose() {
+    setConfirmCloseOpen(false);
+    onClose();
+  }
 
   if (!open) return null;
 
   return (
+    <>
     <Modal
-      open={open}
+      open={open && !confirmCloseOpen}
       title={editing ? 'Редактирование иконки' : 'Добавление иконки'}
       subtitle="Задайте тип, подпись и укажите позицию на плане этажа."
-      onClose={onClose}
+      onClose={requestClose}
       labelledBy="admin-icons-modal-title"
+      error={error}
     >
       <form onSubmit={submit}>
         {busy && <p className={styles.muted}>Сохранение…</p>}
@@ -108,12 +140,21 @@ function IconForm({
               value={draft?.type ?? initialType}
               disabled={busy}
               onChange={(event) => {
+                onClearError?.();
                 const type = event.target.value as InfrastructureIconType;
                 setDraft((prev) => {
-                  const next = prev ?? { id: '', type, name: INFRASTRUCTURE_ICON_LABELS[type], storeId: null, position: null };
-                  return prev && prev.name === INFRASTRUCTURE_ICON_LABELS[initialType]
-                    ? { ...next, name: INFRASTRUCTURE_ICON_LABELS[type] }
-                    : next;
+                  const previousDefaultName = prev ? INFRASTRUCTURE_ICON_LABELS[prev.type] : '';
+                  const base =
+                    prev ?? { id: '', type, name: '', storeId: null, position: null };
+                  const shouldUpdateName =
+                    base.name.trim() === '' || base.name === previousDefaultName;
+                  return {
+                    ...base,
+                    type,
+                    name: shouldUpdateName
+                      ? INFRASTRUCTURE_ICON_LABELS[type]
+                      : base.name,
+                  };
                 });
               }}
             >
@@ -134,46 +175,61 @@ function IconForm({
             maxLength={100}
             disabled={busy}
             value={draft?.name ?? initialName}
-            onChange={(event) => setDraft((prev) => ({
-              ...(prev ?? { id: '', type: draft?.type ?? initialType, name: '', storeId: null, position: null }),
-              name: event.target.value,
-            }))}
+            onChange={(event) => {
+              onClearError?.();
+              setDraft((prev) => ({
+                ...(prev ?? { id: '', type: draft?.type ?? initialType, name: '', storeId: null, position: null }),
+                name: event.target.value,
+              }));
+            }}
           />
         </label>
-        <label className={styles.field}>
+        <div className={styles.field}>
           <span className={styles.label}>Карточка по нажатию</span>
-          <select
-            className={styles.input}
+          <FilterableSelect
             value={draft?.storeId ?? ''}
             disabled={busy}
-            onChange={(event) => setDraft((prev) => ({
-              ...(prev ?? { id: '', type: draft?.type ?? initialType, name: draft?.name ?? initialName, storeId: null, position: null }),
-              storeId: event.target.value || null,
-            }))}
-          >
-            <option value="">Без карточки</option>
-            {floorStores.map((store) => (
-              <option key={store.id} value={store.id}>{store.name}</option>
-            ))}
-          </select>
-        </label>
+            ariaLabel="Карточка магазина по нажатию"
+            placeholder="Без карточки"
+            searchPlaceholder="Поиск магазина…"
+            options={floorStores.map((store) => ({ value: store.id, label: store.name }))}
+            onChange={(value) => {
+              onClearError?.();
+              setDraft((prev) => ({
+                ...(prev ?? { id: '', type: draft?.type ?? initialType, name: draft?.name ?? initialName, storeId: null, position: null }),
+                storeId: value || null,
+              }));
+            }}
+          />
+          <span className={styles.hint}>
+            Необязательно: выберите магазин, карточка которого откроется при нажатии на иконку.
+          </span>
+        </div>
         <div className={iconStyles.actions}>
           <button
             type="button"
             className={styles.smallBtn}
             disabled={busy}
-            onClick={() => setPickerOpen(true)}
+            onClick={() => {
+              onClearError?.();
+              setPickerOpen(true);
+            }}
           >
             {draft?.position ? 'Переместить на плане' : 'Поставить на плане'}
           </button>
           {draft?.position && <span className={iconStyles.coords}>X {draft.position.x} · Y {draft.position.y}</span>}
-          <button type="submit" className={styles.primaryBtn} disabled={busy || pickerOpen || !draft?.position || !draft.name.trim()}>
+          <button type="submit" className={styles.primaryBtn} disabled={saveDisabled}>
             Сохранить
           </button>
-          <button type="button" className={styles.smallBtn} disabled={busy} onClick={onClose}>
+          <button type="button" className={styles.smallBtn} disabled={busy} onClick={requestClose}>
             Отмена
           </button>
         </div>
+        {!draft?.position ? (
+          <p className={styles.hint}>Отметьте позицию иконки на плане этажа, чтобы сохранить.</p>
+        ) : !draft.name.trim() ? (
+          <p className={styles.hint}>Укажите подпись на карте, чтобы сохранить.</p>
+        ) : null}
         {pickerOpen && (
           <StorePositionPicker
             open
@@ -186,6 +242,7 @@ function IconForm({
             referenceMarkers={[]}
             onClose={() => setPickerOpen(false)}
             onPick={(x, y) => {
+              onClearError?.();
               setDraft((prev) => ({ ...(prev ?? { id: '', type: initialType, name: initialName, storeId: null, position: null }), position: { x, y } }));
               setPickerOpen(false);
             }}
@@ -193,6 +250,12 @@ function IconForm({
         )}
       </form>
     </Modal>
+    <UnsavedChangesModal
+      open={open && confirmCloseOpen}
+      onStay={() => setConfirmCloseOpen(false)}
+      onDiscard={discardAndClose}
+    />
+    </>
   );
 }
 
@@ -211,15 +274,26 @@ export default function InfrastructureIconsTab({ floors, stores }: { floors: Api
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string>('');
   const [error, setError] = useState('');
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!highlightId) return;
+    const timer = window.setTimeout(() => setHighlightId(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [highlightId]);
 
   if (!floor) return <p className={styles.muted}>Нет доступных этажей.</p>;
 
   function openAdd() {
+    setError('');
+    setNotice('');
     setEditing(null);
     setModalOpen(true);
   }
 
   function openEdit(icon: InfrastructureIcon) {
+    setError('');
+    setNotice('');
     setEditing(icon);
     setModalOpen(true);
   }
@@ -229,9 +303,10 @@ export default function InfrastructureIconsTab({ floors, stores }: { floors: Api
     setError('');
     setNotice('');
     try {
-      await saveInfrastructureIcon(floor.id, values, editing?.id || undefined);
+      const saved = await saveInfrastructureIcon(floor.id, values, editing?.id || undefined);
       await queryClient.invalidateQueries({ queryKey: infrastructureIconsKey(floor.number) });
-      setNotice('Иконка сохранена.');
+      setNotice(editing ? 'Иконка сохранена.' : 'Иконка добавлена.');
+      setHighlightId(saved?.id ?? editing?.id ?? null);
       setModalOpen(false);
       setEditing(null);
     } catch (err) {
@@ -285,8 +360,8 @@ export default function InfrastructureIconsTab({ floors, stores }: { floors: Api
 
   return (
     <div className={iconStyles.editor}>
-      {error && <p className={styles.error} role="alert">{error}</p>}
-      {notice && <p className={styles.muted} role="status">{notice}</p>}
+      {error && !modalOpen && <p className={styles.error} role="alert">{error}</p>}
+      {notice && <p className={styles.notice} role="status">{notice}</p>}
       <div className={iconStyles.toolbar}>
         <label className={iconStyles.floorField}>
           <span className={iconStyles.floorLabel}>Этаж</span>
@@ -333,12 +408,14 @@ export default function InfrastructureIconsTab({ floors, stores }: { floors: Api
           setNotice('');
         }}
         onSave={save}
+        error={error}
+        onClearError={() => setError('')}
       />
 
       <DeleteConfirmModal
         open={deleteOpen}
         title="Удалить иконку"
-        message={`Подтвердите удаление «${deleteIcon?.name ?? ''}» с плана этажа.`}
+        message={`Иконка «${deleteIcon?.name ?? ''}» будет удалена с плана этажа. Магазины и их карточки останутся без изменений.`}
         confirmLabel="Удалить"
         cancelLabel="Отмена"
         busy={busy}
@@ -364,7 +441,11 @@ export default function InfrastructureIconsTab({ floors, stores }: { floors: Api
           {filtered.map((icon) => {
             const store = icon.storeId ? stores.find((s) => s.id === icon.storeId) : null;
             return (
-              <li className={iconStyles.row} key={icon.id}>
+              <li
+                className={`${iconStyles.row}${highlightId === icon.id ? ` ${iconStyles.rowHighlight}` : ''}`}
+                key={icon.id}
+                aria-current={highlightId === icon.id ? 'true' : undefined}
+              >
                 <span className={iconStyles.glyph}
                   style={{ color: iconColor(icon.type), borderColor: iconColor(icon.type), backgroundColor: `${iconColor(icon.type)}1a` }}>
                   <InfrastructureGlyph type={icon.type} />
@@ -376,7 +457,11 @@ export default function InfrastructureIconsTab({ floors, stores }: { floors: Api
                       {INFRASTRUCTURE_ICON_LABELS[icon.type]}
                     </span>
                     <span className={iconStyles.coords}>X {icon.x} · Y {icon.y}</span>
-                    {store && <span className={iconStyles.storeTag}>карточка: {store.name}</span>}
+                    {store ? (
+                      <span className={iconStyles.storeTag}>карточка: {store.name}</span>
+                    ) : (
+                      <span className={iconStyles.storeTag}>Без карточки</span>
+                    )}
                   </div>
                 </span>
                 <div className={iconStyles.rowActions}>

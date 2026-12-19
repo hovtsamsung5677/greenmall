@@ -34,6 +34,7 @@ export default function DeleteConfirmModal({
       subtitle={message}
       onClose={onCancel}
       labelledBy={labelledBy}
+      size="compact"
     >
       <div className={styles.modalFooter}>
         <button

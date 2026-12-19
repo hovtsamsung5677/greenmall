@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { ApiCategory } from '@api/types';
 import Modal from '@components/admin/Modal';
+import UnsavedChangesModal from '@components/admin/UnsavedChangesModal';
 import DeleteConfirmModal from '@components/admin/DeleteConfirmModal';
+import { slugify, type FieldErrors } from '@utils/adminValidation';
 import styles from '@styles/AdminPage.module.css';
 
 export type AdminCategoryForm = {
@@ -42,6 +44,11 @@ export type CategoriesTabProps = {
   setEditingCategoryId: (id: string | null) => void;
   actionLoading: string | null;
   error: string | null;
+  setError: (error: string | null) => void;
+  fieldErrors: FieldErrors;
+  onBlurField: (field: string) => void;
+  onClearFieldError: (field: string) => void;
+  isDirty: boolean;
   onSubmit: () => Promise<void>;
   onRemove: (id: string) => Promise<void>;
   onAddNew: () => void;
@@ -59,6 +66,11 @@ export default function CategoriesTab({
   setEditingCategoryId,
   actionLoading,
   error,
+  setError,
+  fieldErrors,
+  onBlurField,
+  onClearFieldError,
+  isDirty,
   onSubmit,
   onRemove,
   onAddNew,
@@ -69,10 +81,39 @@ export default function CategoriesTab({
   const isOpen = editingCategoryId !== null;
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+
+  useEffect(() => {
+    setSlugTouched(Boolean(editingCategoryId && editingCategoryId !== 'new'));
+  }, [editingCategoryId]);
+
+  function closeForm() {
+    setError(null);
+    onAddNew();
+  }
+
+  function requestClose() {
+    if (isDirty) {
+      setConfirmCloseOpen(true);
+      return;
+    }
+    closeForm();
+  }
+
+  function handleNameChange(value: string) {
+    onClearFieldError('name');
+    setCategoryForm((prev) => ({
+      ...prev,
+      name: value,
+      slug: slugTouched ? prev.slug : slugify(value),
+    }));
+    if (!slugTouched) onClearFieldError('slug');
+  }
 
   return (
     <>
-      {error ? <p className={styles.error}>{error}</p> : null}
+      {error && !isOpen ? <p className={styles.error} role="alert">{error}</p> : null}
 
       <section className={styles.panel}>
         <div className={styles.panelHeader}>
@@ -85,7 +126,11 @@ export default function CategoriesTab({
           <button
             className={styles.primaryBtn}
             type="button"
-            onClick={() => setEditingCategoryId('new')}
+            onClick={() => {
+              setError(null);
+              onAddNew();
+              setEditingCategoryId('new');
+            }}
             disabled={actionLoading !== null}
           >
             <span aria-hidden="true">＋</span>
@@ -111,6 +156,7 @@ export default function CategoriesTab({
                     className={styles.smallBtn}
                     type="button"
                     onClick={() => {
+                      setError(null);
                       setEditingCategoryId(category.id);
                       setCategoryForm(categoryToForm(category));
                     }}
@@ -124,9 +170,18 @@ export default function CategoriesTab({
                       setDeleteTarget({ id: category.id, name: category.name });
                       setDeleteOpen(true);
                     }}
-                    disabled={actionLoading === `delete-category-${category.id}` || deleteOpen}
+                    disabled={
+                      !category.isActive ||
+                      actionLoading === `delete-category-${category.id}` ||
+                      deleteOpen
+                    }
+                    title={!category.isActive ? 'Категория уже скрыта' : undefined}
                   >
-                    {actionLoading === `delete-category-${category.id}` ? '...' : 'Удалить'}
+                    {actionLoading === `delete-category-${category.id}`
+                      ? '...'
+                      : category.isActive
+                        ? 'Скрыть'
+                        : 'Скрыта'}
                   </button>
                 </div>
               </div>
@@ -137,9 +192,9 @@ export default function CategoriesTab({
 
       <DeleteConfirmModal
         open={deleteOpen}
-        title="Удалить категорию"
-        message={`Подтвердите удаление категории «${deleteTarget?.name ?? ''}».`}
-        confirmLabel="Удалить"
+        title="Скрыть категорию"
+        message={`Категория «${deleteTarget?.name ?? ''}» будет деактивирована и скрыта из публичного каталога. Магазины и данные категории сохранятся.`}
+        confirmLabel="Скрыть"
         cancelLabel="Отмена"
         busy={actionLoading === `delete-category-${deleteTarget?.id ?? ''}`}
         onConfirm={() => {
@@ -154,18 +209,22 @@ export default function CategoriesTab({
       />
 
       <Modal
-        open={isOpen}
+        open={isOpen && !confirmCloseOpen}
         title={
           editingCategoryId && editingCategoryId !== 'new'
             ? `Редактировать ${categoryForm.name.trim() || 'категорию'}`
             : 'Новая категория'
         }
         subtitle="Структура каталога и группировка магазинов."
-        onClose={onAddNew}
+        onClose={requestClose}
         labelledBy="category-modal-title"
+        error={error}
         footer={
           <>
-            <button className={styles.ghostBtn} type="button" onClick={onAddNew}>
+            {isDirty ? (
+              <span className={styles.dirtyHint}>Есть несохранённые изменения</span>
+            ) : null}
+            <button className={styles.ghostBtn} type="button" onClick={requestClose}>
               Отмена
             </button>
             <button
@@ -179,38 +238,67 @@ export default function CategoriesTab({
           </>
         }
       >
-        <div className={styles.form}>
+        <div className={styles.form} onChange={() => setError(null)}>
+          <h3 className={styles.formSectionTitle}>Основное</h3>
           <label className={styles.field}>
-            <span className={styles.label}>Название *</span>
+            <span className={styles.label}>Название <span className={styles.requiredMark}>*</span></span>
             <input
               className={styles.input}
+              name="name"
+              maxLength={120}
               value={categoryForm.name}
-              onChange={(e) =>
-                setCategoryForm((prev: AdminCategoryForm) => ({ ...prev, name: e.target.value }))
-              }
+              aria-invalid={Boolean(fieldErrors.name) || undefined}
+              aria-describedby={fieldErrors.name ? 'category-name-error' : undefined}
+              onChange={(e) => handleNameChange(e.target.value)}
+              onBlur={() => onBlurField('name')}
             />
+            {fieldErrors.name ? (
+              <span id="category-name-error" className={styles.fieldError} role="alert">
+                {fieldErrors.name}
+              </span>
+            ) : null}
           </label>
-          <label className={styles.field}>
+          <div className={styles.field}>
             <span className={styles.label}>Slug</span>
             <input
               className={styles.input}
+              name="slug"
+              maxLength={160}
+              placeholder="создаётся автоматически из названия"
               value={categoryForm.slug}
-              onChange={(e) =>
-                setCategoryForm((prev: AdminCategoryForm) => ({ ...prev, slug: e.target.value }))
-              }
+              aria-invalid={Boolean(fieldErrors.slug) || undefined}
+              aria-describedby={fieldErrors.slug ? 'category-slug-error' : 'category-slug-hint'}
+              onChange={(e) => {
+                setSlugTouched(true);
+                onClearFieldError('slug');
+                setCategoryForm((prev: AdminCategoryForm) => ({ ...prev, slug: e.target.value }));
+              }}
+              onBlur={() => onBlurField('slug')}
             />
-          </label>
+            {fieldErrors.slug ? (
+              <span id="category-slug-error" className={styles.fieldError} role="alert">
+                {fieldErrors.slug}
+              </span>
+            ) : (
+              <span id="category-slug-hint" className={styles.hint}>
+                Создаётся автоматически из названия. После ручного изменения больше не перезаписывается.
+              </span>
+            )}
+          </div>
           <label className={styles.field}>
             <span className={styles.label}>Описание</span>
             <textarea
               className={styles.textarea}
+              name="description"
               value={categoryForm.description}
               onChange={(e) =>
                 setCategoryForm((prev: AdminCategoryForm) => ({ ...prev, description: e.target.value }))
               }
             />
           </label>
-          <label className={styles.field}>
+
+          <h3 className={styles.formSectionTitle}>Отображение</h3>
+          <div className={styles.field}>
             <span className={styles.label}>Иконка</span>
             <span className={styles.iconUpload}>
               <input
@@ -239,28 +327,23 @@ export default function CategoriesTab({
                 <button
                   type="button"
                   className={styles.smallBtn}
-                  onClick={() => setCategoryForm((prev: AdminCategoryForm) => ({ ...prev, icon: '' }))}
+                  onClick={() => {
+                    onClearFieldError('icon');
+                    setCategoryForm((prev: AdminCategoryForm) => ({ ...prev, icon: '' }));
+                  }}
                 >
                   Удалить иконку
                 </button>
               ) : null}
             </span>
-          </label>
-          <label className={styles.field}>
-            <span className={styles.label}>Порядок</span>
-            <input
-              className={styles.input}
-              type="number"
-              min={0}
-              value={categoryForm.sortOrder}
-              onChange={(e) =>
-                setCategoryForm((prev: AdminCategoryForm) => ({ ...prev, sortOrder: e.target.value }))
-              }
-            />
-          </label>
+            {fieldErrors.icon ? (
+              <span className={styles.fieldError} role="alert">{fieldErrors.icon}</span>
+            ) : null}
+          </div>
           <label className={styles.checkboxField}>
             <input
               type="checkbox"
+              name="isActive"
               checked={categoryForm.isActive}
               onChange={(e) =>
                 setCategoryForm((prev: AdminCategoryForm) => ({ ...prev, isActive: e.target.checked }))
@@ -268,8 +351,44 @@ export default function CategoriesTab({
             />
             <span>Активна</span>
           </label>
+          <label className={styles.field}>
+            <span className={styles.label}>Порядок</span>
+            <input
+              className={styles.input}
+              name="sortOrder"
+              type="number"
+              min={0}
+              step={1}
+              max={1000000}
+              value={categoryForm.sortOrder}
+              aria-invalid={Boolean(fieldErrors.sortOrder) || undefined}
+              aria-describedby={fieldErrors.sortOrder ? 'category-sort-error' : 'category-sort-hint'}
+              onChange={(e) => {
+                onClearFieldError('sortOrder');
+                setCategoryForm((prev: AdminCategoryForm) => ({ ...prev, sortOrder: e.target.value }));
+              }}
+              onBlur={() => onBlurField('sortOrder')}
+            />
+            {fieldErrors.sortOrder ? (
+              <span id="category-sort-error" className={styles.fieldError} role="alert">
+                {fieldErrors.sortOrder}
+              </span>
+            ) : (
+              <span id="category-sort-hint" className={styles.hint}>
+                Чем меньше число, тем выше категория в списке.
+              </span>
+            )}
+          </label>
         </div>
       </Modal>
+      <UnsavedChangesModal
+        open={confirmCloseOpen}
+        onStay={() => setConfirmCloseOpen(false)}
+        onDiscard={() => {
+          setConfirmCloseOpen(false);
+          closeForm();
+        }}
+      />
     </>
   );
 }

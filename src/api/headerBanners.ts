@@ -40,10 +40,10 @@ export async function fetchActiveHeaderBanner(signal?: AbortSignal): Promise<Hea
 export async function createHeaderBanner(
   dto: {
     title: string;
-    subtitle?: string;
-    linkUrl?: string;
-    assetId?: string;
-    targetStoreId?: string;
+    subtitle?: string | null;
+    linkUrl?: string | null;
+    assetId?: string | null;
+    targetStoreId?: string | null;
     isActive?: boolean;
     sortOrder?: number;
   },
@@ -55,10 +55,10 @@ export async function updateHeaderBanner(
   id: string,
   dto: {
     title?: string;
-    subtitle?: string;
-    linkUrl?: string;
-    assetId?: string;
-    targetStoreId?: string;
+    subtitle?: string | null;
+    linkUrl?: string | null;
+    assetId?: string | null;
+    targetStoreId?: string | null;
     isActive?: boolean;
     sortOrder?: number;
   },

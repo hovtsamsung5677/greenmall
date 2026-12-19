@@ -303,3 +303,8 @@
   .meta { font-size: 13px; }
   .row { padding: 14px 18px; }
 }
+
+.rowHighlight {
+  background: #f1f7e8;
+  box-shadow: inset 3px 0 0 var(--brand, #557135);
+}

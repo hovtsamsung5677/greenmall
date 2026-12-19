@@ -1,8 +1,10 @@
 import { isBannerVideo } from '@api/headerBanners';
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { ApiStore, ApiFileAsset } from '@api/types';
 import Modal from '@components/admin/Modal';
+import UnsavedChangesModal from '@components/admin/UnsavedChangesModal';
 import DeleteConfirmModal from '@components/admin/DeleteConfirmModal';
+import FilterableSelect from '@components/admin/FilterableSelect';
 import styles from '@styles/AdminPage.module.css';
 import {
   createHeaderBanner,
@@ -13,6 +15,13 @@ import {
   type HeaderBanner,
 } from '@api/headerBanners';
 import { uploadFileAsset, resolveAssetUrl } from '@api/fileAssets';
+import {
+  focusFirstInvalidField,
+  isValidOptionalCtaUrl,
+  maxLengthError,
+  parseOptionalSortOrder,
+  type FieldErrors,
+} from '@utils/adminValidation';
 
 export type BannerForm = {
   title: string;
@@ -46,6 +55,34 @@ function bannerToForm(banner: HeaderBanner): BannerForm {
   };
 }
 
+function validateBannerForm(form: BannerForm): FieldErrors {
+  const errors: FieldErrors = {};
+  const title = form.title.trim();
+  const subtitle = form.subtitle.trim();
+  const linkUrl = form.linkUrl.trim();
+  if (!title) {
+    errors.title = 'Введите заголовок баннера';
+  } else {
+    const err = maxLengthError(title, 200, 'Заголовок баннера');
+    if (err) errors.title = err;
+  }
+  const subtitleError = maxLengthError(subtitle, 200, 'Подзаголовок');
+  if (subtitleError) errors.subtitle = subtitleError;
+  const linkError = maxLengthError(linkUrl, 2048, 'Ссылка');
+  if (linkError) {
+    errors.linkUrl = linkError;
+  } else if (!isValidOptionalCtaUrl(linkUrl)) {
+    errors.linkUrl = 'Ссылка должна начинаться с «/» или с «http://» / «https://»';
+  }
+  if (parseOptionalSortOrder(form.sortOrder) === null) {
+    errors.sortOrder = 'Порядок баннера должен быть целым числом от 0 до 1 000 000';
+  }
+  if (form.isActive && !form.assetId) {
+    errors.assetId = 'Для активного баннера загрузите изображение или видео';
+  }
+  return errors;
+}
+
 export type BannersTabProps = {
   stores: ApiStore[];
   fileAssets: ApiFileAsset[];
@@ -72,6 +109,10 @@ export default function BannersTab({
   const [uploading, setUploading] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [fileAssets, setFileAssets] = React.useState<ApiFileAsset[]>(initialFileAssets);
+  const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
+  const [baseline, setBaseline] = React.useState<string | null>(null);
+  const [notice, setNotice] = React.useState<string | null>(null);
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
 
   const load = React.useCallback(
     async (p = 1) => {
@@ -102,22 +143,68 @@ export default function BannersTab({
       .catch(() => setActivePreview(null));
   }, []);
 
+  React.useEffect(() => {
+    if (editingBannerId !== null) {
+      setBaseline(JSON.stringify(bannerForm));
+    } else {
+      setBaseline(null);
+    }
+    setFieldErrors({});
+    // Снимок формы нужен только в момент открытия/смены баннера.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingBannerId]);
+
+  React.useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const isDirty = editingBannerId !== null && baseline !== null && JSON.stringify(bannerForm) !== baseline;
+
+  function clearFieldError(field: string) {
+    setFieldErrors((prev) => {
+      if (!(field in prev)) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
+
+  function blurField(field: string) {
+    const message = validateBannerForm(bannerForm)[field] ?? null;
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+  }
+
   async function submitBanner() {
-    if (!bannerForm.title.trim()) {
-      setError('Заголовок обязателен');
+    const errors = validateBannerForm(bannerForm);
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setError(null);
+      focusFirstInvalidField(errors);
       return;
     }
+    setFieldErrors({});
+    const title = bannerForm.title.trim();
+    const subtitle = bannerForm.subtitle.trim();
+    const linkUrl = bannerForm.linkUrl.trim();
+    const sortOrder = parseOptionalSortOrder(bannerForm.sortOrder) as number;
 
     setSaving(true);
     setError(null);
     const payload = {
-      title: bannerForm.title.trim(),
-      subtitle: bannerForm.subtitle.trim() || undefined,
-      linkUrl: bannerForm.linkUrl.trim() || undefined,
-      assetId: bannerForm.assetId || undefined,
-      targetStoreId: bannerForm.targetStoreId || undefined,
+      title,
+      subtitle: subtitle || null,
+      linkUrl: linkUrl || null,
+      assetId: bannerForm.assetId || null,
+      targetStoreId: bannerForm.targetStoreId || null,
       isActive: bannerForm.isActive,
-      sortOrder: Number(bannerForm.sortOrder) || 0,
+      sortOrder,
     };
 
     try {
@@ -126,10 +213,12 @@ export default function BannersTab({
         setBanners((prev) =>
           prev.map((b) => (b.id === updated.id ? updated : b)),
         );
+        setNotice('Баннер сохранён.');
       } else {
         const created = await createHeaderBanner(payload);
         setBanners((prev) => [created, ...prev]);
         setTotal((t) => t + 1);
+        setNotice('Баннер создан.');
       }
 
       setBannerForm(emptyBannerForm);
@@ -152,6 +241,7 @@ export default function BannersTab({
     try {
       const asset = await uploadFileAsset(file, isBannerVideo({ mimeType: file.type, url: file.name }) ? 'VIDEO' : 'IMAGE');
       setBannerForm((prev) => ({ ...prev, assetId: asset.id }));
+      clearFieldError('assetId');
       setFileAssets((prev) => [asset, ...prev]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось загрузить файл');
@@ -168,40 +258,55 @@ export default function BannersTab({
     try {
       const deleted = await deleteHeaderBanner(id);
       setBanners((prev) => prev.map((b) => (b.id === deleted.id ? deleted : b)));
+      setNotice('Баннер удалён.');
       await load(page);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось удалить баннер');
     }
   }
 
-  const imageOptions = React.useMemo(
-    () => fileAssets.filter((a) => a.mimeType?.startsWith('image/') || a.mimeType?.startsWith('video/')),
+  const imageOptions = useMemo(
+    () =>
+      fileAssets
+        .filter((a) => a.mimeType?.startsWith('image/') || a.mimeType?.startsWith('video/'))
+        .map((a) => ({ value: a.id, label: a.originalName ?? a.filename })),
     [fileAssets],
   );
 
-  const storeOptions = React.useMemo(() => stores, [stores]);
+  const storeOptions = useMemo(
+    () => stores.map((store) => ({ value: store.id, label: `${store.name} (${store.slug})` })),
+    [stores],
+  );
 
   const previewAsset = React.useMemo(() => {
     const id = bannerForm.assetId;
     return fileAssets.find((a) => a.id === id) ?? null;
   }, [bannerForm.assetId, fileAssets]);
 
-  const targetStore = React.useMemo(() => {
-    const id = bannerForm.targetStoreId;
-    return stores.find((s) => s.id === id) ?? null;
-  }, [bannerForm.targetStoreId, stores]);
-
   const isOpen = editingBannerId !== null;
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const closeForm = () => {
+    setError(null);
+    setConfirmCloseOpen(false);
+    setFieldErrors({});
     setBannerForm(emptyBannerForm);
     setEditingBannerId(null);
   };
 
+  const requestClose = () => {
+    if (isDirty) {
+      setConfirmCloseOpen(true);
+      return;
+    }
+    closeForm();
+  };
+  const isEditing = editingBannerId !== null && editingBannerId !== 'new';
+
   return (
     <>
-      {error ? <p className={styles.error}>{error}</p> : null}
+      {notice ? <p className={styles.notice} role="status">{notice}</p> : null}
+      {error && !isOpen ? <p className={styles.error} role="alert">{error}</p> : null}
 
       <section className={styles.panel}>
         <div className={styles.panelHeader}>
@@ -214,7 +319,11 @@ export default function BannersTab({
           <button
             className={styles.primaryBtn}
             type="button"
-            onClick={() => setEditingBannerId('new')}
+            onClick={() => {
+              setError(null);
+              setBannerForm(emptyBannerForm);
+              setEditingBannerId('new');
+            }}
             disabled={actionLoading !== null}
           >
             <span aria-hidden="true">＋</span>
@@ -239,6 +348,7 @@ export default function BannersTab({
                     className={styles.smallBtn}
                     type="button"
                     onClick={() => {
+                      setError(null);
                       setEditingBannerId(banner.id);
                       setBannerForm(bannerToForm(banner));
                     }}
@@ -281,7 +391,7 @@ export default function BannersTab({
       <DeleteConfirmModal
         open={deleteOpen}
         title="Удалить баннер"
-        message={`Подтвердите удаление баннера «${deleteTarget?.name ?? ''}».`}
+        message={`Баннер «${deleteTarget?.name ?? ''}» будет удалён из списка и перестанет показываться на главной странице. Привязанный магазин и загруженный файл останутся в системе.`}
         confirmLabel="Удалить"
         cancelLabel="Отмена"
         busy={actionLoading === `delete-banner-${deleteTarget?.id ?? ''}`}
@@ -297,17 +407,21 @@ export default function BannersTab({
       />
 
       <Modal
-        open={isOpen}
+        open={isOpen && !confirmCloseOpen}
         title={
-          editingBannerId && editingBannerId !== 'new'
+          isEditing
             ? `Редактировать ${bannerForm.title.trim() || 'баннер'}`
             : 'Новый баннер'
         }
         subtitle="Рекламные изображения, форматы и расписание."
-        onClose={closeForm}
+        onClose={requestClose}
         labelledBy="banner-modal-title"
+        error={error}
         footer={
           <>
+            {isDirty ? (
+              <span className={styles.dirtyHint}>Есть несохранённые изменения</span>
+            ) : null}
             <button className={styles.ghostBtn} type="button" onClick={closeForm}>
               Отмена
             </button>
@@ -317,58 +431,100 @@ export default function BannersTab({
               onClick={submitBanner}
               disabled={saving || actionLoading !== null}
             >
-              {saving ? 'Сохранение…' : editingBannerId && editingBannerId !== 'new' ? 'Сохранить' : 'Создать'}
+              {saving ? 'Сохранение…' : isEditing ? 'Сохранить' : 'Создать'}
             </button>
           </>
         }
       >
-        <div className={styles.form}>
+        <div className={styles.form} onChange={() => setError(null)}>
+          <h3 className={styles.formSectionTitle}>Основное</h3>
           <label className={styles.field}>
-            <span className={styles.label}>Заголовок *</span>
+            <span className={styles.label}>Заголовок <span className={styles.requiredMark}>*</span></span>
             <input
               className={styles.input}
+              name="title"
+              maxLength={200}
               value={bannerForm.title}
-              onChange={(e) =>
-                setBannerForm((prev) => ({ ...prev, title: e.target.value }))
-              }
+              aria-invalid={Boolean(fieldErrors.title) || undefined}
+              aria-describedby={fieldErrors.title ? 'banner-title-error' : undefined}
+              onChange={(e) => {
+                clearFieldError('title');
+                setBannerForm((prev) => ({ ...prev, title: e.target.value }));
+              }}
+              onBlur={() => blurField('title')}
             />
+            {fieldErrors.title ? (
+              <span id="banner-title-error" className={styles.fieldError} role="alert">
+                {fieldErrors.title}
+              </span>
+            ) : null}
           </label>
           <label className={styles.field}>
             <span className={styles.label}>Подзаголовок</span>
             <input
               className={styles.input}
+              name="subtitle"
+              maxLength={200}
               value={bannerForm.subtitle}
-              onChange={(e) =>
-                setBannerForm((prev) => ({ ...prev, subtitle: e.target.value }))
-              }
+              aria-invalid={Boolean(fieldErrors.subtitle) || undefined}
+              aria-describedby={fieldErrors.subtitle ? 'banner-subtitle-error' : undefined}
+              onChange={(e) => {
+                clearFieldError('subtitle');
+                setBannerForm((prev) => ({ ...prev, subtitle: e.target.value }));
+              }}
+              onBlur={() => blurField('subtitle')}
             />
+            {fieldErrors.subtitle ? (
+              <span id="banner-subtitle-error" className={styles.fieldError} role="alert">
+                {fieldErrors.subtitle}
+              </span>
+            ) : null}
           </label>
           <label className={styles.field}>
             <span className={styles.label}>Ссылка</span>
             <input
               className={styles.input}
+              name="linkUrl"
+              maxLength={2048}
+              placeholder="/stores/... или https://..."
               value={bannerForm.linkUrl}
-              onChange={(e) =>
-                setBannerForm((prev) => ({ ...prev, linkUrl: e.target.value }))
-              }
+              aria-invalid={Boolean(fieldErrors.linkUrl) || undefined}
+              aria-describedby={fieldErrors.linkUrl ? 'banner-link-error' : undefined}
+              onChange={(e) => {
+                clearFieldError('linkUrl');
+                setBannerForm((prev) => ({ ...prev, linkUrl: e.target.value }));
+              }}
+              onBlur={() => blurField('linkUrl')}
             />
+            {fieldErrors.linkUrl ? (
+              <span id="banner-link-error" className={styles.fieldError} role="alert">
+                {fieldErrors.linkUrl}
+              </span>
+            ) : null}
           </label>
-          <label className={styles.field}>
-            <span className={styles.label}>Изображение или видео</span>
-            <select
-              className={styles.input}
+
+          <h3 className={styles.formSectionTitle}>Медиа</h3>
+          <div className={styles.field}>
+            <span className={styles.label}>
+              Изображение или видео{' '}
+              {bannerForm.isActive ? <span className={styles.requiredMark}>*</span> : null}
+            </span>
+            <FilterableSelect
               value={bannerForm.assetId}
-              onChange={(e) =>
-                setBannerForm((prev) => ({ ...prev, assetId: e.target.value }))
-              }
-            >
-              <option value="">— без изображения —</option>
-              {imageOptions.map((asset) => (
-                <option key={asset.id} value={asset.id}>
-                  {asset.originalName ?? asset.filename}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => {
+                clearFieldError('assetId');
+                setBannerForm((prev) => ({ ...prev, assetId: value }));
+              }}
+              options={imageOptions}
+              placeholder="— без изображения —"
+              ariaLabel="Медиа баннера"
+              name="assetId"
+              invalid={Boolean(fieldErrors.assetId)}
+              describedBy={fieldErrors.assetId ? 'banner-asset-error' : 'banner-asset-hint'}
+              searchPlaceholder="Поиск файла…"
+              minOptionsForSearch={5}
+              onBlur={() => blurField('assetId')}
+            />
             <input
               type="file"
               accept="image/*,video/mp4,video/webm"
@@ -376,67 +532,95 @@ export default function BannersTab({
               disabled={uploading}
               style={{ marginTop: 8 }}
             />
-            <span className={styles.hint}>
-              JPG, PNG, GIF, WEBP, MP4 или WebM. Для видео — 1920×144 px. Края могут обрезаться.
-            </span>
-          </label>
-          <label className={styles.field}>
-            <span className={styles.label}>Магазин</span>
-            <select
-              className={styles.input}
-              value={bannerForm.targetStoreId}
-              onChange={(e) =>
-                setBannerForm((prev) => ({ ...prev, targetStoreId: e.target.value }))
-              }
-            >
-              <option value="">— без привязки —</option>
-              {storeOptions.map((store) => (
-                <option key={store.id} value={store.id}>
-                  {store.name} ({store.slug})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={styles.field}>
-            <span className={styles.label}>Порядок</span>
-            <input
-              className={styles.input}
-              type="number"
-              min={0}
-              value={bannerForm.sortOrder}
-              onChange={(e) =>
-                setBannerForm((prev) => ({ ...prev, sortOrder: e.target.value }))
-              }
-            />
-          </label>
-          <label className={styles.checkboxField}>
-            <input
-              type="checkbox"
-              checked={bannerForm.isActive}
-              onChange={(e) =>
-                setBannerForm((prev) => ({ ...prev, isActive: e.target.checked }))
-              }
-            />
-            <span>Активен</span>
-          </label>
-          {bannerForm.title || previewAsset ? (
+            {uploading ? <span className={styles.hint}>Загрузка файла…</span> : null}
+            {fieldErrors.assetId ? (
+              <span id="banner-asset-error" className={styles.fieldError} role="alert">
+                {fieldErrors.assetId}
+              </span>
+            ) : (
+              <span id="banner-asset-hint" className={styles.hint}>
+                JPG, PNG, GIF, WEBP, MP4 или WebM. Для видео — 1920×144 px. Края могут обрезаться.
+                Активный баннер без медиа опубликовать нельзя.
+              </span>
+            )}
+          </div>
+          {previewAsset ? (
             <div className={styles.preview}>
               <div className={styles.storePreviewCard}>
                 <div className={styles.previewCover} style={{ aspectRatio: 'auto' }}>
-                  {previewAsset && isBannerVideo(previewAsset) ? (
+                  {isBannerVideo(previewAsset) ? (
                     <video src={resolveAssetUrl(previewAsset.url)} muted autoPlay playsInline loop
                       style={{ width: '100%', aspectRatio: '40/3', objectFit: 'cover' }} />
-                  ) : previewAsset ? (
-                    <img src={resolveAssetUrl(previewAsset.url)} alt={bannerForm.title || 'Banner preview'} />
                   ) : (
-                    <div style={{ padding: 16, color: '#666' }}>Без изображения</div>
+                    <img src={resolveAssetUrl(previewAsset.url)} alt={bannerForm.title || 'Banner preview'} />
                   )}
                 </div>
               </div>
             </div>
           ) : null}
+
+          <h3 className={styles.formSectionTitle}>Привязка и публикация</h3>
+          <div className={styles.field}>
+            <span className={styles.label}>Магазин</span>
+            <FilterableSelect
+              value={bannerForm.targetStoreId}
+              onChange={(value) =>
+                setBannerForm((prev) => ({ ...prev, targetStoreId: value }))
+              }
+              options={storeOptions}
+              placeholder="— без привязки —"
+              ariaLabel="Магазин для перехода по баннеру"
+              name="targetStoreId"
+              searchPlaceholder="Поиск магазина…"
+            />
+          </div>
+          <label className={styles.field}>
+            <span className={styles.label}>Порядок</span>
+            <input
+              className={styles.input}
+              name="sortOrder"
+              type="number"
+              min={0}
+              max={1000000}
+              step={1}
+              value={bannerForm.sortOrder}
+              aria-invalid={Boolean(fieldErrors.sortOrder) || undefined}
+              aria-describedby={fieldErrors.sortOrder ? 'banner-sort-error' : 'banner-sort-hint'}
+              onChange={(e) => {
+                clearFieldError('sortOrder');
+                setBannerForm((prev) => ({ ...prev, sortOrder: e.target.value }));
+              }}
+              onBlur={() => blurField('sortOrder')}
+            />
+            {fieldErrors.sortOrder ? (
+              <span id="banner-sort-error" className={styles.fieldError} role="alert">
+                {fieldErrors.sortOrder}
+              </span>
+            ) : (
+              <span id="banner-sort-hint" className={styles.hint}>
+                Чем меньше число, тем выше баннер. Можно оставить пустым — будет 0.
+              </span>
+            )}
+          </label>
+          <label className={styles.checkboxField}>
+            <input
+              type="checkbox"
+              name="isActive"
+              checked={bannerForm.isActive}
+              onChange={(e) => {
+                clearFieldError('assetId');
+                setBannerForm((prev) => ({ ...prev, isActive: e.target.checked }));
+              }}
+            />
+            <span>Активен (показывать на главной)</span>
+          </label>
         </div>
       </Modal>
+      <UnsavedChangesModal
+        open={confirmCloseOpen}
+        onStay={() => setConfirmCloseOpen(false)}
+        onDiscard={closeForm}
+      />
     </>
   );
 }

@@ -432,3 +432,20 @@
     min-height: 44px;
   }
 }
+
+.sideSectionTitle {
+  margin: 12px 0 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sideSectionTitle:first-of-type {
+  margin-top: 6px;
+  padding-top: 0;
+  border-top: 0;
+}

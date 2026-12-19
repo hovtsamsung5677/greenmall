@@ -11,8 +11,8 @@ import type { ApiCategory, ApiFloor, ApiStore, ApiTenant } from './types';
 export interface CreateCategoryInput {
   name: string;
   slug?: string;
-  description?: string;
-  icon?: string;
+  description?: string | null;
+  icon?: string | null;
   sortOrder?: number;
   isActive?: boolean;
 }
@@ -20,7 +20,7 @@ export interface CreateCategoryInput {
 export interface UpdateCategoryInput {
   name?: string;
   slug?: string;
-  description?: string;
+  description?: string | null;
   icon?: string | null;
   sortOrder?: number;
   isActive?: boolean;
@@ -32,13 +32,13 @@ export interface CreateStoreInput {
   tenantId?: string | null;
   categoryId?: string | null;
   floorId?: string | null;
-  description?: string;
-  roomNumber?: string;
-  phone?: string;
-  email?: string;
-  website?: string;
-  workingHours?: Record<string, unknown>;
-  searchKeywords?: string;
+  description?: string | null;
+  roomNumber?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  website?: string | null;
+  workingHours?: Record<string, unknown> | null;
+  searchKeywords?: string | null;
   logoAssetId?: string | null;
   coverAssetId?: string | null;
   panoramaAssetId?: string | null;
@@ -54,13 +54,13 @@ export interface UpdateStoreInput {
   tenantId?: string | null;
   categoryId?: string | null;
   floorId?: string | null;
-  description?: string;
-  roomNumber?: string;
-  phone?: string;
-  email?: string;
-  website?: string;
-  workingHours?: Record<string, unknown>;
-  searchKeywords?: string;
+  description?: string | null;
+  roomNumber?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  website?: string | null;
+  workingHours?: Record<string, unknown> | null;
+  searchKeywords?: string | null;
   logoAssetId?: string | null;
   clearLogoAsset?: boolean;
   coverAssetId?: string | null;
@@ -135,22 +135,22 @@ export async function fetchAdminTenant(id: string): Promise<ApiTenant> {
 
 export interface CreateTenantInput {
   name: string;
-  legalName?: string;
-  description?: string;
-  phone?: string;
-  email?: string;
-  website?: string;
+  legalName?: string | null;
+  description?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  website?: string | null;
   logoAssetId?: string | null;
   isActive?: boolean;
 }
 
 export interface UpdateTenantInput {
   name?: string;
-  legalName?: string;
-  description?: string;
-  phone?: string;
-  email?: string;
-  website?: string;
+  legalName?: string | null;
+  description?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  website?: string | null;
   logoAssetId?: string | null;
   isActive?: boolean;
 }
