@@ -22,7 +22,7 @@
   box-sizing: border-box;
   width: var(--store-icon-size, 24px);
   height: var(--store-icon-size, 24px);
-  border-radius: 50%;
+  border-radius: 25%;
   background: #fffffff2;
   padding: 2px;
   box-shadow: 0 1px 3px #22332230;
