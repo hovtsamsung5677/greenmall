@@ -1,3 +1,4 @@
+import { floorLabel } from '@utils/floors';
 import { weekdaysTT, monthsTT, type Lang, tr, nextLang } from '@utils/lang';
 import type { HeaderBanner } from '@api/headerBanners';
 import { Search } from 'lucide-react';
@@ -138,7 +139,7 @@ export function FloorControls({
           onClick={() => onFloorChange(floor)}
           aria-pressed={activeFloor === floor}
         >
-          {floor}
+          {floorLabel(floor)}
         </button>
       ))}
     </div>

@@ -1,3 +1,4 @@
+import { floorLabel } from '@utils/floors';
 import { type Lang, placeName, tr } from '@utils/lang';
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Category, SubcategoryItem } from "./types";
@@ -47,6 +48,9 @@ const STORE_TRANSLATIONS: Record<string, Record<Lang, string>> = {
 type Screen = "categories" | "detail" | "store-detail";
 
 function translateCategory(slug: string, fallbackName: string, lang: Lang): string {
+  if (/^мебель[\s,./&+–—-]*(?:и\s+)?сон$/i.test(fallbackName.trim())) {
+    return tr(lang, 'Мебель', 'Furniture', 'Җиһаз');
+  }
   return CATEGORY_TRANSLATIONS[slug]?.[lang] ?? CATEGORY_TRANSLATIONS[slug]?.ru ?? fallbackName;
 }
 
@@ -186,7 +190,7 @@ export default function MallWidget({
               .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
               .map((store) => ({
                 name: category.slug === 'infrastructure' || category.slug === 'toilets'
-                  ? `${translateStore(store.slug, store.name, lang)} · ${store.floor?.number ?? '—'} ${tr(lang, 'этаж', 'floor', 'кат')}`
+                  ? `${translateStore(store.slug, store.name, lang)} · ${floorLabel(store.floor?.number) ?? '—'} ${tr(lang, 'этаж', 'floor', 'кат')}`
                   : translateStore(store.slug, store.name, lang),
                 count: 1,
                 storeId: store.id,
@@ -426,7 +430,7 @@ export default function MallWidget({
                 {searchResults
                   .map(store => (
                     <button key={store.id} className={styles.catCard} onClick={() => openStore(store)}>
-                      <span>{placeName(store.name, lang)}</span><small>{tr(lang, 'Этаж', 'Floor', 'Кат')} {store.floor?.number}</small>
+                      <span>{placeName(store.name, lang)}</span><small>{tr(lang, 'Этаж', 'Floor', 'Кат')} {floorLabel(store.floor?.number)}</small>
                     </button>
                   ))}
               </div>
@@ -511,7 +515,7 @@ export default function MallWidget({
                     <p className={styles.storeDescription}>{selectedStore.description}</p>
                   ) : null}
                   {selectedStore.floor ? (
-                    <p className={styles.storeFloor}>{selectedStore.floor.number} {tr(lang, 'этаж', 'floor', 'кат')}</p>
+                    <p className={styles.storeFloor}>{floorLabel(selectedStore.floor.number)} {tr(lang, 'этаж', 'floor', 'кат')}</p>
                   ) : null}
                   {storePromotions.length > 0 ? (
                     <div className={styles.storePromotions}>

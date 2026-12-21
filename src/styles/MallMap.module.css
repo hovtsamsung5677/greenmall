@@ -140,8 +140,9 @@
   pointer-events: none;
 }
 
+.headerRight { --globe-size: 34px; }
 .langGlobe {
-  height: 34px;
+  height: var(--globe-size);
   width: auto;
   flex-shrink: 0;
 }
@@ -1040,8 +1041,9 @@
     font-size: 18px;
   }
 
+  .headerRight { --globe-size: 30px; }
   .langGlobe {
-    height: 30px;
+    height: var(--globe-size);
   }
 
   .floorControls {
@@ -1104,8 +1106,9 @@
     font-size: 26px;
   }
 
+  .headerRight { --globe-size: 42px; }
   .langGlobe {
-    height: 42px;
+    height: var(--globe-size);
   }
 
   .floorControls {
@@ -1178,8 +1181,9 @@
     height: calc(24px * var(--k));
   }
 
+  .headerRight { --globe-size: calc(38px * var(--k)); }
   .langGlobe {
-    height: calc(38px * var(--k));
+    height: var(--globe-size);
     width: auto;
   }
 

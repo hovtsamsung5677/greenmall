@@ -10,7 +10,7 @@
   content: none;
 }
 .label {
-  padding: 0 14px;
+  padding: 0 14px 0 24px;
   white-space: nowrap;
   font-size: calc(16px * var(--ctrl, 1));
   font-weight: 700;
@@ -35,5 +35,5 @@
 }
 
 @media (min-width: 2560px) {
-  .label { padding: 0 20px; font-size: 22px; }
+  .label { padding: 0 20px 0 34px; font-size: 22px; }
 }

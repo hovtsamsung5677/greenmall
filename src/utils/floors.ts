@@ -1,5 +1,9 @@
 import { API_ORIGIN } from '../api/env';
 
+export function floorLabel(number?: number) {
+  return number === -1 ? 0 : number;
+}
+
 export function getLocalFloorModelUrl(floorNumber: number): string | null {
   if (!Number.isInteger(floorNumber)) return null;
   const normalized = floorNumber < 0 ? 0 : floorNumber;
