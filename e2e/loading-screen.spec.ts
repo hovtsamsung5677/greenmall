@@ -5,9 +5,17 @@ test('shows the localized kiosk entry screen', async ({ page }) => {
 
   await expect(page.locator('#root')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Открыть карту торгового центра' })).toBeVisible();
-  await page.getByRole('button', { name: 'Переключить на английский' }).click();
-  await expect(page.getByText('Tap to continue')).toBeVisible();
+  await expect(page.getByText('Коснитесь')).toBeVisible();
+});
+
+test('respects the saved English locale', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('greenmall_lang', 'en');
+  });
+  await page.goto('/');
+
   await expect(page.getByRole('button', { name: 'Open the mall map' })).toBeVisible();
+  await expect(page.getByText('Tap to continue')).toBeVisible();
 });
 
 test('opens the map from the keyboard', async ({ page }) => {
@@ -25,9 +33,8 @@ test('opens the admin login without a stored session', async ({ page }) => {
   await page.route('**/api/auth/me', async (route) =>
     route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }),
   );
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Admin' }).click();
+  await page.goto('/admin');
 
-  await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByRole('button', { name: /войти/i })).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/login$/);
+  await expect(page.getByRole('button', { name: 'Войти' })).toBeVisible();
 });
