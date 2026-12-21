@@ -210,6 +210,8 @@ export interface ApiFloorTexture {
   } | null;
 }
 
+export type ApiRouteDirection = 'UP' | 'DOWN' | 'BOTH';
+
 export type ApiRouteNodeType =
   | 'ROUTE_POINT'
   | 'ENTRANCE'
@@ -273,6 +275,7 @@ export interface ApiRouteNode {
   type: ApiRouteNodeType;
   name: string | null;
   code: string | null;
+  direction: ApiRouteDirection;
   x: number;
   y: number;
   z: number | null;
@@ -412,9 +415,8 @@ export interface ApiRouteToStoreResponse extends ApiRouteResponse {
 }
 
 /**
- * Эвакуационный маршрут: от магазина до ближайшей пожарной лестницы этажа.
- * Панель рисует его другим цветом через EVACUATION_ROUTE_DELAY_MS после
- * того, как основной маршрут до магазина дорисован.
+ * Эвакуационный маршрут до ближайшей пожарной лестницы. Строится по кнопке
+ * от текущей точки посетителя и рисуется вместо основного маршрута.
  */
 export interface ApiEvacuationRoute {
   stair: ApiRouteNode;

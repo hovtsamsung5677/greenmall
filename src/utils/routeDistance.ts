@@ -24,6 +24,11 @@ export function toRouteDistance(units: number | null | undefined): RouteDistance
   return { meters, minutes };
 }
 
+/** Оценку метров/минут и число шагов показываем только в dev-сборке. */
+export function isRouteMetricsEnabled(): boolean {
+  return import.meta.env.VITE_MODE === 'dev';
+}
+
 /** Готовая строка «≈ 120 м · ~2 мин» / «≈ 120 m · ~2 min». */
 export function formatRouteDistance(units: number | null | undefined, lang: Lang): string {
   const { meters, minutes } = toRouteDistance(units);

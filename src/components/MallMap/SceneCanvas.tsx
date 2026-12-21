@@ -7,7 +7,7 @@ import { labelCenter } from './firstFloorStoreLabels';
 import type { Group } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { ApiRouteToStoreResponse, ApiRouteNode, ApiStore } from '@api/types';
+import type { ApiEvacuationRoute, ApiRouteToStoreResponse, ApiRouteNode, ApiStore } from '@api/types';
 import { FloorScene, type PlanMetrics, type UpwardShaft } from './FloorScene';
 import FloorStackStage from './FloorStackStage';
 import type { RouteCameraView } from './useRouteCamera';
@@ -241,7 +241,8 @@ export function SceneCanvas({
   selectedStoreId,
   evacuationStairs,
   panelMarkers = [],
-  onEvacuationRouteStart,
+  evacuationRoute = null,
+  evacuationVisible = true,
   routeAnimationPaused = false,
   routeSegmentCompleted = false,
   onRouteSegmentComplete,
@@ -279,7 +280,8 @@ export function SceneCanvas({
   selectedStoreId?: string;
   evacuationStairs?: ApiRouteNode[];
   panelMarkers?: ApiRouteNode[];
-  onEvacuationRouteStart?: () => void;
+  evacuationRoute?: ApiEvacuationRoute | null;
+  evacuationVisible?: boolean;
   routeAnimationPaused?: boolean;
   routeSegmentCompleted?: boolean;
   onRouteSegmentComplete?: (segmentIndex: number) => void;
@@ -416,7 +418,8 @@ export function SceneCanvas({
       selectedStoreId={selectedStoreId}
       evacuationStairs={evacuationStairs}
       panelMarkers={panelMarkers}
-      onEvacuationRouteStart={onEvacuationRouteStart}
+      evacuationRoute={evacuationRoute}
+      evacuationVisible={evacuationVisible}
       routeAnimationPaused={routeAnimationPaused}
       routeSegmentCompleted={routeSegmentCompleted}
       onRouteSegmentComplete={onRouteSegmentComplete}

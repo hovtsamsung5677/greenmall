@@ -3,7 +3,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import {
   deleteInfrastructureIcon,
-  INFRASTRUCTURE_ICON_COLORS,
   INFRASTRUCTURE_ICON_LABELS,
   infrastructureIconsKey,
   saveInfrastructureIcon,
@@ -11,10 +10,15 @@ import {
   type InfrastructureIcon,
   type InfrastructureIconType,
 } from '@api/infrastructureIcons';
-import type { ApiFloor, ApiStore } from '@api/types';
+import type { ApiFloor } from '@api/types';
 import InfrastructureGlyph from '@components/MallMap/InfrastructureGlyph';
+import type { ApiRouteDirection } from '@api/types';
+import {
+  isDirectionalNodeType,
+  normalizeDirection,
+  ROUTE_DIRECTION_LABELS,
+} from '@utils/direction';
 import StorePositionPicker from './StorePositionPicker';
-import FilterableSelect from './FilterableSelect';
 import DeleteConfirmModal from './DeleteConfirmModal';
 import Modal from './Modal';
 import UnsavedChangesModal from './UnsavedChangesModal';
@@ -25,14 +29,9 @@ type Draft = Omit<InfrastructureIcon, 'x' | 'y'> & {
   position: { x: number; y: number } | null;
 };
 
-function iconColor(type: InfrastructureIconType) {
-  return INFRASTRUCTURE_ICON_COLORS[type];
-}
-
 function IconForm({
   open,
   floor,
-  stores,
   editing,
   onClose,
   onSave,
@@ -41,10 +40,9 @@ function IconForm({
 }: {
   open: boolean;
   floor: ApiFloor;
-  stores: ApiStore[];
   editing: InfrastructureIcon | null;
   onClose: () => void;
-  onSave: (values: { name: string; type: InfrastructureIconType; storeId: string | null; x: number; y: number }) => void;
+  onSave: (values: { name: string; type: InfrastructureIconType; direction: ApiRouteDirection; storeId: string | null; x: number; y: number }) => void;
   error?: string;
   onClearError?: () => void;
 }) {
@@ -63,7 +61,8 @@ function IconForm({
       id: editing.id,
       type: editing.type,
       name: editing.name,
-      storeId: editing.storeId,
+      direction: normalizeDirection(editing.direction),
+      storeId: null,
       position: { x: editing.x, y: editing.y },
     });
     setInitialName(editing.name);
@@ -84,7 +83,8 @@ function IconForm({
       await onSave({
         name: draft.name.trim(),
         type: draft.type,
-        storeId: draft.storeId,
+        direction: normalizeDirection(draft.direction),
+        storeId: null,
         x: draft.position.x,
         y: draft.position.y,
       });
@@ -93,13 +93,12 @@ function IconForm({
     }
   };
 
-  const floorStores = stores.filter((store) => store.floorId === floor.id);
   const saveDisabled = busy || pickerOpen || !draft?.position || !draft.name.trim();
   const isDirty = editing
     ? !draft ||
       draft.name !== editing.name ||
       draft.type !== editing.type ||
-      draft.storeId !== editing.storeId ||
+      normalizeDirection(draft.direction) !== normalizeDirection(editing.direction) ||
       !draft.position ||
       draft.position.x !== editing.x ||
       draft.position.y !== editing.y
@@ -130,13 +129,13 @@ function IconForm({
       labelledBy="admin-icons-modal-title"
       error={error}
     >
-      <form onSubmit={submit}>
+      <form onSubmit={submit} className={iconStyles.iconform}>
         {busy && <p className={styles.muted}>Сохранение…</p>}
         <label className={styles.field}>
           <span className={styles.label}>Тип иконки</span>
           <div className={iconStyles.typeRow}>
             <select
-              className={styles.input}
+              className={`${styles.input} ${iconStyles.typeInput}`}
               value={draft?.type ?? initialType}
               disabled={busy}
               onChange={(event) => {
@@ -145,7 +144,7 @@ function IconForm({
                 setDraft((prev) => {
                   const previousDefaultName = prev ? INFRASTRUCTURE_ICON_LABELS[prev.type] : '';
                   const base =
-                    prev ?? { id: '', type, name: '', storeId: null, position: null };
+                    prev ?? { id: '', type, name: '', direction: 'BOTH', storeId: null, position: null };
                   const shouldUpdateName =
                     base.name.trim() === '' || base.name === previousDefaultName;
                   return {
@@ -162,12 +161,37 @@ function IconForm({
                 <option key={type} value={type}>{label}</option>
               ))}
             </select>
-            <span className={iconStyles.preview} style={{ color: iconColor(draft?.type ?? initialType) }}>
-              <InfrastructureGlyph type={draft?.type ?? initialType} />
+            <span className={iconStyles.preview}>
+              <InfrastructureGlyph type={draft?.type ?? initialType} direction={draft ? normalizeDirection(draft.direction) : undefined} />
             </span>
           </div>
         </label>
-        <label className={styles.field}>
+        {isDirectionalNodeType((draft?.type ?? initialType) as Parameters<typeof isDirectionalNodeType>[0]) ? (
+          <label className={styles.field}>
+            <span className={styles.label}>Направление</span>
+            <select
+              className={styles.input}
+              disabled={busy}
+              value={normalizeDirection(draft?.direction)}
+              onChange={(event) => {
+                onClearError?.();
+                const direction = event.target.value as ApiRouteDirection;
+                setDraft((prev) => ({
+                  ...(prev ?? { id: '', type: initialType, name: initialName, direction: 'BOTH' as const, storeId: null, position: null }),
+                  direction,
+                }));
+              }}
+            >
+              {Object.entries(ROUTE_DIRECTION_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+            <span className={styles.hint}>
+              В какую сторону работает лестница или эскалатор.
+            </span>
+          </label>
+        ) : null}
+        <label className={`${styles.field} ${iconStyles.spanFull}`}>
           <span className={styles.label}>Подпись на карте</span>
           <input
             className={styles.input}
@@ -178,33 +202,12 @@ function IconForm({
             onChange={(event) => {
               onClearError?.();
               setDraft((prev) => ({
-                ...(prev ?? { id: '', type: draft?.type ?? initialType, name: '', storeId: null, position: null }),
+                ...(prev ?? { id: '', type: draft?.type ?? initialType, name: '', direction: 'BOTH' as const, storeId: null, position: null }),
                 name: event.target.value,
               }));
             }}
           />
         </label>
-        <div className={styles.field}>
-          <span className={styles.label}>Карточка по нажатию</span>
-          <FilterableSelect
-            value={draft?.storeId ?? ''}
-            disabled={busy}
-            ariaLabel="Карточка магазина по нажатию"
-            placeholder="Без карточки"
-            searchPlaceholder="Поиск магазина…"
-            options={floorStores.map((store) => ({ value: store.id, label: store.name }))}
-            onChange={(value) => {
-              onClearError?.();
-              setDraft((prev) => ({
-                ...(prev ?? { id: '', type: draft?.type ?? initialType, name: draft?.name ?? initialName, storeId: null, position: null }),
-                storeId: value || null,
-              }));
-            }}
-          />
-          <span className={styles.hint}>
-            Необязательно: выберите магазин, карточка которого откроется при нажатии на иконку.
-          </span>
-        </div>
         <div className={iconStyles.actions}>
           <button
             type="button"
@@ -226,9 +229,9 @@ function IconForm({
           </button>
         </div>
         {!draft?.position ? (
-          <p className={styles.hint}>Отметьте позицию иконки на плане этажа, чтобы сохранить.</p>
+          <p className={`${styles.hint} ${iconStyles.spanFull}`}>Отметьте позицию иконки на плане этажа, чтобы сохранить.</p>
         ) : !draft.name.trim() ? (
-          <p className={styles.hint}>Укажите подпись на карте, чтобы сохранить.</p>
+          <p className={`${styles.hint} ${iconStyles.spanFull}`}>Укажите подпись на карте, чтобы сохранить.</p>
         ) : null}
         {pickerOpen && (
           <StorePositionPicker
@@ -238,12 +241,12 @@ function IconForm({
             initialX={draft?.position?.x.toString() ?? ''}
             initialY={draft?.position?.y.toString() ?? ''}
             title="Позиция иконки на карте"
-            marker={<span className={`${iconStyles.glyph} ${iconStyles.picked}`} style={{ color: iconColor(draft?.type ?? initialType) }}><InfrastructureGlyph type={draft?.type ?? initialType} /></span>}
+            marker={<span className={`${iconStyles.glyph} ${iconStyles.picked}`}><InfrastructureGlyph type={draft?.type ?? initialType} direction={draft ? normalizeDirection(draft.direction) : undefined} /></span>}
             referenceMarkers={[]}
             onClose={() => setPickerOpen(false)}
             onPick={(x, y) => {
               onClearError?.();
-              setDraft((prev) => ({ ...(prev ?? { id: '', type: initialType, name: initialName, storeId: null, position: null }), position: { x, y } }));
+              setDraft((prev) => ({ ...(prev ?? { id: '', type: initialType, name: initialName, direction: 'BOTH' as const, storeId: null, position: null }), position: { x, y } }));
               setPickerOpen(false);
             }}
           />
@@ -259,7 +262,7 @@ function IconForm({
   );
 }
 
-export default function InfrastructureIconsTab({ floors, stores }: { floors: ApiFloor[]; stores: ApiStore[] }) {
+export default function InfrastructureIconsTab({ floors }: { floors: ApiFloor[] }) {
   const [floorId, setFloorId] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<InfrastructureIcon | null>(null);
@@ -298,7 +301,7 @@ export default function InfrastructureIconsTab({ floors, stores }: { floors: Api
     setModalOpen(true);
   }
 
-  async function save(values: { name: string; type: InfrastructureIconType; storeId: string | null; x: number; y: number }) {
+  async function save(values: { name: string; type: InfrastructureIconType; direction: ApiRouteDirection; storeId: string | null; x: number; y: number }) {
     setBusy(true);
     setError('');
     setNotice('');
@@ -399,7 +402,6 @@ export default function InfrastructureIconsTab({ floors, stores }: { floors: Api
       <IconForm
         open={modalOpen}
         floor={floor}
-        stores={stores}
         editing={editing}
         onClose={() => {
           setModalOpen(false);
@@ -439,29 +441,23 @@ export default function InfrastructureIconsTab({ floors, stores }: { floors: Api
       {filtered.length > 0 && (
         <ul className={iconStyles.list}>
           {filtered.map((icon) => {
-            const store = icon.storeId ? stores.find((s) => s.id === icon.storeId) : null;
             return (
               <li
                 className={`${iconStyles.row}${highlightId === icon.id ? ` ${iconStyles.rowHighlight}` : ''}`}
                 key={icon.id}
                 aria-current={highlightId === icon.id ? 'true' : undefined}
               >
-                <span className={iconStyles.glyph}
-                  style={{ color: iconColor(icon.type), borderColor: iconColor(icon.type), backgroundColor: `${iconColor(icon.type)}1a` }}>
-                  <InfrastructureGlyph type={icon.type} />
+                <span className={iconStyles.glyph}>
+                  <InfrastructureGlyph type={icon.type} direction={normalizeDirection(icon.direction)} />
                 </span>
                 <span className={iconStyles.name}>
                   <strong>{icon.name}</strong>
                   <div className={iconStyles.meta}>
-                    <span className={iconStyles.badge} style={{ color: iconColor(icon.type), borderColor: iconColor(icon.type) }}>
-                      {INFRASTRUCTURE_ICON_LABELS[icon.type]}
-                    </span>
+                    <span>{INFRASTRUCTURE_ICON_LABELS[icon.type]}</span>
+                    {icon.type === 'STAIRS' || icon.type === 'ESCALATOR' ? (
+                      <span>{ROUTE_DIRECTION_LABELS[normalizeDirection(icon.direction)]}</span>
+                    ) : null}
                     <span className={iconStyles.coords}>X {icon.x} · Y {icon.y}</span>
-                    {store ? (
-                      <span className={iconStyles.storeTag}>карточка: {store.name}</span>
-                    ) : (
-                      <span className={iconStyles.storeTag}>Без карточки</span>
-                    )}
                   </div>
                 </span>
                 <div className={iconStyles.rowActions}>

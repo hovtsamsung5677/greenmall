@@ -4,6 +4,7 @@ import { resolveAssetUrl } from '@api/fileAssets';
 import Modal from '@components/admin/Modal';
 import UnsavedChangesModal from '@components/admin/UnsavedChangesModal';
 import DeleteConfirmModal from '@components/admin/DeleteConfirmModal';
+import AdminPagination, { ADMIN_PAGE_SIZE } from '@components/admin/AdminPagination';
 import FilterableSelect from '@components/admin/FilterableSelect';
 import type { FieldErrors } from '@utils/adminValidation';
 import styles from '@styles/AdminPage.module.css';
@@ -92,6 +93,23 @@ export default function TenantsTab({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+  // Показывать скрытых арендаторов (isActive === false); по умолчанию скрыты.
+  const [showHidden, setShowHidden] = useState(false);
+  const visibleTenants = showHidden
+    ? filteredTenants
+    : filteredTenants.filter((tenant) => tenant.isActive);
+  const [page, setPage] = useState(1);
+
+  React.useEffect(() => {
+    setPage(1);
+  }, [filteredTenants, showHidden]);
+
+  const totalPages = Math.max(1, Math.ceil(visibleTenants.length / ADMIN_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedTenants = visibleTenants.slice(
+    (currentPage - 1) * ADMIN_PAGE_SIZE,
+    currentPage * ADMIN_PAGE_SIZE,
+  );
   const imageAssets = fileAssets.filter((asset) => asset.mimeType?.startsWith('image/'));
 
   function closeForm() {
@@ -116,30 +134,40 @@ export default function TenantsTab({
           <div className={styles.panelHeaderText}>
             <h2 className={styles.panelTitle}>Арендаторы</h2>
             <span className={styles.panelSubtitle}>
-              Всего {tenants.length} · показано {filteredTenants.length}
+              Всего {tenants.length} · показано {visibleTenants.length}
             </span>
           </div>
-          <button
-            className={styles.primaryBtn}
-            type="button"
-            onClick={() => {
-              setError(null);
-              onAddNew();
-              setEditingTenantId('new');
-            }}
-            disabled={actionLoading !== null}
-          >
-            <span aria-hidden="true">＋</span>
-            Создать арендатора
-          </button>
+          <div className={styles.panelHeaderRight}>
+            <label className={styles.checkbox}>
+              <input
+                type="checkbox"
+                checked={showHidden}
+                onChange={(e) => setShowHidden(e.target.checked)}
+              />
+              <span>Показать скрытые</span>
+            </label>
+            <button
+              className={styles.primaryBtn}
+              type="button"
+              onClick={() => {
+                setError(null);
+                onAddNew();
+                setEditingTenantId('new');
+              }}
+              disabled={actionLoading !== null}
+            >
+              <span aria-hidden="true">＋</span>
+              Создать арендатора
+            </button>
+          </div>
         </div>
         <div className={styles.list}>
           {tenants.length === 0 ? (
             <p className={styles.empty}>Арендаторы не найдены</p>
-          ) : filteredTenants.length === 0 ? (
+          ) : visibleTenants.length === 0 ? (
             <p className={styles.empty}>Ничего не найдено по запросу</p>
           ) : (
-            filteredTenants.map((tenant) => (
+            pagedTenants.map((tenant) => (
               <div key={tenant.id} className={styles.item}>
                 <div className={styles.itemMain}>
                   {tenant.logoAsset?.url ? (
@@ -195,6 +223,7 @@ export default function TenantsTab({
             ))
           )}
         </div>
+        <AdminPagination page={currentPage} totalPages={totalPages} onChange={setPage} />
       </section>
 
       <DeleteConfirmModal

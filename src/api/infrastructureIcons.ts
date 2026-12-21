@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiDelete, apiPatch, apiPost, publicApiGet } from './client';
 import { MAP_REFETCH_INTERVAL } from './queryKeys';
+import type { ApiRouteDirection } from './types';
 
 export const INFRASTRUCTURE_ICON_LABELS = {
   ELEVATOR: 'Лифт',
@@ -9,19 +10,13 @@ export const INFRASTRUCTURE_ICON_LABELS = {
   TOILET: 'Туалет',
 } as const;
 
-export const INFRASTRUCTURE_ICON_COLORS: Record<InfrastructureIconType, string> = {
-  ELEVATOR: '#557135',
-  STAIRS: '#b45309',
-  ESCALATOR: '#1d4ed8',
-  TOILET: '#be185d',
-} as const;
-
 export type InfrastructureIconType = keyof typeof INFRASTRUCTURE_ICON_LABELS;
 
 export interface InfrastructureIcon {
   id: string;
   type: InfrastructureIconType;
   name: string;
+  direction: ApiRouteDirection;
   x: number;
   y: number;
   storeId: string | null;

@@ -13,12 +13,12 @@ vi.mock('@api/infrastructureIcons', () => ({
 beforeEach(() => {
   iconsByFloor.clear();
   iconsByFloor.set(1, [
-    { id: 'toilet', type: 'TOILET', name: 'Туалет', storeId: null, x: 200, y: 300 },
-    { id: 'lift', type: 'ELEVATOR', name: 'Лифт 1', storeId: 'lift-store', x: 300, y: 400 },
+    { id: 'toilet', type: 'TOILET', name: 'Туалет', direction: 'BOTH', storeId: null, x: 200, y: 300 },
+    { id: 'lift', type: 'ELEVATOR', name: 'Лифт 1', direction: 'BOTH', storeId: 'lift-store', x: 300, y: 400 },
   ]);
   iconsByFloor.set(4, [
-    { id: 'stairs', type: 'STAIRS', name: 'Лестница', storeId: null, x: 600, y: 400 },
-    { id: 'escalator', type: 'ESCALATOR', name: 'Эскалатор', storeId: null, x: 600, y: 300 },
+    { id: 'stairs', type: 'STAIRS', name: 'Лестница', direction: 'UP', storeId: null, x: 600, y: 400 },
+    { id: 'escalator', type: 'ESCALATOR', name: 'Эскалатор', direction: 'DOWN', storeId: null, x: 600, y: 300 },
   ]);
 });
 
@@ -48,13 +48,16 @@ describe('infrastructure floor markers', () => {
     expect(escalator().parentElement).toHaveAttribute('data-position', '200,10,30');
     expect(screen.queryByRole('button', { name: 'Лестница' })).not.toBeInTheDocument();
   });
-  it('opens the matching infrastructure card and exposes its selected state', () => {
-    const store = { id: 'lift-store', slug: 'renamed-lift', name: 'Лифт 1', floor: { number: 1 }, isActive: true, isVisible: true } as ApiStore;
+  it('does not open a store card from infrastructure markers', () => {
+    iconsByFloor.set(1, [
+      { id: 'toilet', type: 'TOILET', name: 'Туалет', direction: 'BOTH', storeId: 'toilet-store', x: 200, y: 300 },
+      { id: 'lift', type: 'ELEVATOR', name: 'Лифт 1', direction: 'BOTH', storeId: 'lift-store', x: 300, y: 400 },
+    ]);
+    const store = { id: 'toilet-store', slug: 'toilet-store', name: 'Туалет', floor: { number: 1 }, isActive: true, isVisible: true } as ApiStore;
     const onStoreClick = vi.fn();
     render(<InfrastructureLayer floor={1} elevation={10} stores={[store]} selectedStoreId={store.id} onStoreClick={onStoreClick} />);
-    const lift = screen.getByRole('button', { name: 'Лифт 1' });
-    expect(lift).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(lift);
-    expect(onStoreClick).toHaveBeenCalledWith(store);
+    fireEvent.click(screen.getByRole('button', { name: 'Туалет' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Лифт 1' }));
+    expect(onStoreClick).not.toHaveBeenCalled();
   });
 });

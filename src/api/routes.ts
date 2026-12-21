@@ -1,5 +1,5 @@
 import { publicApiGet } from './client';
-import type { ApiRouteResponse, ApiRouteToStoreResponse } from './types';
+import type { ApiEvacuationRoute, ApiRouteResponse, ApiRouteToStoreResponse } from './types';
 
 export interface BuildRouteQuery {
   fromNodeId: string;
@@ -35,4 +35,10 @@ export function buildRouteToStore(
   return publicApiGet<ApiRouteToStoreResponse>(
     `/public/routes/to-store?${params.toString()}`,
   );
+}
+
+export function buildEvacuationRoute(fromNodeId: string): Promise<ApiEvacuationRoute> {
+  const params = new URLSearchParams();
+  params.set('fromNodeId', fromNodeId);
+  return publicApiGet<ApiEvacuationRoute>(`/public/routes/evacuation?${params.toString()}`);
 }

@@ -28,9 +28,10 @@ export interface HeaderBanner {
 export async function fetchAdminHeaderBanners(
   page = 1,
   limit = 20,
+  onlyActive = false,
 ): Promise<{ items: HeaderBanner[]; total: number }> {
   return apiGet<{ items: HeaderBanner[]; total: number }>(
-    `/admin/header-banners?page=${page}&limit=${limit}`,
+    `/admin/header-banners?page=${page}&limit=${limit}${onlyActive ? '&isActive=true' : ''}`,
   );
 }
 

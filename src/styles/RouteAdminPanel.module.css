@@ -171,6 +171,32 @@
   font-size: 13px;
 }
 
+.sideHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sideHeading .sideTitle {
+  margin: 0;
+}
+
+.backBtn {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  font-size: 11px;
+  cursor: pointer;
+  color: inherit;
+}
+
+.backBtn:hover {
+  background: var(--surface, #f2f2f2);
+}
+
 .sideToggle {
   display: flex;
   flex: 0 0 auto;

@@ -22,6 +22,7 @@ import {
   type NavigationAnalyticsHourlyItem,
 } from '@api/analytics';
 import styles from '@styles/AdminPage.module.css';
+import AdminPagination, { ADMIN_PAGE_SIZE } from '@components/admin/AdminPagination';
 import { useAnalyticsSocket } from '@hooks/useAnalyticsSocket';
 
 type PeriodDays = 7 | 30 | 90;
@@ -372,6 +373,16 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
   const dailyItems = dailyQuery.data?.items ?? [];
   const hourlyItems = hourlyQuery.data?.items ?? [];
   const routeItems = routesByStoreQuery.data?.items ?? [];
+  const [routePage, setRoutePage] = React.useState(1);
+  React.useEffect(() => {
+    setRoutePage(1);
+  }, [periodDays, compareEnabled]);
+  const routeTotalPages = Math.max(1, Math.ceil(routeItems.length / ADMIN_PAGE_SIZE));
+  const routeCurrentPage = Math.min(routePage, routeTotalPages);
+  const pagedRouteItems = routeItems.slice(
+    (routeCurrentPage - 1) * ADMIN_PAGE_SIZE,
+    routeCurrentPage * ADMIN_PAGE_SIZE,
+  );
   const routesTotal = routeItems.reduce((total, item) => total + item.routesBuilt, 0);
   const peakHour = hourlyItems.reduce(
     (peak, item) => (item.events > peak.events ? item : peak),
@@ -566,20 +577,27 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
 
       <section className={`${styles.panel} ${styles.fullWidth}`}>
         <div className={styles.panelHeader}>
-          <h2 className={styles.panelTitle}>Маршруты до магазинов</h2>
-          {routeItems.length > 0
-            ? renderExportButtons(
-                'admin/analytics/export/navigation/routes-by-store',
-                'маршруты-до-магазинов',
-                'routes',
-              )
-            : null}
+          <div className={styles.panelHeaderText}>
+            <h2 className={styles.panelTitle}>Маршруты до магазинов</h2>
+            <span className={styles.panelSubtitle}>
+              Показано {pagedRouteItems.length} из {routeItems.length}
+            </span>
+          </div>
+          <div className={styles.panelHeaderRight}>
+            {routeItems.length > 0
+              ? renderExportButtons(
+                  'admin/analytics/export/navigation/routes-by-store',
+                  'маршруты-до-магазинов',
+                  'routes',
+                )
+              : null}
+          </div>
         </div>
         {routeItems.length === 0 ? (
           <p className={styles.empty}>Маршруты за выбранный период не построены</p>
         ) : (
           <div className={styles.list}>
-            {routeItems.map((item) => (
+            {pagedRouteItems.map((item) => (
               <div key={item.storeId} className={styles.item}>
                 <div>
                   <div className={styles.itemTitle}>
@@ -604,8 +622,13 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
               </div>
             ))}
           </div>
-        )}
-      </section>
+          )}
+          <AdminPagination
+            page={routeCurrentPage}
+            totalPages={routeTotalPages}
+            onChange={setRoutePage}
+          />
+        </section>
     </>
   );
 }

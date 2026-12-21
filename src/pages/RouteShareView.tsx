@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getSharedRoute } from '@api/sharedRoutes';
 import { trackQrScanned } from '@api/tracking';
 import { queryKeys } from '@api/queryKeys';
-import { formatRouteDistance } from '@utils/routeDistance';
+import { formatRouteDistance, isRouteMetricsEnabled } from '@utils/routeDistance';
 import SharedRouteScene, { type SharedRouteSceneProps } from '@components/SharedRouteScene';
 import logoGreenMall from '@assets/icons/logo2.webp';
 import styles from '@styles/MallMap.module.css';
@@ -49,13 +49,20 @@ export default function RouteShareView({ token }: { token: string }) {
     );
   }
 
+  const showRouteMetrics = isRouteMetricsEnabled();
   const routeStatusContent = route?.totalDistance != null ? (
     <div className={styles.routeStatus}>
       <span>
         {route?.targetStore?.name
           ? lang === "tt" ? `«${placeName(route.targetStore.name, lang)}» — маршрут` : `Маршрут до «${route.targetStore.name}»`
-          : tr(lang, 'Маршрут', 'Route', 'Маршрут')}:{' '}
-        {formatRouteDistance(route?.totalDistance, lang)} · {route?.instructions.length} {tr(lang, "шагов", "steps", "адым")}
+          : tr(lang, 'Маршрут', 'Route', 'Маршрут')}
+        {showRouteMetrics ? (
+          <>
+            {': '}
+            {formatRouteDistance(route?.totalDistance, lang)} · {route?.instructions.length}{' '}
+            {tr(lang, "шагов", "steps", "адым")}
+          </>
+        ) : null}
       </span>
     </div>
   ) : null;

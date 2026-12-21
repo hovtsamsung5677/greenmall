@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { getNextRouteFloor, getRouteSegment } from './routeProgress';
+import {
+  getCurrentRouteNodeId,
+  getNextRouteFloor,
+  getRouteSegment,
+} from './routeProgress';
 
 describe('route progress', () => {
   const route = {
@@ -19,5 +23,19 @@ describe('route progress', () => {
     expect(getNextRouteFloor(route, 0)).toBe(1);
     expect(getNextRouteFloor(route, 1)).toBe(2);
     expect(getNextRouteFloor(route, 2)).toBeNull();
+  });
+
+  it('resolves the current node of an in-progress or completed floor segment', () => {
+    const withPoints = {
+      fromNode: { id: 'from' },
+      segments: [
+        { floorNumber: 1, points: [{ nodeId: 'a' }, { nodeId: 'b' }] },
+        { floorNumber: 2, points: [{ nodeId: 'c' }, { nodeId: 'd' }] },
+      ],
+    };
+    expect(getCurrentRouteNodeId(withPoints, 0, false)).toBe('a');
+    expect(getCurrentRouteNodeId(withPoints, 0, true)).toBe('b');
+    expect(getCurrentRouteNodeId(withPoints, 1, true)).toBe('d');
+    expect(getCurrentRouteNodeId(null, 0, false)).toBeNull();
   });
 });

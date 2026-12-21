@@ -2,7 +2,7 @@ import { render, screen, cleanup, fireEvent, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import type { ApiFloor, ApiStore } from '@api/types';
+import type { ApiFloor } from '@api/types';
 import InfrastructureIconsTab from './InfrastructureIconsTab';
 import {
   deleteInfrastructureIcon,
@@ -13,14 +13,10 @@ const floors: ApiFloor[] = [
   { id: 'f1', number: 1, name: '1 этаж', isActive: true, createdAt: '', updatedAt: '' } as ApiFloor,
   { id: 'f2', number: 2, name: '2 этаж', isActive: true, createdAt: '', updatedAt: '' } as ApiFloor,
 ];
-const stores: ApiStore[] = [
-  { id: 's1', slug: 'cafe', name: 'Кафе', floor: { id: 'f1', number: 1, name: '1 этаж' }, floorId: 'f1', isActive: true, isVisible: true } as ApiStore,
-];
 
 const iconsByFloor = new Map<number, any[]>();
 vi.mock('@api/infrastructureIcons', () => ({
   INFRASTRUCTURE_ICON_LABELS: { ELEVATOR: 'Лифт', STAIRS: 'Лестница', ESCALATOR: 'Эскалатор', TOILET: 'Туалет' },
-  INFRASTRUCTURE_ICON_COLORS: { ELEVATOR: '#557135', STAIRS: '#b45309', ESCALATOR: '#1d4ed8', TOILET: '#be185d' },
   infrastructureIconsKey: (floor: number) => ['infrastructure-icons', floor],
   useInfrastructureIcons: (floor: number) => ({ data: iconsByFloor.get(floor) }),
   saveInfrastructureIcon: vi.fn(),
@@ -45,7 +41,7 @@ const queryClient = new QueryClient({
 function renderTab() {
   return render(
     <QueryClientProvider client={queryClient}>
-      <InfrastructureIconsTab floors={floors} stores={stores} />
+      <InfrastructureIconsTab floors={floors} />
     </QueryClientProvider>,
   );
 }
@@ -63,12 +59,11 @@ describe('InfrastructureIconsTab', () => {
     vi.mocked(deleteInfrastructureIcon).mockResolvedValue({ id: 'i1' } as any);
   });
 
-  it('renders floor selector and icons with type badges', () => {
+  it('renders floor selector and icons with type labels', () => {
     renderTab();
     expect(screen.getByText('1 этаж')).toBeInTheDocument();
     expect(screen.getAllByText('Лифт')).toHaveLength(2);
     expect(screen.getAllByText('Туалет')).toHaveLength(2);
-    expect(screen.getByText('карточка: Кафе')).toBeInTheDocument();
   });
 
   it('filters icons by search query', () => {

@@ -1057,6 +1057,16 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     );
   }, [tenants, search]);
 
+  const filteredPromotions = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return promotions;
+    return promotions.filter((p) =>
+      p.title.toLowerCase().includes(q) ||
+      p.slug.toLowerCase().includes(q) ||
+      p.store?.name.toLowerCase().includes(q),
+    );
+  }, [promotions, search]);
+
   if (!user) {
     return (
       <div className={styles.loginPage}>
@@ -1237,10 +1247,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
                 ? `${filteredStores.length} магазинов`
                 : tab === 'tenants'
                   ? `${filteredTenants.length} арендаторов`
-                  : `${promotions.filter((promotion) => {
-                      const query = search.trim().toLowerCase();
-                      return !query || promotion.title.toLowerCase().includes(query) || promotion.slug.toLowerCase().includes(query);
-                    }).length} акций`}
+                  : `${filteredPromotions.length} акций`}
           </span>
         </div>
       ) : null}
@@ -1254,7 +1261,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       ) : tab === 'icons' ? (
         <AdminErrorBoundary>
           <Suspense fallback={<div className={styles.loading}>Загрузка редактора…</div>}>
-            <InfrastructureIconsTab floors={floors} stores={stores} />
+            <InfrastructureIconsTab floors={floors} />
           </Suspense>
         </AdminErrorBoundary>
       ) : tab === 'statistics' ? (
@@ -1263,15 +1270,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
         <Suspense fallback={<div className={styles.loading}>Загрузка акций…</div>}>
           <PromotionsTab
             promotions={promotions}
-            filteredPromotions={promotions.filter((p) => {
-              const q = search.trim().toLowerCase();
-              if (!q) return true;
-              return (
-                p.title.toLowerCase().includes(q) ||
-                p.slug.toLowerCase().includes(q) ||
-                p.store?.name.toLowerCase().includes(q)
-              );
-            })}
+            filteredPromotions={filteredPromotions}
             promotionForm={promotionForm}
             setPromotionForm={setPromotionForm}
             editingPromotionId={editingPromotionId}

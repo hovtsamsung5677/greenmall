@@ -25,6 +25,7 @@ import {
 import type { Group } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type {
+  ApiEvacuationRoute,
   ApiFloorTexture,
   ApiRouteNode,
   ApiRouteToStoreResponse,
@@ -60,7 +61,6 @@ const EVACUATION_STAIRS_COLOR = '#DC2626';
 
 // Задержка между прибытием в магазин и стартом эвакуационной линии: сначала
 // посетитель видит, что дошёл до цели, и только потом — путь до лестницы.
-export const EVACUATION_ROUTE_DELAY_MS = 3000;
 
 const DASH_LENGTH = 10;
 const GAP_LENGTH = 0;
@@ -524,6 +524,8 @@ export function AnimatedRouteLine({
   routeCamera,
   playbackRoute,
   returnAfterArrival = false,
+  markerScale = 1,
+  visible = true,
 }: {
   points: [number, number, number][];
   onComplete?: () => void;
@@ -537,6 +539,8 @@ export function AnimatedRouteLine({
   routeCamera?: RouteCameraView;
   playbackRoute?: ApiRouteToStoreResponse;
   returnAfterArrival?: boolean;
+  markerScale?: number;
+  visible?: boolean;
 }) {
   const { focus, follow, returnToOverview, approach } = useRouteCamera(routeCamera);
   const markerRef = useRef<Group>(null);
@@ -678,7 +682,7 @@ export function AnimatedRouteLine({
   if (!tube) return null;
 
   return (
-    <group>
+    <group visible={visible}>
       <primitive object={tube.casing} />
       <primitive object={tube.core} />
       {animationStyle === 'lights' ? (
@@ -693,7 +697,7 @@ export function AnimatedRouteLine({
       )}
       <group ref={markerRef}>
         <MovingMarker
-          radius={dashSize * 1.2}
+          radius={dashSize * 1.2 * markerScale}
           color={markerColor}
           casingColor={effectiveCasingColor}
         />
@@ -711,7 +715,7 @@ export function AnimatedRouteLine({
  */
 function EvacuationStairsMarker({ position }: { position: [number, number, number] }) {
   return (
-    <group position={position}>
+    <group position={position} scale={0.6}>
       <mesh>
         <sphereGeometry args={[9, 16, 16]} />
         <meshStandardMaterial
@@ -926,7 +930,8 @@ export function FloorScene({
   selectedStoreId,
   evacuationStairs = [],
   panelMarkers = [],
-  onEvacuationRouteStart,
+  evacuationRoute = null,
+  evacuationVisible = true,
   routeAnimationPaused = false,
   routeSegmentCompleted = false,
   onRouteSegmentComplete,
@@ -949,7 +954,8 @@ export function FloorScene({
   selectedStoreId?: string;
   evacuationStairs?: ApiRouteNode[];
   panelMarkers?: ApiRouteNode[];
-  onEvacuationRouteStart?: () => void;
+  evacuationRoute?: ApiEvacuationRoute | null;
+  evacuationVisible?: boolean;
   routeAnimationPaused?: boolean;
   routeSegmentCompleted?: boolean;
   onRouteSegmentComplete?: (segmentIndex: number) => void;
@@ -1158,36 +1164,19 @@ export function FloorScene({
 
   // Эвакуационная линия: точки сегментов лестницы на текущем этаже.
   const evacuationPoints = useMemo(() => {
-    const segments = route?.evacuation?.route?.segments ?? [];
+    const segments = evacuationRoute?.route?.segments ?? [];
     const points = segments
       .filter((segment) => segment.floorNumber === activeFloor)
       .flatMap((segment) => segment.points.map(planToScene));
     return points as [number, number, number][];
-  }, [route, activeFloor, planToScene]);
-
-  // Линия эвакуации стартует только на цельном этаже маршрута: пока панель
-  // ведёт посетителя через лифт, показывать путь до лестницы преждевременно.
-  const isRouteDestinationFloor = useMemo(() => {
-    if (!route?.segments?.length) return false;
-    return route.segments[route.segments.length - 1].floorNumber === activeFloor;
-  }, [route, activeFloor]);
-
-  const [evacuationRouteVisible, setEvacuationRouteVisible] = useState(false);
-  const evacuationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    setEvacuationRouteVisible(false);
-  }, [route, activeFloor]);
-
-  useEffect(
-    () => () => {
-      if (evacuationTimerRef.current) {
-        clearTimeout(evacuationTimerRef.current);
-        evacuationTimerRef.current = null;
-      }
-    },
-    [],
-  );
+  }, [evacuationRoute, activeFloor, planToScene]);
+  const evacuationActive = Boolean(evacuationRoute?.route) && evacuationVisible;
+  // Основной маршрут и эвакуация не размонтируются при переключении режимов,
+  // а только скрываются и ставятся на паузу — иначе анимация запускается заново.
+  const mainRoutePausedRef = useRef(false);
+  mainRoutePausedRef.current = routeAnimationPaused || evacuationActive;
+  const evacuationPausedRef = useRef(false);
+  evacuationPausedRef.current = !evacuationActive;
 
   // Координаты узла z отсчитываются от НИЗА модели (как в редакторе), поэтому
   // опускаем группу маршрута на -halfHeight: точки стоят на заданных
@@ -1219,24 +1208,11 @@ export function FloorScene({
       onRouteSegmentComplete?.(routeSegmentIndex);
       if (nextFloor != null) {
         onReachTransfer?.(nextFloor);
-        return;
       }
-
-      // Посетитель дошёл до магазина: через паузу запускаем эвакуационную
-      // линию другим цветом — до ближайшей пожарной лестницы.
-      if (!isRouteDestinationFloor || evacuationPoints.length < 2) return;
-      if (evacuationTimerRef.current) {
-        clearTimeout(evacuationTimerRef.current);
-      }
-      evacuationTimerRef.current = setTimeout(() => {
-        evacuationTimerRef.current = null;
-        setEvacuationRouteVisible(true);
-        onEvacuationRouteStart?.();
-      }, EVACUATION_ROUTE_DELAY_MS);
     };
 
     return (
-      <group>
+      <group visible={!evacuationActive}>
         <AnimatedRouteLine
           key={routeSegmentIndex}
           points={points}
@@ -1244,7 +1220,7 @@ export function FloorScene({
           playbackRoute={route}
           returnAfterArrival={nextFloor == null}
           onComplete={handleComplete}
-          pausedRef={routeAnimationPausedRef}
+          pausedRef={mainRoutePausedRef}
           initialCompleted={routeSegmentCompleted}
           animationStyle={routeAnimationStyle}
         />
@@ -1259,7 +1235,7 @@ export function FloorScene({
       </group>
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [route, planToScene, activeFloor, routeSegmentIndex, routeSegmentCompleted, routeAnimationStyle, routeCamera]);
+  }, [route, planToScene, activeFloor, routeSegmentIndex, routeSegmentCompleted, routeAnimationStyle, routeCamera, evacuationActive]);
 
   const shaft = useMemo(() => {
     if (!upwardShaft) return null;
@@ -1293,7 +1269,7 @@ export function FloorScene({
 {metrics?.width === 900 && metrics?.height === 600 && stores.length > 0 && !routeAnimationPaused && (
   <StoreLabelLayer stores={stores} floor={activeFloor} elevation={modelWorldSize.y / 2 + 1} onStoreClick={onStoreClick} selectedStoreId={selectedStoreId} />
 )}
-      {destinationStore && destinationPosition ? (
+      {!evacuationActive && destinationStore && destinationPosition ? (
         <RouteDestinationMarker
           position={[destinationPosition[0], modelWorldSize.y / 2 + 2, destinationPosition[2]]}
           name={destinationStore.name}
@@ -1308,14 +1284,19 @@ export function FloorScene({
           {panelMarkers.map((marker) => (
             <PanelMarker key={marker.id} position={planToScene(marker)} />
           ))}
-          {evacuationRouteVisible && evacuationStairMarkers.map((marker) => (
+          {evacuationActive && evacuationStairMarkers.map((marker) => (
             <EvacuationStairsMarker key={marker.id} position={marker.position} />
           ))}
-          {evacuationRouteVisible && evacuationPoints.length >= 2 ? (
+          {evacuationRoute?.route && evacuationPoints.length >= 2 ? (
             <AnimatedRouteLine
+              key={`evacuation-${evacuationRoute.route.routePath[0]?.nodeId ?? activeFloor}-${activeFloor}`}
               points={evacuationPoints}
               color={EVACUATION_ROUTE_COLOR}
               casingColor={EVACUATION_ROUTE_CASING_COLOR}
+              routeCamera={routeCamera}
+              pausedRef={evacuationPausedRef}
+              markerScale={0.55}
+              visible={evacuationActive}
             />
           ) : null}
         </group>

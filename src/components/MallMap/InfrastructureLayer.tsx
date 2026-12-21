@@ -9,7 +9,7 @@ import InfrastructureGlyph from './InfrastructureGlyph';
 import styles from '@styles/InfrastructureLayer.module.css';
 
 
-export function InfrastructureLayer({ floor, elevation, stores, selectedStoreId, onStoreClick }: { floor: number; elevation: number; stores: ApiStore[]; selectedStoreId?: string; onStoreClick?: (store: ApiStore) => void }) {
+export function InfrastructureLayer({ floor, elevation }: { floor: number; elevation: number; stores?: ApiStore[]; selectedStoreId?: string; onStoreClick?: (store: ApiStore) => void }) {
   const buttons = useRef(new Map<string, HTMLButtonElement>());
 
   const { data: points = [] } = useInfrastructureIcons(floor);
@@ -33,18 +33,16 @@ export function InfrastructureLayer({ floor, elevation, stores, selectedStoreId,
   });
 
   return <>{points.map(point => {
-    const store = stores.find(item => item.id === point.storeId && item.floor?.number === floor && item.isActive && item.isVisible);
-    const selected = !!store && store.id === selectedStoreId;
     const number = point.type === 'ELEVATOR' ? /^Лифт (\d+)$/i.exec(point.name)?.[1] : undefined;
     return (
     <Html key={point.id} center position={[point.x - 450, elevation, point.y - 300]} zIndexRange={[31, 0]} style={{ pointerEvents: 'none' }}>
       <button
         ref={element => { if (element) buttons.current.set(point.id, element); else buttons.current.delete(point.id); }}
-        className={styles.marker} type="button" aria-label={point.name} title={point.name} aria-pressed={store ? selected : undefined} aria-disabled={!store}
+        className={styles.marker} type="button" aria-label={point.name} title={point.name}
         onPointerDown={event => event.stopPropagation()}
-        onClick={event => { event.stopPropagation(); if (store) onStoreClick?.(store); }}
+        onClick={event => event.stopPropagation()}
       >
-        <InfrastructureGlyph type={point.type} />
+        <InfrastructureGlyph type={point.type} direction={point.direction} />
         {number && <span className={styles.number} aria-hidden="true">{number}</span>}
         <span className={styles.tooltip} aria-hidden="true">{point.name}</span>
       </button>

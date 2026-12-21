@@ -315,6 +315,7 @@ interface SceneProps {
   onNodeClick: (id: string) => void;
   selectedEdgeId: string | null;
   onEdgeClick: (id: string | null) => void;
+  onBackgroundClick?: () => void;
   gridStep: number;
   snapEnabled: boolean;
   showGrid: boolean;
@@ -339,6 +340,7 @@ function Scene({
   onNodeClick,
   selectedEdgeId,
   onEdgeClick,
+  onBackgroundClick,
   gridStep,
   snapEnabled,
   showGrid,
@@ -409,6 +411,7 @@ function Scene({
     (e: ThreeEvent<MouseEvent>) => {
       if (mode !== 'add' && mode !== 'move') {
         onEdgeClick(null);
+        onBackgroundClick?.();
         return;
       }
       // В режиме перемещения узел двигается ручкой (gizmо), а не кликом.
@@ -416,7 +419,7 @@ function Scene({
       e.stopPropagation();
       onAddNode(toPlanCoords(e.point));
     },
-    [mode, onAddNode, onEdgeClick, toPlanCoords],
+    [mode, onAddNode, onEdgeClick, onBackgroundClick, toPlanCoords],
   );
 
   const handlePointerMove = useCallback(
@@ -542,6 +545,7 @@ interface RouteEditor3DProps {
   onNodeClick: (id: string) => void;
   selectedEdgeId: string | null;
   onEdgeClick: (id: string | null) => void;
+  onBackgroundClick?: () => void;
   gridStep: number;
   snapEnabled: boolean;
   showGrid: boolean;
@@ -564,6 +568,7 @@ export default function RouteEditor3D({
   onNodeClick,
   selectedEdgeId,
   onEdgeClick,
+  onBackgroundClick,
   gridStep,
   snapEnabled,
   showGrid,
@@ -590,6 +595,7 @@ export default function RouteEditor3D({
         <Canvas
           camera={{ position: [0, 1200, 0.001], fov: 50, near: 0.1, far: 100000000 }}
           onCreated={() => setError(false)}
+          onPointerMissed={onBackgroundClick}
         >
           <ambientLight intensity={0.8} />
           <directionalLight position={[10, 20, 10]} intensity={1.2} />
@@ -611,6 +617,7 @@ export default function RouteEditor3D({
               onNodeClick={onNodeClick}
               selectedEdgeId={selectedEdgeId}
               onEdgeClick={onEdgeClick}
+              onBackgroundClick={onBackgroundClick}
               gridStep={gridStep}
               snapEnabled={snapEnabled}
               showGrid={showGrid}

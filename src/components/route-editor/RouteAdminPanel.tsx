@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   fetchRouteNodes,
   fetchAllRouteNodes,
@@ -23,8 +23,14 @@ import type {
   ApiRouteNodeType,
   ApiMapObject,
   ApiMapObjectType,
+  ApiRouteDirection,
   ApiStore,
 } from '@api/types';
+import {
+  isDirectionalNodeType,
+  normalizeDirection,
+  ROUTE_DIRECTION_LABELS,
+} from '@utils/direction';
 import RouteEditor3D, { type RouteEditorMode } from './RouteEditor3D';
 import RouteToolbar from './RouteToolbar';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -146,6 +152,7 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
   const [newNodeType, setNewNodeType] = useState<ApiRouteNodeType>('ROUTE_POINT');
   const [newNodeCode, setNewNodeCode] = useState('');
   const [newNodeEvacuation, setNewNodeEvacuation] = useState(false);
+  const [newNodeDirection, setNewNodeDirection] = useState<ApiRouteDirection>('BOTH');
   const [anchorMapObjectId, setAnchorMapObjectId] = useState<string>('');
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
@@ -423,6 +430,7 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
         z: coords.z,
         name: NODE_TYPE_LABELS[newNodeType],
         code: newNodeCode.trim() || undefined,
+        direction: isDirectionalNodeType(newNodeType) ? newNodeDirection : undefined,
         mapObjectId:
           anchorMapObjectId && newNodeType !== 'ROUTE_POINT' && newNodeType !== 'OTHER'
             ? anchorMapObjectId
@@ -456,6 +464,7 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
       });
       setNewNodeCode('');
       setNewNodeEvacuation(false);
+      setNewNodeDirection('BOTH');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ошибка создания узла');
     } finally {
@@ -475,6 +484,22 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
       setError(
         err instanceof Error ? err.message : 'Ошибка сохранения признака эвакуации',
       );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleNodeDirectionChange(
+    node: ApiRouteNode,
+    direction: ApiRouteDirection,
+  ) {
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await updateRouteNode(node.id, { direction });
+      setNodes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Ошибка сохранения направления');
     } finally {
       setBusy(false);
     }
@@ -646,6 +671,14 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
     }
     setSelectedNodeId(id);
   }
+
+  // Клик по пустому месту карты (вне узлов и рёбер) сбрасывает выбор
+  // и возвращает правую панель к спискам узлов и рёбер.
+  const handleBackgroundClick = useCallback(() => {
+    setSelectedNodeId(null);
+    setSelectedEdgeId(null);
+    setPendingFromId(null);
+  }, []);
 
   async function connectNodes(fromNodeId: string, toNodeId: string) {
     if (!floorId) return;
@@ -840,6 +873,7 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
               setAnchorMapObjectId('');
               setNewNodeCode('');
               setNewNodeEvacuation(false);
+              setNewNodeDirection('BOTH');
             }}
           >
             {(Object.keys(NODE_TYPE_LABELS) as ApiRouteNodeType[]).map((t) => (
@@ -852,6 +886,22 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
         <div key="binding">
           {renderBindingControl(newNodeType, anchorMapObjectId, setAnchorMapObjectId)}
         </div>
+        {isDirectionalNodeType(newNodeType) ? (
+          <label className={styles.field}>
+            <span>Направление</span>
+            <select
+              className={styles.select}
+              value={newNodeDirection}
+              onChange={(e) => setNewNodeDirection(e.target.value as ApiRouteDirection)}
+            >
+              {(Object.keys(ROUTE_DIRECTION_LABELS) as ApiRouteDirection[]).map((direction) => (
+                <option key={direction} value={direction}>
+                  {ROUTE_DIRECTION_LABELS[direction]}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         {isVerticalType(newNodeType) ? (
           <label className={styles.field}>
             <span>Код (для связи между этажами)</span>
@@ -978,6 +1028,7 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
               onNodeClick={handleNodeClick}
               selectedEdgeId={selectedEdgeId}
               onEdgeClick={setSelectedEdgeId}
+              onBackgroundClick={handleBackgroundClick}
               gridStep={gridStep}
               snapEnabled={snapEnabled}
               showGrid={showGrid}
@@ -991,6 +1042,7 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
         </div>
 
         <aside className={styles.sidebar}>
+          {!selectedNode ? (
           <div className={styles.sideBlock}>
             <button
               type="button"
@@ -1014,6 +1066,9 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
                     <span className={styles.muted}>
                       {' '}
                       x:{node.x} y:{node.y} z:{node.z ?? 0}
+                      {isDirectionalNodeType(node.type)
+                        ? ` · ${ROUTE_DIRECTION_LABELS[normalizeDirection(node.direction)]}`
+                        : ''}
                     </span>
                   </div>
                   <button
@@ -1031,7 +1086,9 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
             </ul>
             ) : null}
           </div>
+          ) : null}
 
+          {!selectedNode ? (
           <div className={styles.sideBlock}>
             <button
               type="button"
@@ -1078,10 +1135,20 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
             </ul>
             ) : null}
           </div>
+          ) : null}
 
           {selectedNode ? (
             <div className={styles.sideBlock}>
-              <h3 className={styles.sideTitle}>Выбранный узел</h3>
+              <div className={styles.sideHeading}>
+                <h3 className={styles.sideTitle}>Выбранный узел</h3>
+                <button
+                  type="button"
+                  className={styles.backBtn}
+                  onClick={() => setSelectedNodeId(null)}
+                >
+                  ← Все узлы и рёбра
+                </button>
+              </div>
               <div className={styles.sideScroll}>
               <p className={styles.muted}>ID: {selectedNode.id}</p>
               <p className={styles.muted}>Тип: {NODE_TYPE_LABELS[selectedNode.type]}</p>
@@ -1199,19 +1266,41 @@ export default function RouteAdminPanel({ canEditTheme }: { canEditTheme: boolea
                   nodeTypeLabels={verticalTypeLabels}
                 />
               ) : null}
-              {selectedNode.type === 'STAIRS' ? (
+              {isDirectionalNodeType(selectedNode.type) ? (
                 <>
                 <h4 className={styles.sideSectionTitle}>Дополнительно</h4>
-                <label className={styles.checkbox}>
-                  <input
-                    type="checkbox"
-                    checked={isEvacuationStair(selectedNode)}
+                <label className={styles.field}>
+                  <span>Направление</span>
+                  <select
+                    className={styles.select}
+                    value={normalizeDirection(selectedNode.direction)}
+                    disabled={busy}
                     onChange={(e) =>
-                      void handleEvacuationFlagChange(selectedNode, e.target.checked)
+                      void handleNodeDirectionChange(
+                        selectedNode,
+                        e.target.value as ApiRouteDirection,
+                      )
                     }
-                  />
-                  <span>Пожарная лестница (эвакуация)</span>
+                  >
+                    {(Object.keys(ROUTE_DIRECTION_LABELS) as ApiRouteDirection[]).map((direction) => (
+                      <option key={direction} value={direction}>
+                        {ROUTE_DIRECTION_LABELS[direction]}
+                      </option>
+                    ))}
+                  </select>
                 </label>
+                {selectedNode.type === 'STAIRS' ? (
+                  <label className={styles.checkbox}>
+                    <input
+                      type="checkbox"
+                      checked={isEvacuationStair(selectedNode)}
+                      onChange={(e) =>
+                        void handleEvacuationFlagChange(selectedNode, e.target.checked)
+                      }
+                    />
+                    <span>Пожарная лестница (эвакуация)</span>
+                  </label>
+                ) : null}
                 </>
               ) : null}
               {selectedNode &&

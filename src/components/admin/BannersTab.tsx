@@ -2,6 +2,7 @@ import { isBannerVideo } from '@api/headerBanners';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { ApiStore, ApiFileAsset } from '@api/types';
 import Modal from '@components/admin/Modal';
+import AdminPagination from '@components/admin/AdminPagination';
 import UnsavedChangesModal from '@components/admin/UnsavedChangesModal';
 import DeleteConfirmModal from '@components/admin/DeleteConfirmModal';
 import FilterableSelect from '@components/admin/FilterableSelect';
@@ -32,6 +33,8 @@ export type BannerForm = {
   isActive: boolean;
   sortOrder: string;
 };
+
+const BANNERS_PAGE_SIZE = 20;
 
 const emptyBannerForm: BannerForm = {
   title: '',
@@ -114,12 +117,17 @@ export default function BannersTab({
   const [baseline, setBaseline] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+  // Показывать скрытые и удалённые баннеры; по умолчанию скрыты.
+  const [showHidden, setShowHidden] = useState(false);
+
+  const totalPages = Math.max(1, Math.ceil(total / BANNERS_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
 
   const load = React.useCallback(
     async (p = 1) => {
       setError(null);
       try {
-        const data = await fetchAdminHeaderBanners(p, 20);
+        const data = await fetchAdminHeaderBanners(p, BANNERS_PAGE_SIZE, !showHidden);
         setBanners(data.items);
         setTotal(data.total);
         setPage(p);
@@ -127,7 +135,7 @@ export default function BannersTab({
         setError(err instanceof Error ? err.message : 'Не удалось загрузить баннеры');
       }
     },
-    [setError],
+    [setError, showHidden],
   );
 
   React.useEffect(() => {
@@ -191,6 +199,7 @@ export default function BannersTab({
       return;
     }
     setFieldErrors({});
+    const isNew = editingBannerId === 'new';
     const title = bannerForm.title.trim();
     const subtitle = bannerForm.subtitle.trim();
     const linkUrl = bannerForm.linkUrl.trim();
@@ -224,8 +233,9 @@ export default function BannersTab({
 
       setBannerForm(emptyBannerForm);
       setEditingBannerId(null);
+      if (isNew) setPage(1);
       await onRefresh();
-      await load(page);
+      await load(isNew ? 1 : page);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось сохранить баннер');
     } finally {
@@ -274,9 +284,15 @@ export default function BannersTab({
     setError(null);
     try {
       const deleted = await deleteHeaderBanner(id);
-      setBanners((prev) => prev.map((b) => (b.id === deleted.id ? deleted : b)));
+      setBanners((prev) => prev.filter((banner) => banner.id !== deleted.id));
       setNotice('Баннер удалён.');
-      await load(page);
+      if (banners.length === 1 && page > 1) {
+        const nextPage = page - 1;
+        setPage(nextPage);
+        await load(nextPage);
+      } else {
+        await load(page);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось удалить баннер');
     }
@@ -333,19 +349,29 @@ export default function BannersTab({
               Всего {total} · показано {banners.length}
             </span>
           </div>
-          <button
-            className={styles.primaryBtn}
-            type="button"
-            onClick={() => {
-              setError(null);
-              setBannerForm(emptyBannerForm);
-              setEditingBannerId('new');
-            }}
-            disabled={actionLoading !== null}
-          >
-            <span aria-hidden="true">＋</span>
-            Создать баннер
-          </button>
+          <div className={styles.panelHeaderRight}>
+            <label className={styles.checkbox}>
+              <input
+                type="checkbox"
+                checked={showHidden}
+                onChange={(e) => setShowHidden(e.target.checked)}
+              />
+              <span>Показать скрытые</span>
+            </label>
+            <button
+              className={styles.primaryBtn}
+              type="button"
+              onClick={() => {
+                setError(null);
+                setBannerForm(emptyBannerForm);
+                setEditingBannerId('new');
+              }}
+              disabled={actionLoading !== null}
+            >
+              <span aria-hidden="true">＋</span>
+              Создать баннер
+            </button>
+          </div>
         </div>
         <div className={styles.list}>
           {banners.length === 0 ? (
@@ -401,6 +427,11 @@ export default function BannersTab({
             ))
           )}
         </div>
+        <AdminPagination
+          page={currentPage}
+          totalPages={totalPages}
+          onChange={(nextPage) => { void load(nextPage); }}
+        />
       </section>
 
       {activePreview && activePreview.asset ? (

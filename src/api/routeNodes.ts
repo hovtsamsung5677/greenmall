@@ -1,5 +1,5 @@
 ﻿import { apiGet, apiPost, apiPatch, apiDelete } from './client';
-import type { ApiRouteNode, ApiRouteNodeType } from './types';
+import type { ApiRouteDirection, ApiRouteNode, ApiRouteNodeType } from './types';
 import { publicApiGet } from './client';
 
 export interface CreateRouteNodeInput {
@@ -7,6 +7,7 @@ export interface CreateRouteNodeInput {
   type?: ApiRouteNodeType;
   name?: string;
   code?: string | null;
+  direction?: ApiRouteDirection;
   x: number;
   y: number;
   z?: number;

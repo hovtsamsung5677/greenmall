@@ -15,7 +15,7 @@ import {
   MallMapHeader as MapHeader,
   ZoomControls as MapZoomControls,
 } from '@components/MallMap/MallMapChrome';
-import { buildRoute, buildRouteToStore } from '@api/routes';
+import { buildEvacuationRoute, buildRoute, buildRouteToStore } from '@api/routes';
 import { createSharedRoute } from '@api/sharedRoutes';
 import { useFloorScene } from '@hooks/useFloorScene';
 import { useMallMapData } from '@hooks/useMallMapData';
@@ -27,10 +27,10 @@ import { MAP_REFETCH_INTERVAL, queryKeys } from '@api/queryKeys';
 import { resolveModelUrl } from '@utils/floors';
 import { resolveStoreRouteEndpoints } from '@utils/storeRouteEndpoints';
 import { findRouteStartNode } from '@utils/routeStartNode';
-import { getNextRouteFloor, getRouteSegment } from '@utils/routeProgress';
+import { getCurrentRouteNodeId, getNextRouteFloor, getRouteSegment } from '@utils/routeProgress';
 import { buildShareUrl } from '@utils/shareUrl';
 import { loadLang, saveLang } from '@utils/lang';
-import { formatRouteDistance } from '@utils/routeDistance';
+import { formatRouteDistance, isRouteMetricsEnabled } from '@utils/routeDistance';
 import {
   loadRouteAnimationStyle,
   type RouteAnimationStyle,
@@ -42,6 +42,7 @@ import {
   type RouteTheme,
 } from '@api/routeTheme';
 import type {
+  ApiEvacuationRoute,
   ApiRouteToStoreResponse,
   ApiFloorChange,
   ApiStore,
@@ -102,6 +103,7 @@ export default function MallMap({
   widgetRefreshKey?: number;
   justOpened?: boolean;
 } = {}) {
+  const showRouteMetrics = isRouteMetricsEnabled();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000 * 15);
@@ -210,8 +212,13 @@ export default function MallMap({
   // Идентификатор панели, определенный по её стартовой точке маршрутного
   // графа. Нужен для атрибуции аналитических событий этой стойки.
   const sessionStartedRef = useRef(false);
-  // Линия эвакуации дорисована — показываем подсказку про пожарную лестницу.
-  const [showEvacuationHint, setShowEvacuationHint] = useState(false);
+  // Эвакуационный маршрут строится по кнопке от текущей точки посетителя.
+  // Один раз построенный маршрут для узла кэшируется и повторно не запрашивается.
+  const [evacuationRoute, setEvacuationRoute] = useState<ApiEvacuationRoute | null>(null);
+  const [evacuationVisible, setEvacuationVisible] = useState(false);
+  const [evacuationLoading, setEvacuationLoading] = useState(false);
+  const [evacuationError, setEvacuationError] = useState<string | null>(null);
+  const evacuationCacheRef = useRef<Map<string, ApiEvacuationRoute>>(new Map());
 
   const [shareToken, setShareToken] = useState<string | null>(null);
   const [shareLoading, setShareLoading] = useState(false);
@@ -391,8 +398,57 @@ export default function MallMap({
     completedRouteSegmentsRef.current.clear();
     setTransferTarget(null);
     setRouteSegmentIndex(0);
+    setEvacuationRoute(null);
+    setEvacuationVisible(false);
+    setEvacuationError(null);
     setActiveFloor(route.segments?.[0]?.floorNumber ?? route.routePath[0]?.floorNumber ?? activeFloor);
     setActiveRoute(route);
+  }
+
+  async function handleStartEvacuation() {
+    if (!activeRoute || evacuationLoading) return;
+    const segmentCompleted = completedRouteSegmentsRef.current.has(routeSegmentIndex);
+    const fromNodeId = getCurrentRouteNodeId(activeRoute, routeSegmentIndex, segmentCompleted);
+    if (!fromNodeId) {
+      setEvacuationError(tr(lang, 'Не удалось определить текущую точку', 'Unable to determine current position', 'Хәзерге ноктаны билгеләп булмады'));
+      return;
+    }
+
+    const cached = evacuationCacheRef.current.get(fromNodeId);
+    if (cached) {
+      setEvacuationError(null);
+      setEvacuationRoute(cached);
+      setEvacuationVisible(true);
+      const firstFloor = cached.route?.segments?.[0]?.floorNumber;
+      if (firstFloor != null) setActiveFloor(firstFloor);
+      return;
+    }
+
+    setEvacuationLoading(true);
+    setEvacuationError(null);
+    try {
+      const evacuation = await buildEvacuationRoute(fromNodeId);
+      evacuationCacheRef.current.set(fromNodeId, evacuation);
+      setEvacuationRoute(evacuation);
+      setEvacuationVisible(true);
+      const firstFloor = evacuation.route?.segments?.[0]?.floorNumber;
+      if (firstFloor != null) setActiveFloor(firstFloor);
+    } catch (err) {
+      setEvacuationError(
+        lang !== 'tt' && err instanceof Error
+          ? err.message
+          : tr(lang, 'Не удалось построить маршрут к пожарной лестнице', 'Failed to build evacuation route', 'Янгын баскычына маршрут төзеп булмады'),
+      );
+    } finally {
+      setEvacuationLoading(false);
+    }
+  }
+
+  function handleCancelEvacuation() {
+    // Маршрут не удаляем: он остаётся построенным и при повторном открытии
+    // показывается сразу, без повторного запроса и перезапуска анимации.
+    setEvacuationVisible(false);
+    setEvacuationError(null);
   }
 
   useEffect(() => {
@@ -444,7 +500,9 @@ export default function MallMap({
     setRouteLoading(true);
     setRouteError(null);
     setActiveRoute(null);
-    setShowEvacuationHint(false);
+    setEvacuationRoute(null);
+    setEvacuationVisible(false);
+    setEvacuationError(null);
     setTransferTarget(null);
     setRouteSegmentIndex(0);
     setActiveFloor(firstFloor.number);
@@ -494,6 +552,8 @@ export default function MallMap({
     } catch (err) {
       console.log('[MallMap] buildRouteToStore failed', err);
       setActiveRoute(null);
+      setEvacuationRoute(null);
+      setEvacuationVisible(false);
       setRouteError(lang !== 'tt' && err instanceof Error ? err.message : (tr(lang, 'Не удалось построить маршрут', 'Failed to build route', 'Маршрут төзеп булмады')));
     } finally {
       setRouteLoading(false);
@@ -561,6 +621,8 @@ export default function MallMap({
     } catch (err) {
       setRouteBetweenError(lang !== 'tt' && err instanceof Error ? err.message : (tr(lang, 'Не удалось построить маршрут', 'Failed to build route', 'Маршрут төзеп булмады')));
       setActiveRoute(null);
+      setEvacuationRoute(null);
+      setEvacuationVisible(false);
     } finally {
       setRouteLoading(false);
     }
@@ -733,8 +795,9 @@ export default function MallMap({
           onReachTransfer={handleReachTransfer}
           onTransferComplete={handleTransferComplete}
           evacuationStairs={evacuationStairs}
+          evacuationRoute={evacuationRoute}
+          evacuationVisible={evacuationVisible}
           panelMarkers={panelMarkers}
-          onEvacuationRouteStart={() => setShowEvacuationHint(true)}
           controlsRef={controlsRef}
           controlsEnabled={controlsEnabled}
           manualInput={manualInput}
@@ -819,36 +882,66 @@ export default function MallMap({
         </div>
 
         <div className={styles.routeNotices} aria-live="polite">
-          {(routeLoading || routeError || activeRoute) ? (
+          {(routeLoading || routeError || (activeRoute && !evacuationVisible)) ? (
             <div className={styles.routeStatus} data-snow-cap="status">
               {routeLoading ? (
                 <span>{tr(lang, 'Построение маршрута…', 'Building route…', 'Маршрут төзелә…')}</span>
               ) : routeError ? (
                 <span className={styles.routeError}>{routeError}</span>
               ) : activeRoute ? (
-                <span>
-                  {lang === 'tt' ? `«${placeName(activeRoute.targetStore?.name ?? 'Кибет', lang)}» — маршрут: ` : lang === 'en'
-                    ? `Route to “${activeRoute.targetStore?.name ?? 'store'}”: `
-                    : `Маршрут до «${activeRoute.targetStore?.name ?? 'магазина'}»: `}
-                  {formatRouteDistance(activeRoute.totalDistance, lang)} ·{' '}
-                  {activeRoute.instructions.length}{' '}
-                  {tr(lang, 'шагов', 'steps', 'адым')}
-                </span>
+                <>
+                  <span>
+                    {lang === 'tt'
+                      ? `«${placeName(activeRoute.targetStore?.name ?? 'Кибет', lang)}» — маршрут`
+                      : lang === 'en'
+                        ? `Route to “${activeRoute.targetStore?.name ?? 'store'}”`
+                        : `Маршрут до «${activeRoute.targetStore?.name ?? 'магазина'}»`}
+                    {showRouteMetrics ? (
+                      <>
+                        {': '}
+                        {formatRouteDistance(activeRoute.totalDistance, lang)} ·{' '}
+                        {activeRoute.instructions.length}{' '}
+                        {tr(lang, 'шагов', 'steps', 'адым')}
+                      </>
+                    ) : null}
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.routeStatusBtn}
+                    onClick={() => void handleStartEvacuation()}
+                    disabled={evacuationLoading || transferTarget != null}
+                  >
+                    {evacuationLoading ? '…' : tr(lang, 'Эвакуация', 'Evacuation', 'Эвакуация')}
+                  </button>
+                </>
               ) : null}
             </div>
           ) : null}
 
-          {showEvacuationHint && activeRoute?.evacuation?.route ? (
+          {evacuationVisible && evacuationRoute?.route ? (
             <div className={styles.evacuationStatus} data-snow-cap="status">
-              {tr(lang, 'Ближайшая пожарная лестница: ', 'Nearest fire staircase: ', 'Иң якын янгын баскычы: ')}
-              {placeName(activeRoute.evacuation.stair.name ?? (tr(lang, 'пожарная лестница', 'fire staircase', 'янгын баскычы')), lang)}{' '}
-              · {formatRouteDistance(activeRoute.evacuation.route.totalDistance, lang)}
+              <span>
+                {tr(lang, 'Эвакуация: ', 'Evacuation: ', 'Эвакуация: ')}
+                {placeName(evacuationRoute.stair.name ?? (tr(lang, 'пожарная лестница', 'fire staircase', 'янгын баскычы')), lang)}
+              </span>
+              <button
+                type="button"
+                className={styles.routeStatusBtn}
+                onClick={handleCancelEvacuation}
+              >
+                {tr(lang, 'Обычный маршрут', 'Regular route', 'Гадәти маршрут')}
+              </button>
+            </div>
+          ) : null}
+
+          {evacuationError ? (
+            <div className={styles.evacuationStatus} role="alert">
+              {evacuationError}
             </div>
           ) : null}
 
           {transferTarget != null ? (
             <div className={styles.transferOverlay}>
-              <span className={styles.transferOverlayBadge} />
               <span className={styles.transferOverlayTitle}>
                 {lang === 'tt' ? `${transferTarget} нче катка күчү` : lang === 'en'
                   ? `Floor ${transferTarget}`

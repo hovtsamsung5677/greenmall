@@ -240,7 +240,7 @@ export default function StoresTab({
 
   // Фильтр по этажу: '' — все этажи.
   const [floorFilter, setFloorFilter] = useState<string>('');
-  // Показывать скрытые магазины (isVisible === false); по умолчанию скрыты.
+  // Показывать скрытые магазины (неактивные или невидимые); по умолчанию скрыты.
   const [showHidden, setShowHidden] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -248,8 +248,10 @@ export default function StoresTab({
     setSlugTouched(Boolean(editingStoreId && editingStoreId !== 'new'));
   }, [editingStoreId]);
 
+  const isStoreHidden = (store: ApiStore) => !store.isActive || !store.isVisible;
+
   const shownStores = (() => {
-    let list = showHidden ? filteredStores : filteredStores.filter((s) => s.isVisible !== false);
+    let list = showHidden ? filteredStores : filteredStores.filter((s) => !isStoreHidden(s));
     if (floorFilter) {
       list = list.filter(
         (s) => (s.floorId ?? (s.floor ? (s.floor as { id?: string }).id : '')) === floorFilter,
@@ -257,12 +259,12 @@ export default function StoresTab({
     }
     // Видимые — сверху, скрытые — в конец.
     return [...list].sort(
-      (a, b) => Number(b.isVisible !== false) - Number(a.isVisible !== false),
+      (a, b) => Number(isStoreHidden(a)) - Number(isStoreHidden(b)),
     );
   })();
 
-  // Пагинация по 20 элементов.
-  const PAGE_SIZE = 20;
+  // Пагинация по 10 элементов.
+  const PAGE_SIZE = 10;
   const [page, setPage] = useState(1);
   useEffect(() => {
     setPage(1);
@@ -415,10 +417,10 @@ export default function StoresTab({
                     ) : null}
                     <span
                       className={`${styles.badge} ${
-                        store.isActive ? styles.badgeActive : styles.badgeHidden
+                        isStoreHidden(store) ? styles.badgeHidden : styles.badgeActive
                       }`}
                     >
-                      {store.isActive ? 'Активен' : 'Скрыт'}
+                      {isStoreHidden(store) ? 'Скрыт' : 'Активен'}
                     </span>
                   </div>
                   <div className={styles.storeCardBody}>

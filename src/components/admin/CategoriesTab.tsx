@@ -3,6 +3,7 @@ import type { ApiCategory } from '@api/types';
 import Modal from '@components/admin/Modal';
 import UnsavedChangesModal from '@components/admin/UnsavedChangesModal';
 import DeleteConfirmModal from '@components/admin/DeleteConfirmModal';
+import AdminPagination, { ADMIN_PAGE_SIZE } from '@components/admin/AdminPagination';
 import { slugify, type FieldErrors } from '@utils/adminValidation';
 import styles from '@styles/AdminPage.module.css';
 
@@ -83,6 +84,24 @@ export default function CategoriesTab({
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const [slugTouched, setSlugTouched] = useState(false);
   const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+  // Показывать скрытые категории (isActive === false); по умолчанию скрыты.
+  const [showHidden, setShowHidden] = useState(false);
+
+  const visibleCategories = showHidden
+    ? filteredCategories
+    : filteredCategories.filter((category) => category.isActive);
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [filteredCategories, showHidden]);
+
+  const totalPages = Math.max(1, Math.ceil(visibleCategories.length / ADMIN_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedCategories = visibleCategories.slice(
+    (currentPage - 1) * ADMIN_PAGE_SIZE,
+    currentPage * ADMIN_PAGE_SIZE,
+  );
 
   useEffect(() => {
     setSlugTouched(Boolean(editingCategoryId && editingCategoryId !== 'new'));
@@ -120,30 +139,40 @@ export default function CategoriesTab({
           <div className={styles.panelHeaderText}>
             <h2 className={styles.panelTitle}>Категории</h2>
             <span className={styles.panelSubtitle}>
-              Всего {categories.length} · показано {filteredCategories.length}
+              Всего {categories.length} · показано {visibleCategories.length}
             </span>
           </div>
-          <button
-            className={styles.primaryBtn}
-            type="button"
-            onClick={() => {
-              setError(null);
-              onAddNew();
-              setEditingCategoryId('new');
-            }}
-            disabled={actionLoading !== null}
-          >
-            <span aria-hidden="true">＋</span>
-            Создать категорию
-          </button>
+          <div className={styles.panelHeaderRight}>
+            <label className={styles.checkbox}>
+              <input
+                type="checkbox"
+                checked={showHidden}
+                onChange={(e) => setShowHidden(e.target.checked)}
+              />
+              <span>Показать скрытые</span>
+            </label>
+            <button
+              className={styles.primaryBtn}
+              type="button"
+              onClick={() => {
+                setError(null);
+                onAddNew();
+                setEditingCategoryId('new');
+              }}
+              disabled={actionLoading !== null}
+            >
+              <span aria-hidden="true">＋</span>
+              Создать категорию
+            </button>
+          </div>
         </div>
         <div className={styles.list}>
           {categories.length === 0 ? (
             <p className={styles.empty}>Категории не найдены</p>
-          ) : filteredCategories.length === 0 ? (
+          ) : visibleCategories.length === 0 ? (
             <p className={styles.empty}>Ничего не найдено по запросу</p>
           ) : (
-            filteredCategories.map((category) => (
+            pagedCategories.map((category) => (
               <div key={category.id} className={styles.item}>
                 <div>
                   <div className={styles.itemTitle}>{category.name}</div>
@@ -188,6 +217,7 @@ export default function CategoriesTab({
             ))
           )}
         </div>
+        <AdminPagination page={currentPage} totalPages={totalPages} onChange={setPage} />
       </section>
 
       <DeleteConfirmModal

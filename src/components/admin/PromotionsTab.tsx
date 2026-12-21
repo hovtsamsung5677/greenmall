@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { ApiStore, ApiFileAsset, ApiTenant } from '@api/types';
 import Modal from '@components/admin/Modal';
+import AdminPagination, { ADMIN_PAGE_SIZE } from '@components/admin/AdminPagination';
 import UnsavedChangesModal from '@components/admin/UnsavedChangesModal';
 import DeleteConfirmModal from '@components/admin/DeleteConfirmModal';
 import FilterableSelect from '@components/admin/FilterableSelect';
@@ -75,6 +76,8 @@ export default function PromotionsTab({
   const [uploading, setUploading] = React.useState(false);
   const [slugTouched, setSlugTouched] = useState(false);
   const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+  // Показывать скрытые и удалённые акции; по умолчанию скрыты.
+  const [showHidden, setShowHidden] = useState(false);
 
   React.useEffect(() => {
     setFileAssets(initialFileAssets);
@@ -118,6 +121,22 @@ export default function PromotionsTab({
   const previewAsset = React.useMemo(() => {
     return fileAssets.find((a) => a.id === promotionForm.imageAssetId) ?? null;
   }, [promotionForm.imageAssetId, fileAssets]);
+
+  const visiblePromotions = showHidden
+    ? filteredPromotions
+    : filteredPromotions.filter((promotion) => promotion.isActive && !promotion.deletedAt);
+  const [page, setPage] = useState(1);
+
+  React.useEffect(() => {
+    setPage(1);
+  }, [filteredPromotions, showHidden]);
+
+  const totalPages = Math.max(1, Math.ceil(visiblePromotions.length / ADMIN_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedPromotions = visiblePromotions.slice(
+    (currentPage - 1) * ADMIN_PAGE_SIZE,
+    currentPage * ADMIN_PAGE_SIZE,
+  );
 
   const isOpen = editingPromotionId !== null;
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -171,28 +190,38 @@ export default function PromotionsTab({
             <div className={styles.panelHeaderText}>
               <h2 className={styles.panelTitle}>Акции</h2>
               <span className={styles.panelSubtitle}>
-                Всего {promotions.length} · показано {filteredPromotions.length}
+                Всего {promotions.length} · показано {pagedPromotions.length} из {visiblePromotions.length}
               </span>
             </div>
-            <button
-              className={styles.primaryBtn}
-              type="button"
-              onClick={() => {
-                setError(null);
-                onAddNew();
-                setEditingPromotionId('new');
-              }}
-              disabled={actionLoading !== null}
-            >
-              <span aria-hidden="true">＋</span>
-              Создать акцию
-            </button>
+            <div className={styles.panelHeaderRight}>
+              <label className={styles.checkbox}>
+                <input
+                  type="checkbox"
+                  checked={showHidden}
+                  onChange={(e) => setShowHidden(e.target.checked)}
+                />
+                <span>Показать скрытые</span>
+              </label>
+              <button
+                className={styles.primaryBtn}
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  onAddNew();
+                  setEditingPromotionId('new');
+                }}
+                disabled={actionLoading !== null}
+              >
+                <span aria-hidden="true">＋</span>
+                Создать акцию
+              </button>
+            </div>
           </div>
           <div className={styles.list}>
-            {filteredPromotions.length === 0 ? (
+            {visiblePromotions.length === 0 ? (
               <p className={styles.empty}>Акции не найдены</p>
             ) : (
-              filteredPromotions.map((promotion) => (
+              pagedPromotions.map((promotion) => (
                 <div key={promotion.id} className={styles.item}>
                   <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
                     {promotion.imageAsset ? (
@@ -245,6 +274,11 @@ export default function PromotionsTab({
               ))
             )}
           </div>
+          <AdminPagination
+            page={currentPage}
+            totalPages={totalPages}
+            onChange={setPage}
+          />
         </section>
       </div>
 
