@@ -1,38 +1,58 @@
-.controls {
+.controls.controls {
   flex-shrink: 0;
-}
-.controls .date { font-size: 14px; }
-.controls .language {
-    min-height: 48px;
-    min-width: 48px;
-    padding: 6px;
-    justify-content: center;
-    display: flex;
-    flex-direction: column;
-
-}
-.controls .time { font-size: var(--globe-size); line-height: 1; }
-
-@media (max-width: 425px) {
-  .controls .date { font-size: 11px; }
-  .controls .icon { height: 28px; width: 28px; }
+  color: #b5b822;
+  font-size: clamp(29px, min(2.2vw, 4vh), 84px);
+  gap: .55em;
+  line-height: 1;
+  white-space: nowrap;
 }
 
-@media (min-width: 426px) and (max-width: 768px) {
-  .controls .date { font-size: 12px; }
-  .controls .icon { height: 30px; width: 30px; }
+.dateTime {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: .14em;
 }
 
-@media (min-width: 769px) and (max-width: 1024px) {
-  .controls .date { font-size: 12px; }
+.time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
-@media (min-width: 2560px) {
-  .controls .date { font-size: 20px; }
-  .controls .icon { height: 52px; width: 52px; }
+.date {
+  font-size: .63em;
+  font-weight: 500;
 }
 
-@media (min-width: 1920px) and (min-aspect-ratio: 16/9) {
-  .controls .date { font-size: calc(16px * var(--k, 1)); }
-  .controls .icon { height: calc(40px * var(--k, 1)); width: calc(40px * var(--k, 1)); }
+.language {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  height: 1.77em;
+  padding: 0 0 0 .55em;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.language::before {
+  content: '';
+  position: absolute;
+  inset: .1em auto .1em 0;
+  width: .065em;
+  background: currentColor;
+}
+
+.language svg {
+  width: .92em;
+  height: .92em;
+}
+
+.language span {
+  font-size: .6em;
+  font-weight: 600;
 }

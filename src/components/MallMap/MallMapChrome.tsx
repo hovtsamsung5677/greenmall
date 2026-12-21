@@ -1,7 +1,7 @@
 import { floorLabel } from '@utils/floors';
 import { weekdaysTT, monthsTT, type Lang, tr, nextLang } from '@utils/lang';
 import type { HeaderBanner } from '@api/headerBanners';
-import { Search } from 'lucide-react';
+import { Globe, Search } from 'lucide-react';
 import HeaderAdvertisement from './HeaderAdvertisement';
 import logoGreenMall from '@assets/icons/logo_greenmall.webp';
 import globeIcon from '@assets/icons/переводчик.svg';
@@ -62,32 +62,24 @@ export function MallMapHeader({
       </div>
       <HeaderAdvertisement banner={banner} />
       <div className={`${styles.headerRight} ${headerStyles.controls}`}>
-        <div className={styles.dateTime}>
-          <span className={`${styles.time} ${headerStyles.time}`}>{time}</span>
-          <span className={`${styles.date} ${headerStyles.date}`}>{date}</span>
-        </div>
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-          {onOpenAdmin ? (
-            <button className={styles.adminBtn} type="button" onClick={onOpenAdmin}>
-              Admin
-            </button>
-          ) : null}
-          <button
-            className={`${styles.langSwitch} ${headerStyles.language}`}
-            type="button"
-            onClick={() => onLangChange(nextLang(lang))}
-            aria-label={tr(lang, 'Переключить на английский', 'Switch to Tatar', 'Рус теленә күчү')}
-          >
-            <img
-              src={globeIcon}
-              className={styles.langGlobe}
-              alt=""
-              aria-hidden="true"
-              draggable={false}
-            />
-            <span className={styles.langLabel}>{tr(lang, 'РУС', 'ENG', 'ТАТ')}</span>
+        {onOpenAdmin ? (
+          <button className={styles.adminBtn} type="button" onClick={onOpenAdmin}>
+            Admin
           </button>
+        ) : null}
+        <div className={headerStyles.dateTime}>
+          <span className={headerStyles.time}>{time}</span>
+          <span className={headerStyles.date}>{date}</span>
         </div>
+        <button
+          className={headerStyles.language}
+          type="button"
+          onClick={() => onLangChange(nextLang(lang))}
+          aria-label={tr(lang, 'Переключить на английский', 'Switch to Tatar', 'Рус теленә күчү')}
+        >
+          <Globe strokeWidth={1.8} aria-hidden="true" />
+          <span>{tr(lang, 'РУС', 'ENG', 'ТАТ')}</span>
+        </button>
       </div>
       <div className={styles.mobileHeaderActions}>
         {onOpenSearch ? (
