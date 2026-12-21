@@ -10,7 +10,7 @@
   --radius-pill: 32px;
 
   position: absolute;
-  top: 72px;
+  top: 84px;
   left: 16px;
   width: min(92%, 520px);
   max-width: 520px;
@@ -665,33 +665,33 @@
 
 @media (min-width: 769px) and (max-width: 1024px) {
   .widget {
-    top: 75px;
+    top: 87px;
     left: 12px;
     width: min(440px, calc(100vw - 24px));
-    max-height: calc(100vh - 76px);
+    max-height: calc(100vh - 88px);
   }
 }
 
 @media (min-width: 1025px) and (max-width: 1440px) {
   .widget {
-    top: 75px;
+    top: 87px;
     width: min(480px, 34vw);
   }
 }
 
 @media (min-width: 2560px) {
   .widget {
-    top: 96px;
+    top: 108px;
     left: 24px;
     width: min(640px, 26vw);
-    max-height: calc(100vh - 120px);
+    max-height: calc(100vh - 132px);
   }
 }
 
 /* Крупные инфопанели / киоски 1920×1080 и выше 16:9 */
 @media (min-width: 1920px) and (min-aspect-ratio: 16/9) {
   .widget {
-    top: calc(104px * var(--k));
+    top: calc(104px * var(--k) + 12px);
     width: clamp(520px, 22vw, 880px);
     max-width: 880px;
     border-radius: calc(24px * var(--k));
@@ -863,7 +863,7 @@
 @media (min-width: 769px) and (max-width: 1024px) and (min-height: 501px) {
   .widget {
     width: clamp(300px, 41vw, 420px);
-    max-height: calc(100dvh - 91px);
+    max-height: calc(100dvh - 103px);
   }
 }
 
