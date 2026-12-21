@@ -1,35 +1,47 @@
-import type { Lang } from '@utils/lang';
 import { useState } from 'react';
 import { isBannerVideo, type HeaderBanner } from '@api/headerBanners';
 import { resolveAssetUrl } from '@api/fileAssets';
-import fallback from '@assets/greenmall-banner-wide.webp';
 import styles from '@styles/HeaderAdvertisement.module.css';
 
-export default function HeaderAdvertisement({ banner, lang = 'ru' }: { lang?: Lang; banner: HeaderBanner | null }) {
+export default function HeaderAdvertisement({ banner }: { banner: HeaderBanner | null }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const url = banner?.asset?.url ? resolveAssetUrl(banner.asset.url) : null;
-  const useCampaign = Boolean(url && url !== failedUrl);
-  const [demoFailed, setDemoFailed] = useState(false);
-  const videoUrl = useCampaign && banner?.asset
-    ? isBannerVideo(banner.asset) ? url : null
-    : demoFailed ? null : '/greenmall-banner.mp4';
-  const image = videoUrl ? (
-    <video key={videoUrl} src={videoUrl} muted autoPlay loop playsInline disablePictureInPicture
-      aria-hidden="true" onError={() => useCampaign ? setFailedUrl(videoUrl) : setDemoFailed(true)} />
-  ) : useCampaign ? <img src={url!} alt="" draggable={false}
-    onError={() => setFailedUrl(url)} /> : lang === 'tt' ? (
-    <svg viewBox="0 0 640 48" width="100%" height="100%" aria-hidden="true">
-      <text x="305" y="34" textAnchor="end" fill="#fffbea" fontFamily="Georgia, serif" fontSize="30">GREENMALL</text>
-      <text x="325" y="30" fill="#fffbea" fontSize="15">Сәүдә. Ял. Тәэсирләр.</text>
-    </svg>
+
+  // Без активного баннера (или если его медиа не загрузилось) шапка остаётся
+  // без рекламного блока — демо-заглушки не показываем.
+  if (!banner || !banner.asset || !url || url === failedUrl) {
+    return null;
+  }
+
+  const media = isBannerVideo(banner.asset) ? (
+    <video
+      key={url}
+      src={url}
+      muted
+      autoPlay
+      loop
+      playsInline
+      disablePictureInPicture
+      aria-hidden="true"
+      onError={() => setFailedUrl(url)}
+    />
   ) : (
-    // The generated canvas includes white presentation margins. The viewport
-    // selects the complete green creative, without clipping text or objects.
-    <svg viewBox="0 250 2172 234" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" aria-hidden="true">
-      <image href={fallback} width="2172" height="724" />
-    </svg>
+    <img key={url} src={url} alt="" draggable={false} onError={() => setFailedUrl(url)} />
   );
-  return useCampaign && banner?.linkUrl ? (
-    <a className={styles.banner} href={banner.linkUrl} target="_blank" rel="noopener noreferrer" aria-label={banner.title}>{image}</a>
-  ) : <div className={styles.banner} role="img" aria-label={useCampaign ? banner?.title : videoUrl ? 'GreenMall' : lang === 'tt' ? 'GreenMall — сәүдә, ял, тәэсирләр' : 'GreenMall — покупки, отдых, впечатления'}>{image}</div>;
+
+  return banner.linkUrl ? (
+    <a
+      className={styles.banner}
+      href={banner.linkUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={banner.title}
+    >
+      {media}
+    </a>
+  ) : (
+    <div className={styles.banner} role="img" aria-label={banner.title}>
+      {media}
+    </div>
+  );
 }

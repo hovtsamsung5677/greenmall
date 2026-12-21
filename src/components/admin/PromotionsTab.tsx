@@ -42,6 +42,7 @@ export type PromotionsTabProps = {
   canAssignTenant: boolean;
   onSubmit: () => Promise<void>;
   onRemove: (id: string) => Promise<void>;
+  onRestore: (id: string) => Promise<void>;
   onAddNew: () => void;
   onEdit: (promotion: PromotionAdmin) => void;
 };
@@ -66,6 +67,7 @@ export default function PromotionsTab({
   canAssignTenant,
   onSubmit,
   onRemove,
+  onRestore,
   onAddNew,
   onEdit,
 }: PromotionsTabProps) {
@@ -199,7 +201,8 @@ export default function PromotionsTab({
                     <div>
                       <div className={styles.itemTitle}>{promotion.title}</div>
                       <div className={styles.itemMeta}>
-                        slug: {promotion.slug} · {promotion.isActive ? 'Активна' : 'Скрыта'} ·{' '}
+                        slug: {promotion.slug} ·{' '}
+                        {promotion.deletedAt ? 'Удалена' : promotion.isActive ? 'Активна' : 'Скрыта'} ·{' '}
                         {promotion.sortOrder}
                       </div>
                       {promotion.store ? <div className={styles.itemMeta}>Магазин: {promotion.store.name}</div> : null}
@@ -208,20 +211,35 @@ export default function PromotionsTab({
                     </div>
                   </div>
                   <div className={styles.itemActions}>
+                    {promotion.deletedAt ? (
+                      <button
+                        className={styles.smallBtn}
+                        type="button"
+                        onClick={() => onRestore(promotion.id)}
+                        disabled={
+                          actionLoading === `restore-promotion-${promotion.id}` ||
+                          actionLoading !== null
+                        }
+                      >
+                        {actionLoading === `restore-promotion-${promotion.id}` ? '...' : 'Восстановить'}
+                      </button>
+                    ) : null}
                     <button className={styles.smallBtn} type="button" onClick={() => onEdit(promotion)}>
                       Редактировать
                     </button>
-                    <button
-                      className={styles.dangerBtn}
-                      type="button"
-                      onClick={() => {
-                        setDeleteTarget({ id: promotion.id, name: promotion.title });
-                        setDeleteOpen(true);
-                      }}
-                      disabled={actionLoading === `delete-promotion-${promotion.id}` || deleteOpen}
-                    >
-                      {actionLoading === `delete-promotion-${promotion.id}` ? '...' : 'Удалить'}
-                    </button>
+                    {!promotion.deletedAt ? (
+                      <button
+                        className={styles.dangerBtn}
+                        type="button"
+                        onClick={() => {
+                          setDeleteTarget({ id: promotion.id, name: promotion.title });
+                          setDeleteOpen(true);
+                        }}
+                        disabled={actionLoading === `delete-promotion-${promotion.id}` || deleteOpen}
+                      >
+                        {actionLoading === `delete-promotion-${promotion.id}` ? '...' : 'Удалить'}
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               ))

@@ -877,6 +877,21 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     }
   }
 
+  async function restorePromotion(id: string) {
+    setActionLoading(`restore-promotion-${id}`);
+    setError(null);
+
+    try {
+      const restored = await updateAdminPromotion(id, { isActive: true });
+      setPromotions((prev) => prev.map((p) => (p.id === restored.id ? restored : p)));
+      setNotice('Акция восстановлена.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось восстановить акцию');
+    } finally {
+      setActionLoading(null);
+    }
+  }
+
   function startEditPromotion(promotion: PromotionAdmin) {
     setError(null);
     setEditingPromotionId(promotion.id);
@@ -1276,6 +1291,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
             canAssignTenant={user.role === 'SUPER_ADMIN'}
             onSubmit={submitPromotion}
             onRemove={removePromotion}
+            onRestore={restorePromotion}
             onAddNew={() => {
               setEditingPromotionId(null);
               setPromotionForm(createEmptyPromotionForm());

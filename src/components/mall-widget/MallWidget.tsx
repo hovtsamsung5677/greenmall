@@ -10,6 +10,7 @@ import styles from "@styles/MallWidget.module.css";
 import { fetchCategories, fetchStores } from "@api/categories";
 import { resolveAssetUrl } from "@api/fileAssets";
 import { fetchPublicPromotions, type PublicPromotion } from "@api/promotions";
+import { MAP_REFETCH_INTERVAL } from "@api/queryKeys";
 import { trackStoreCardViewed, trackCategorySelected, trackStoreSelected } from "@api/tracking";
 import type { ApiCategory, ApiStore, ApiFileAsset } from "@api/types";
 import StorePanoramaModal from './StorePanoramaModal';
@@ -150,9 +151,9 @@ export default function MallWidget({
 
     let cancelled = false;
 
-    async function loadData() {
-      setLoading(true);
-      setLoadError(false);
+    async function loadData(showLoading = true) {
+      if (showLoading) setLoading(true);
+      if (showLoading) setLoadError(false);
       try {
         const [apiCategories, apiStores] = await Promise.all([
           fetchCategories(),
@@ -215,10 +216,10 @@ export default function MallWidget({
       } catch (error) {
         if (!cancelled) {
           console.error('MallWidget: failed to load categories', error);
-          setLoadError(true);
+          if (showLoading) setLoadError(true);
         }
       } finally {
-        if (!cancelled) {
+        if (!cancelled && showLoading) {
           setLoading(false);
         }
       }
@@ -226,9 +227,13 @@ export default function MallWidget({
 
     loadDataRef.current = loadData;
     void loadData();
+    const refreshTimer = window.setInterval(() => {
+      void loadData(false);
+    }, MAP_REFETCH_INTERVAL);
 
     return () => {
       cancelled = true;
+      window.clearInterval(refreshTimer);
     };
   }, [categoriesProp, lang]);
 
@@ -247,15 +252,20 @@ export default function MallWidget({
       return;
     }
     let cancelled = false;
-    fetchPublicPromotions(selectedStore.id)
-      .then((items) => {
-        if (!cancelled) setStorePromotions(items);
-      })
-      .catch(() => {
-        if (!cancelled) setStorePromotions([]);
-      });
+    const loadPromotions = () => {
+      fetchPublicPromotions(selectedStore.id)
+        .then((items) => {
+          if (!cancelled) setStorePromotions(items);
+        })
+        .catch(() => {
+          if (!cancelled) setStorePromotions([]);
+        });
+    };
+    loadPromotions();
+    const refreshTimer = window.setInterval(loadPromotions, MAP_REFETCH_INTERVAL);
     return () => {
       cancelled = true;
+      window.clearInterval(refreshTimer);
     };
   }, [selectedStore?.id]);
 

@@ -108,6 +108,7 @@ export default function BannersTab({
   const [activePreview, setActivePreview] = React.useState<HeaderBanner | null>(null);
   const [uploading, setUploading] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  const [restoringId, setRestoringId] = React.useState<string | null>(null);
   const [fileAssets, setFileAssets] = React.useState<ApiFileAsset[]>(initialFileAssets);
   const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
   const [baseline, setBaseline] = React.useState<string | null>(null);
@@ -253,6 +254,22 @@ export default function BannersTab({
     }
   }
 
+  async function restoreBanner(banner: HeaderBanner) {
+    setError(null);
+    setRestoringId(banner.id);
+    try {
+      const restored = await updateHeaderBanner(banner.id, { isActive: true });
+      setBanners((prev) => prev.map((b) => (b.id === restored.id ? restored : b)));
+      setNotice('Баннер восстановлен.');
+      await onRefresh();
+      await load(page);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось восстановить баннер');
+    } finally {
+      setRestoringId(null);
+    }
+  }
+
   async function removeBanner(id: string) {
     setError(null);
     try {
@@ -339,11 +356,22 @@ export default function BannersTab({
                 <div>
                   <div className={styles.itemTitle}>{banner.title}</div>
                   <div className={styles.itemMeta}>
-                    {banner.subtitle ?? ''} · {banner.isActive ? 'Активен' : 'Скрыт'} ·{' '}
+                    {banner.subtitle ?? ''} ·{' '}
+                    {banner.deletedAt ? 'Удалён' : banner.isActive ? 'Активен' : 'Скрыт'} ·{' '}
                     {banner.placement}
                   </div>
                 </div>
                 <div className={styles.itemActions}>
+                  {banner.deletedAt ? (
+                    <button
+                      className={styles.smallBtn}
+                      type="button"
+                      onClick={() => restoreBanner(banner)}
+                      disabled={restoringId === banner.id || actionLoading !== null}
+                    >
+                      {restoringId === banner.id ? '...' : 'Восстановить'}
+                    </button>
+                  ) : null}
                   <button
                     className={styles.smallBtn}
                     type="button"
@@ -355,17 +383,19 @@ export default function BannersTab({
                   >
                     Редактировать
                   </button>
-                  <button
-                    className={styles.dangerBtn}
-                    type="button"
-                    onClick={() => {
-                      setDeleteTarget({ id: banner.id, name: banner.title });
-                      setDeleteOpen(true);
-                    }}
-                    disabled={actionLoading === `delete-banner-${banner.id}` || deleteOpen}
-                  >
-                    {actionLoading === `delete-banner-${banner.id}` ? '...' : 'Удалить'}
-                  </button>
+                  {!banner.deletedAt ? (
+                    <button
+                      className={styles.dangerBtn}
+                      type="button"
+                      onClick={() => {
+                        setDeleteTarget({ id: banner.id, name: banner.title });
+                        setDeleteOpen(true);
+                      }}
+                      disabled={actionLoading === `delete-banner-${banner.id}` || deleteOpen}
+                    >
+                      {actionLoading === `delete-banner-${banner.id}` ? '...' : 'Удалить'}
+                    </button>
+                  ) : null}
                 </div>
               </div>
             ))

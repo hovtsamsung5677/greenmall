@@ -7,3 +7,6 @@ export const queryKeys = {
   panelByNode: (nodeId: string | null | undefined) => ['panel', 'byNode', nodeId] as const,
   sharedRoute: (token: string) => ['sharedRoute', token] as const,
 };
+
+/** How often the public map polls the DB for changed data. */
+export const MAP_REFETCH_INTERVAL = 5_000;

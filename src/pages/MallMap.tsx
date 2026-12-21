@@ -23,7 +23,7 @@ import { fetchFloorScene } from '@api/floors';
 import { fetchPublicRouteEdges } from '@api/routeEdges';
 import { fetchPublicRouteNodes } from '@api/routeNodes';
 import { fetchPanelByRouteNode } from '@api/panels';
-import { queryKeys } from '@api/queryKeys';
+import { MAP_REFETCH_INTERVAL, queryKeys } from '@api/queryKeys';
 import { resolveModelUrl } from '@utils/floors';
 import { resolveStoreRouteEndpoints } from '@utils/storeRouteEndpoints';
 import { findRouteStartNode } from '@utils/routeStartNode';
@@ -35,7 +35,12 @@ import {
   loadRouteAnimationStyle,
   type RouteAnimationStyle,
 } from '@utils/routeAnimationStyle';
-import { routeThemeQuery } from '@api/routeTheme';
+import {
+  cacheRouteTheme,
+  loadCachedRouteTheme,
+  routeThemeQuery,
+  type RouteTheme,
+} from '@api/routeTheme';
 import type {
   ApiRouteToStoreResponse,
   ApiFloorChange,
@@ -119,8 +124,21 @@ export default function MallMap({
   const [canvasError, setCanvasError] = useState(false);
   const [panoramaOpen, setPanoramaOpen] = useState(false);
   const [showMapHint, setShowMapHint] = useState(false);
-  const { data: routeTheme } = useQuery({ ...routeThemeQuery, refetchInterval: 30_000 });
-  const holidayTheme = routeTheme !== 'classic';
+  const { data: routeTheme } = useQuery({
+    ...routeThemeQuery,
+    refetchInterval: MAP_REFETCH_INTERVAL,
+  });
+  // До ответа API используем последнюю известную тему, а если её ещё нет —
+  // классическую, чтобы после F5 не мелькало новогоднее оформление.
+  const [cachedRouteTheme, setCachedRouteTheme] = useState<RouteTheme | null>(() =>
+    loadCachedRouteTheme(),
+  );
+  useEffect(() => {
+    if (!routeTheme) return;
+    cacheRouteTheme(routeTheme);
+    setCachedRouteTheme(routeTheme);
+  }, [routeTheme]);
+  const holidayTheme = (routeTheme ?? cachedRouteTheme) === 'holiday';
   const [routeAnimationStyle] = useState<RouteAnimationStyle>(
     () => loadRouteAnimationStyle(),
   );
@@ -257,6 +275,7 @@ export default function MallMap({
     queryKey: queryKeys.floorScene(nextFloorId),
     queryFn: ({ signal }) => fetchFloorScene(nextFloorId!, signal),
     enabled: !!nextFloorId,
+    refetchInterval: MAP_REFETCH_INTERVAL,
   });
 
   const nextModelUrl = useMemo(() => {

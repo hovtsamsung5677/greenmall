@@ -22,6 +22,7 @@ export interface HeaderBanner {
   placement: string;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string | null;
 }
 
 export async function fetchAdminHeaderBanners(

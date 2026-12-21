@@ -47,6 +47,8 @@ const BACKEND_MESSAGE_TRANSLATIONS: Record<string, string> = {
   'Floor not found': 'Этаж не найден',
   'Header banner not found': 'Баннер не найден',
   'No active header banner': 'Нет активного баннера',
+  'Active header banner requires an image or video':
+    'Для активного баннера загрузите изображение или видео',
   'Target store not found': 'Выбранный магазин не найден',
   'Referenced file asset no longer exists': 'Выбранный файл больше не существует',
   'Promotion not found': 'Акция не найдена',

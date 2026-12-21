@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiDelete, apiPatch, apiPost, publicApiGet } from './client';
+import { MAP_REFETCH_INTERVAL } from './queryKeys';
 
 export const INFRASTRUCTURE_ICON_LABELS = {
   ELEVATOR: 'Лифт',
@@ -38,6 +39,7 @@ export function useInfrastructureIcons(floor: number) {
     queryFn: ({ signal }) =>
       publicApiGet<InfrastructureIcon[]>(`/public/floors/${floor}/infrastructure-icons`, signal),
     staleTime: 30_000,
+    refetchInterval: MAP_REFETCH_INTERVAL,
   });
 }
 

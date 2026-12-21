@@ -41,6 +41,7 @@ export interface PromotionAdmin {
   imageAssetId: string | null;
   createdById: string | null;
   updatedById: string | null;
+  deletedAt?: string | null;
 }
 
 export interface CreatePromotionInput {

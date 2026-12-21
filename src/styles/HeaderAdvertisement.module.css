@@ -19,7 +19,7 @@
   pointer-events: none;
 }
 .banner svg, .banner img { border-radius: inherit; overflow: hidden; }
-.banner img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.banner img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .banner video {
   position: absolute;
   inset: 0;

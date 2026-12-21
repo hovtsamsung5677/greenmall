@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchFloors, fetchFloorScene } from '@api/floors';
-import { queryKeys } from '@api/queryKeys';
+import { MAP_REFETCH_INTERVAL, queryKeys } from '@api/queryKeys';
 import { resolveModelUrl } from '@utils/floors';
 import type { ApiFloor, ApiFloorScene } from '@api/types';
 import { useMemo } from 'react';
@@ -9,6 +9,7 @@ export function useFloors() {
   return useQuery({
     queryKey: queryKeys.floors,
     queryFn: ({ signal }) => fetchFloors(signal),
+    refetchInterval: MAP_REFETCH_INTERVAL,
   });
 }
 
@@ -23,6 +24,7 @@ export function useFloorScene(floorNumber: number | null | undefined) {
     queryKey: queryKeys.floorScene(floorId),
     queryFn: ({ signal }) => fetchFloorScene(floorId!, signal),
     enabled: !!floorId,
+    refetchInterval: MAP_REFETCH_INTERVAL,
   });
 
   const assetUrl = sceneQuery.data?.floor.modelAsset?.url ?? null;

@@ -4,7 +4,7 @@ import { fetchStores } from '@api/categories';
 import { fetchEvacuationStairs } from '@api/evacuationStairs';
 import { fetchActiveHeaderBanner } from '@api/headerBanners';
 import { fetchPanelByRouteNode } from '@api/panels';
-import { queryKeys } from '@api/queryKeys';
+import { MAP_REFETCH_INTERVAL, queryKeys } from '@api/queryKeys';
 import { fetchPublicRouteEdges } from '@api/routeEdges';
 import { fetchPublicRouteNodes } from '@api/routeNodes';
 import type {
@@ -53,6 +53,7 @@ export function useMallMapData(
       return { nodes, edges, stairs };
     },
     enabled: !!activeFloorData,
+    refetchInterval: MAP_REFETCH_INTERVAL,
   });
   const routeNodes = floorGraphQuery.data?.nodes ?? EMPTY_ROUTE_NODES;
   const routeEdges = floorGraphQuery.data?.edges ?? EMPTY_ROUTE_EDGES;
@@ -67,17 +68,20 @@ export function useMallMapData(
     queryFn: ({ signal }) => fetchPanelByRouteNode(panelNodeId!, signal),
     enabled: !!panelNodeId,
     retry: false,
+    refetchInterval: MAP_REFETCH_INTERVAL,
   });
 
   const headerBannerQuery = useQuery({
     queryKey: queryKeys.activeHeaderBanner,
     queryFn: ({ signal }) => fetchActiveHeaderBanner(signal),
     retry: false,
+    refetchInterval: MAP_REFETCH_INTERVAL,
   });
 
   const storesQuery = useQuery({
     queryKey: queryKeys.stores(200),
     queryFn: ({ signal }) => fetchStores(200, signal),
+    refetchInterval: MAP_REFETCH_INTERVAL,
   });
 
   // Скрытые магазины (isVisible === false) не показываем на карте.

@@ -59,7 +59,7 @@ export function MallMapHeader({
           <img className="holiday-logo-hat" src="/holiday/santa-hat.png" alt="" aria-hidden="true" />
         ) : null}
       </div>
-      <HeaderAdvertisement lang={lang} banner={banner} />
+      <HeaderAdvertisement banner={banner} />
       <div className={`${styles.headerRight} ${headerStyles.controls}`}>
         <div className={styles.dateTime}>
           <span className={`${styles.time} ${headerStyles.time}`}>{time}</span>
