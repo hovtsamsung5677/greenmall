@@ -1,3 +1,4 @@
+import { createProjectionCheck } from './mapPerformance';
 import { mapIconSize } from './mapIconSize';
 import { CATEGORY_ICONS } from '@utils/categoryIcons';
 import { useMemo, useRef } from 'react';
@@ -61,7 +62,10 @@ export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, select
       Number(a.compact) - Number(b.compact));
   }, [stores, floor, selectedStoreId]);
 
+  // Recheck after React updates, then skip stationary frames.
+  const projectionChanged = createProjectionCheck();
   useFrame(({ camera, size }) => {
+    if (!projectionChanged(camera, size)) return;
     const accepted: LabelBox[] = [];
     const project = (x: number, y: number) => {
       const p = new Vector3(x - 450, elevation, y - 300).project(camera);

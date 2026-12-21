@@ -1,3 +1,4 @@
+import { mapPixelRatio } from './mapPerformance';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
@@ -164,6 +165,7 @@ function StoreFocusCamera({
   manualInput: React.RefObject<number>;
 }) {
   const baseHeight = activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
+  const invalidate = useThree(state => state.invalidate);
   const overviewDistance = baseHeight * 2 / DEFAULT_MAP_ZOOM;
   const motion = useRef<{
     elapsed: number; from: Vector3; to: Vector3; offset: Vector3; endOffset: Vector3; input: number;
@@ -197,7 +199,8 @@ function StoreFocusCamera({
       };
       originalView.current = null;
     }
-  }, [request, frozen, controlsRef, manualInput, overviewDistance, route]);
+    if (motion.current) invalidate();
+  }, [request, frozen, controlsRef, manualInput, overviewDistance, route, invalidate]);
   useFrame((_, delta) => {
     const animation = motion.current;
     const controls = controlsRef.current;
@@ -207,7 +210,9 @@ function StoreFocusCamera({
       originalView.current = null;
       return;
     }
-    animation.elapsed = Math.min(1, animation.elapsed + delta / 0.6);
+    // The first frame after a long idle can include the entire idle interval.
+    animation.elapsed = Math.min(1, animation.elapsed + Math.min(delta, 0.05) / 0.6);
+    if (animation.elapsed < 1) invalidate();
     const t = animation.elapsed;
     const eased = t * t * (3 - 2 * t);
     const offset = animation.offset.clone().lerp(animation.endOffset, eased);
@@ -342,6 +347,15 @@ export function SceneCanvas({
     } | null;
   }[];
 }) {
+  const [pixelRatio, setPixelRatio] = useState(() =>
+    mapPixelRatio(window.innerWidth, window.innerHeight, window.devicePixelRatio));
+  useEffect(() => {
+    const resize = () => setPixelRatio(mapPixelRatio(
+      window.innerWidth, window.innerHeight, window.devicePixelRatio,
+    ));
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
   const groupRef = useRef<Group | null>(null);
   const baseHeight = activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
   const routeCamera = useMemo<RouteCameraView>(() => ({
@@ -446,7 +460,8 @@ export function SceneCanvas({
     <Canvas
       camera={cameraConfig}
       style={canvasStyle}
-      dpr={[1, 1.5]}
+      dpr={pixelRatio}
+      frameloop={route || transfer ? 'always' : 'demand'}
       gl={{ powerPreference: 'high-performance', antialias: true }}
       onCreated={({ gl }) => {
         const canvas = gl.domElement;

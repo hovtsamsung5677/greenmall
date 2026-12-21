@@ -1,3 +1,4 @@
+import { createProjectionCheck } from './mapPerformance';
 import { mapIconSize } from './mapIconSize';
 import { useRef } from 'react';
 import { Html } from '@react-three/drei';
@@ -14,7 +15,10 @@ export function InfrastructureLayer({ floor, elevation }: { floor: number; eleva
 
   const { data: points = [] } = useInfrastructureIcons(floor);
 
+  // Recheck after React updates, then skip stationary frames.
+  const projectionChanged = createProjectionCheck();
   useFrame(({ camera, size }) => {
+    if (!projectionChanged(camera, size)) return;
     const project = (x: number, y: number) => {
       const p = new Vector3(x - 450, elevation, y - 300).project(camera);
       return { x: (p.x + 1) * size.width / 2, y: (1 - p.y) * size.height / 2, z: p.z };

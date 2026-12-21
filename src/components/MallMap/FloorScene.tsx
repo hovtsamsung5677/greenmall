@@ -1,6 +1,6 @@
 import { RouteGarland } from './RouteGarland';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { Store } from 'lucide-react';
 import styles from '@styles/StoreLabelLayer.module.css';
@@ -962,6 +962,7 @@ export function FloorScene({
   routeCamera?: RouteCameraView;
   routeAnimationStyle?: RouteAnimationStyle | 'classic';
 }) {
+  const invalidate = useThree(state => state.invalidate);
   const scene = useMemo(() => gltf.scene.clone(true), [gltf]);
   const routeAnimationPausedRef = useRef(routeAnimationPaused);
   routeAnimationPausedRef.current = routeAnimationPaused;
@@ -1086,6 +1087,7 @@ export function FloorScene({
         for (const mesh of meshes) {
           applyTexture(mesh, texture, cfg);
         }
+        invalidate();
       }
     };
 
@@ -1109,7 +1111,7 @@ export function FloorScene({
         mesh.material.needsUpdate = true;
       }
     };
-  }, [textures, meshByName]);
+  }, [textures, meshByName, invalidate]);
 
   // 1) Считаем bbox, масштаб и итоговый размер модели в МИРОВЫХ единицах.
   //    Модель приводится к plan-габаритам (width x height) и центрируется,
