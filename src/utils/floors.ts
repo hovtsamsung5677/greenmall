@@ -1,3 +1,4 @@
+import type { Lang } from './lang';
 import { API_ORIGIN } from '../api/env';
 
 export function floorLabel(number?: number) {
@@ -26,4 +27,12 @@ export function resolveModelUrl(
       : `${API_ORIGIN}${assetUrl}`;
   }
   return local;
+}
+
+export function floorTransferTitle(from: number, to: number, lang: Lang) {
+  const up = to > from;
+  const floor = floorLabel(to);
+  if (lang === 'en') return `${up ? 'Going up' : 'Going down'} to floor ${floor}`;
+  if (lang === 'tt') return `${up ? '↑ Югарыга' : '↓ Аска'} · ${floor} кат`;
+  return `${up ? 'Подъём' : 'Спуск'} на ${floor}-й этаж`;
 }

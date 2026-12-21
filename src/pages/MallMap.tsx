@@ -24,7 +24,7 @@ import { fetchPublicRouteEdges } from '@api/routeEdges';
 import { fetchPublicRouteNodes } from '@api/routeNodes';
 import { fetchPanelByRouteNode } from '@api/panels';
 import { MAP_REFETCH_INTERVAL, queryKeys } from '@api/queryKeys';
-import { resolveModelUrl } from '@utils/floors';
+import { floorTransferTitle, resolveModelUrl } from '@utils/floors';
 import { resolveStoreRouteEndpoints } from '@utils/storeRouteEndpoints';
 import { findRouteStartNode } from '@utils/routeStartNode';
 import { getCurrentRouteNodeId, getNextRouteFloor, getRouteSegment } from '@utils/routeProgress';
@@ -74,9 +74,9 @@ const FLOOR_GAP_RATIO = 0.7;
 const TRANSFER_DURATION = 5.0;
 
 const TRANSFER_TYPE_LABELS: Record<string, { ru: string; en: string; tt: string }> = {
-  ELEVATOR: { ru: 'Подъём на лифте', en: 'Elevator', tt: 'Лифт' },
-  ESCALATOR: { ru: 'Подъём по эскалатору', en: 'Escalator', tt: 'Эскалатор' },
-  STAIRS: { ru: 'Подъём по лестнице', en: 'Stairs', tt: 'Баскыч' },
+  ELEVATOR: { ru: 'Лифт', en: 'Elevator', tt: 'Лифт' },
+  ESCALATOR: { ru: 'Эскалатор', en: 'Escalator', tt: 'Эскалатор' },
+  STAIRS: { ru: 'Лестница', en: 'Stairs', tt: 'Баскыч' },
 };
 
 // Включите для диагностики: покажет оси X/Y/Z в начале координат.
@@ -943,9 +943,7 @@ export default function MallMap({
           {transferTarget != null ? (
             <div className={styles.transferOverlay}>
               <span className={styles.transferOverlayTitle}>
-                {lang === 'tt' ? `${transferTarget} нче катка күчү` : lang === 'en'
-                  ? `Floor ${transferTarget}`
-                  : `Переход на ${transferTarget}-й этаж`}
+                {floorTransferTitle(activeFloor, transferTarget, lang)}
               </span>
               <span className={styles.transferOverlayHint}>
                 {(() => {
