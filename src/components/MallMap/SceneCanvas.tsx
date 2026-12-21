@@ -228,6 +228,29 @@ function StoreFocusCamera({
   return null;
 }
 
+// Count map frames without starting a separate animation loop or invalidating the scene.
+function FrameMeter({ display }: { display: React.RefObject<HTMLSpanElement | null> }) {
+  const frames = useRef(0);
+  useFrame(() => { frames.current += 1; });
+  useEffect(() => {
+    let start = performance.now();
+    frames.current = 0;
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const count = frames.current;
+      const fps = count ? Math.round(count * 1000 / (now - start)) : '—';
+      const label = `FPS ${fps}`;
+      if (display.current && display.current.textContent !== label) {
+        display.current.textContent = label;
+      }
+      frames.current = 0;
+      start = now;
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [display]);
+  return null;
+}
+
 export function SceneCanvas({
   gltf,
   nextGltf,
@@ -347,6 +370,7 @@ export function SceneCanvas({
     } | null;
   }[];
 }) {
+  const fpsDisplay = useRef<HTMLSpanElement>(null);
   const [pixelRatio, setPixelRatio] = useState(() =>
     mapPixelRatio(window.innerWidth, window.innerHeight, window.devicePixelRatio));
   useEffect(() => {
@@ -457,6 +481,12 @@ export function SceneCanvas({
   ) : null;
 
   return (
+    <>
+    <span ref={fpsDisplay} style={{
+      position: 'fixed', left: 10, top: '50%', zIndex: 50, pointerEvents: 'none',
+      background: 'rgba(15, 23, 18, .82)', color: 'white', borderRadius: 6,
+      padding: '5px 8px', font: 'bold 14px/18px monospace', userSelect: 'none',
+    }}>FPS —</span>
     <Canvas
       camera={cameraConfig}
       style={canvasStyle}
@@ -476,6 +506,7 @@ export function SceneCanvas({
         );
       }}
     >
+      <FrameMeter display={fpsDisplay} />
       <ambientLight intensity={0.8} />
       <directionalLight position={[10, 20, 10]} intensity={1.2} />
       <FloorStackStage
@@ -544,5 +575,6 @@ export function SceneCanvas({
         onZoomChange={onZoomChange}
       />
     </Canvas>
+    </>
   );
 }
