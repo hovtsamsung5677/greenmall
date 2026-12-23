@@ -31,7 +31,7 @@ export default function HeaderAdvertisement({ banner }: { banner: HeaderBanner |
 
   return banner.linkUrl ? (
     <a
-      className={styles.banner}
+      data-header-ad="" className={styles.banner}
       href={banner.linkUrl}
       target="_blank"
       rel="noopener noreferrer"
@@ -40,7 +40,7 @@ export default function HeaderAdvertisement({ banner }: { banner: HeaderBanner |
       {media}
     </a>
   ) : (
-    <div className={styles.banner} role="img" aria-label={banner.title}>
+    <div data-header-ad="" className={styles.banner} role="img" aria-label={banner.title}>
       {media}
     </div>
   );

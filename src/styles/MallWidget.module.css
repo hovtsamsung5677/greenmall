@@ -877,3 +877,11 @@
     font-size: 16px;
   }
 }
+
+/* Keep the search field below the hanging lights when an ad is visible. */
+@media (min-width: 769px) and (min-height: 501px), (min-width: 951px) {
+  :global([data-holiday-map]:has([data-header-ad])) .widget {
+    margin-top: clamp(34px, 2.6vw, 90px);
+    max-height: min(62vh, calc(100dvh - 160px));
+  }
+}
