@@ -1,3 +1,4 @@
+import { Snowflake } from 'lucide-react';
 import { type Lang, placeName, tr } from '@utils/lang';
 // @refresh reset
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
@@ -72,6 +73,15 @@ const FLOOR_GAP_RATIO = 0.7;
 // Общая длительность перехода между этажами (с). Используется и для
 // анимации камеры сверху→сбоке→сверху, и для таймаута страховки.
 const TRANSFER_DURATION = 5.0;
+
+const winterFlakes = [
+  [0,46,5], [7,78,2.6], [9,63,5], [13,4,4], [15,38,5.5], [15,76,4],
+  [20,56,5], [26,32,3], [27,88,4], [36,79,3], [38,93,5], [45,1,4],
+  [45,79,4], [49,95,4], [56,3,4], [56,87,5], [58,99,4], [63,89,5],
+  [67,28,4.5], [71,34,3], [72,85,4], [75,96,5], [81,46,3], [85,8,3.5],
+  [85,83,4], [86,51,5.5], [87,72,5], [90,83,3], [91,62,2], [99,2,4],
+  [100,25,5.5], [100,59,4],
+];
 
 const TRANSFER_TYPE_LABELS: Record<string, { ru: string; en: string; tt: string }> = {
   ELEVATOR: { ru: 'Лифт', en: 'Elevator', tt: 'Лифт' },
@@ -823,15 +833,14 @@ export default function MallMap({
   return (
     <div className={styles.page} data-holiday-map={holidayTheme ? 'true' : undefined}>
       {holidayTheme ? (
-        <>
-          <div className="holiday-map-frame" aria-hidden="true">
-            <div className="holiday-garland" />
-            <div className="holiday-snowbank" />
-          </div>
-          <div className="holiday-side-snowflakes" aria-hidden="true">
-            <span>❄</span><span>❄</span><span>❄</span><span>✧</span>
-          </div>
-        </>
+        <div className="holiday-map-frame" aria-hidden="true">
+          {winterFlakes.map(([x, y, size], i) => (
+            <Snowflake key={i} strokeWidth={1} style={{
+              left: x + '%', top: y + '%', width: size + 'vw', height: size + 'vw',
+              opacity: .12 + (i % 4) * .045, transform: `translate(-50%, -50%) rotate(${i * 17}deg)`,
+            }} />
+          ))}
+        </div>
       ) : null}
       <MapHeader
         holidayTheme={holidayTheme}

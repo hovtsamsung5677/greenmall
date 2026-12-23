@@ -10,14 +10,28 @@
   border-radius: 8px;
   background: #082c1e;
 }
+:global([data-holiday-map]) .banner::before,
 :global([data-holiday-map]) .banner::after {
   content: '';
   position: absolute;
-  inset: -14px -2px auto;
-  height: 30px;
-  background: url('/holiday/snow-cap.png') center / 100% 100% no-repeat;
   pointer-events: none;
+  z-index: 1;
+  background: url('/holiday/banner-trim.png') center top / 100% auto no-repeat;
 }
+
+/* The two halves of the sprite share one download. */
+:global([data-holiday-map]) .banner::before {
+  inset: 93% -2% auto;
+  aspect-ratio: 440 / 57;
+  background-position: center bottom;
+}
+
+:global([data-holiday-map]) .banner::after {
+  inset: 0 -6% auto;
+  aspect-ratio: 440 / 72;
+  transform: translateY(-30%);
+}
+
 .banner svg, .banner img { border-radius: inherit; overflow: hidden; }
 .banner img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .banner video {
