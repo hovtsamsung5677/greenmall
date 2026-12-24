@@ -16,7 +16,6 @@
   position: absolute;
   pointer-events: none;
   z-index: 1;
-  background: url('/holiday/banner-trim.png') center top / 100% auto no-repeat;
 }
 
 /* The two halves of the sprite share one download. */
