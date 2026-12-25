@@ -740,7 +740,10 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
 
         <section className={styles.panel}>
           <div className={styles.panelHeader}>
-            <h2 className={styles.panelTitle}>Рекламная аналитика</h2>
+            <div className={styles.panelHeaderText}>
+              <h2 className={styles.panelTitle}>Рекламная аналитика</h2>
+              <span className={styles.panelSubtitle}>Показы, клики и CTR за период</span>
+            </div>
           </div>
           <div className={styles.statsGrid}>
             <div className={styles.statCard}>
@@ -748,14 +751,14 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
               <span className={styles.statValue}>
                 {formatNumber(adSummary?.impressions ?? 0)}
               </span>
-              <span className={styles.statHint}>AD_IMPRESSION за период</span>
+              <span className={styles.statHint}>показов рекламы за период</span>
             </div>
             <div className={styles.statCard}>
               <span className={styles.statLabel}>Клики</span>
               <span className={styles.statValue}>
                 {formatNumber(adSummary?.clicks ?? 0)}
               </span>
-              <span className={styles.statHint}>AD_CLICK за период</span>
+              <span className={styles.statHint}>кликов по рекламе за период</span>
             </div>
             <div className={styles.statCard}>
               <span className={styles.statLabel}>CTR</span>

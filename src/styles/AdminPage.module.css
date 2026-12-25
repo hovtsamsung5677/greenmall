@@ -1085,6 +1085,18 @@ select.input:focus {
 .analyticsGrid > .panel { min-width: 0; }
 .analyticsGrid .chartBox { flex: 1 1 auto; }
 
+/* Внутренние сетки карточек в двух колонках: тянем на всю высоту панели,
+   чтобы низ совпадал у соседних панелей, и выравниваем ряды. */
+.analyticsGrid .panel > .statsGrid {
+  flex: 1 1 auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  align-content: stretch;
+}
+.analyticsGrid .panel > .statsGrid > .statCard:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .exportButtons {
   display: inline-flex;
   align-items: center;
