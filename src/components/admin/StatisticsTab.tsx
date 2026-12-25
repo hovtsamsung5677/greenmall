@@ -14,7 +14,9 @@ import {
 import {
   fetchNavigationDaily,
   fetchNavigationHourly,
+  fetchNavigationPopularCategories,
   fetchNavigationRoutesByStore,
+  fetchNavigationSearchQueries,
   fetchNavigationSummary,
   downloadExportBlob,
   type AnalyticsExportFormat,
@@ -244,6 +246,7 @@ export type StatisticsTabProps = {
 export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) {
   const [periodDays, setPeriodDays] = React.useState<PeriodDays>(30);
   const [compareEnabled, setCompareEnabled] = React.useState(false);
+  const [onlyNoResults, setOnlyNoResults] = React.useState(false);
 
   const [exporting, setExporting] = React.useState<string | null>(null);
 
@@ -295,6 +298,20 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
     enabled: true,
   });
 
+  const popularCategoriesQuery = useQuery({
+    queryKey: ['admin', 'navigation-analytics', 'popular-categories', query],
+    queryFn: () => fetchNavigationPopularCategories(query),
+  });
+
+  const searchQueriesQuery = useQuery({
+    queryKey: ['admin', 'navigation-analytics', 'search-queries', query, onlyNoResults],
+    queryFn: () =>
+      fetchNavigationSearchQueries({
+        ...query,
+        ...(onlyNoResults ? { noResults: true } : {}),
+      }),
+  });
+
   const compareSummaryQuery = useQuery({
     queryKey: ['admin', 'navigation-analytics', 'summary', 'compare', compareQuery],
     queryFn: () => fetchNavigationSummary(compareQuery),
@@ -319,6 +336,8 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
       void dailyQuery.refetch();
       void hourlyQuery.refetch();
       void routesByStoreQuery.refetch();
+      void popularCategoriesQuery.refetch();
+      void searchQueriesQuery.refetch();
       if (compareEnabled) {
         void compareSummaryQuery.refetch();
         void compareDailyQuery.refetch();
@@ -335,6 +354,8 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
     void dailyQuery.refetch();
     void hourlyQuery.refetch();
     void routesByStoreQuery.refetch();
+    void popularCategoriesQuery.refetch();
+    void searchQueriesQuery.refetch();
     if (compareEnabled) {
       void compareSummaryQuery.refetch();
       void compareDailyQuery.refetch();
@@ -347,6 +368,8 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
     dailyQuery.isLoading ||
     hourlyQuery.isLoading ||
     routesByStoreQuery.isLoading ||
+    popularCategoriesQuery.isLoading ||
+    searchQueriesQuery.isLoading ||
     (compareEnabled &&
       (compareSummaryQuery.isLoading ||
         compareDailyQuery.isLoading ||
@@ -361,7 +384,11 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
           ? hourlyQuery.error.message
           : routesByStoreQuery.error instanceof Error
             ? routesByStoreQuery.error.message
-            : compareSummaryQuery.error instanceof Error
+            : popularCategoriesQuery.error instanceof Error
+              ? popularCategoriesQuery.error.message
+              : searchQueriesQuery.error instanceof Error
+                ? searchQueriesQuery.error.message
+                : compareSummaryQuery.error instanceof Error
               ? compareSummaryQuery.error.message
               : compareDailyQuery.error instanceof Error
                 ? compareDailyQuery.error.message
@@ -373,15 +400,45 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
   const dailyItems = dailyQuery.data?.items ?? [];
   const hourlyItems = hourlyQuery.data?.items ?? [];
   const routeItems = routesByStoreQuery.data?.items ?? [];
+  const popularCategoryItems = popularCategoriesQuery.data?.items ?? [];
+  const searchQueryItems = searchQueriesQuery.data?.items ?? [];
   const [routePage, setRoutePage] = React.useState(1);
+  const [popularCategoryPage, setPopularCategoryPage] = React.useState(1);
+  const [searchQueryPage, setSearchQueryPage] = React.useState(1);
   React.useEffect(() => {
     setRoutePage(1);
+    setPopularCategoryPage(1);
+    setSearchQueryPage(1);
   }, [periodDays, compareEnabled]);
+  React.useEffect(() => {
+    setSearchQueryPage(1);
+  }, [onlyNoResults]);
   const routeTotalPages = Math.max(1, Math.ceil(routeItems.length / ADMIN_PAGE_SIZE));
   const routeCurrentPage = Math.min(routePage, routeTotalPages);
   const pagedRouteItems = routeItems.slice(
     (routeCurrentPage - 1) * ADMIN_PAGE_SIZE,
     routeCurrentPage * ADMIN_PAGE_SIZE,
+  );
+  const popularCategoryTotalPages = Math.max(
+    1,
+    Math.ceil(popularCategoryItems.length / ADMIN_PAGE_SIZE),
+  );
+  const popularCategoryCurrentPage = Math.min(
+    popularCategoryPage,
+    popularCategoryTotalPages,
+  );
+  const pagedPopularCategoryItems = popularCategoryItems.slice(
+    (popularCategoryCurrentPage - 1) * ADMIN_PAGE_SIZE,
+    popularCategoryCurrentPage * ADMIN_PAGE_SIZE,
+  );
+  const searchQueryTotalPages = Math.max(
+    1,
+    Math.ceil(searchQueryItems.length / ADMIN_PAGE_SIZE),
+  );
+  const searchQueryCurrentPage = Math.min(searchQueryPage, searchQueryTotalPages);
+  const pagedSearchQueryItems = searchQueryItems.slice(
+    (searchQueryCurrentPage - 1) * ADMIN_PAGE_SIZE,
+    searchQueryCurrentPage * ADMIN_PAGE_SIZE,
   );
   const routesTotal = routeItems.reduce((total, item) => total + item.routesBuilt, 0);
   const peakHour = hourlyItems.reduce(
@@ -571,6 +628,117 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
             <HourlyActivityChart items={hourlyItems} compareItems={compareEnabled ? compareHourlyItems : undefined} />
           ) : (
             <p className={styles.empty}>Нет данных за выбранный период</p>
+          )}
+        </section>
+      </div>
+
+      <div className={styles.analyticsGrid}>
+        <section className={styles.panel}>
+          <div className={styles.panelHeader}>
+            <div className={styles.panelHeaderText}>
+              <h2 className={styles.panelTitle}>Популярные категории</h2>
+              {popularCategoryItems.length > 0 ? (
+                <span className={styles.panelSubtitle}>
+                  Показано {pagedPopularCategoryItems.length} из {popularCategoryItems.length}
+                </span>
+              ) : null}
+            </div>
+            {popularCategoryItems.length > 0
+              ? renderExportButtons(
+                  'admin/analytics/export/navigation/popular-categories',
+                  'популярные-категории',
+                  'popular-categories',
+                )
+              : null}
+          </div>
+          {popularCategoryItems.length === 0 ? (
+            <p className={styles.empty}>Выборов категорий за выбранный период нет</p>
+          ) : (
+            <>
+              <div className={styles.list}>
+                {pagedPopularCategoryItems.map((item) => (
+                  <div key={item.categoryId} className={styles.item}>
+                    <div>
+                      <div className={styles.itemTitle}>
+                        {item.categoryName ?? `Категория ${item.categoryId}`}
+                      </div>
+                      <div className={styles.itemMeta}>
+                        {item.categorySlug ?? 'категория удалена'}
+                        {item.categoryIsActive === false ? ' · неактивна' : ''}
+                      </div>
+                    </div>
+                    <div className={styles.routeCount}>
+                      <span className={styles.routeCountValue}>
+                        {formatNumber(item.selections)}
+                      </span>
+                      <span className={styles.routeCountLabel}>выборов</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <AdminPagination
+                page={popularCategoryCurrentPage}
+                totalPages={popularCategoryTotalPages}
+                onChange={setPopularCategoryPage}
+              />
+            </>
+          )}
+        </section>
+
+        <section className={styles.panel}>
+          <div className={styles.panelHeader}>
+            <div className={styles.panelHeaderText}>
+              <h2 className={styles.panelTitle}>Поисковые запросы</h2>
+              {searchQueryItems.length > 0 ? (
+                <span className={styles.panelSubtitle}>
+                  Показано {pagedSearchQueryItems.length} из {searchQueryItems.length}
+                </span>
+              ) : null}
+            </div>
+            {searchQueryItems.length > 0
+              ? renderExportButtons(
+                  'admin/analytics/export/navigation/search-queries',
+                  'поисковые-запросы',
+                  'search-queries',
+                )
+              : null}
+          </div>
+          <label className={styles.checkboxField}>
+            <input
+              type="checkbox"
+              checked={onlyNoResults}
+              onChange={(e) => setOnlyNoResults(e.target.checked)}
+            />
+            Только запросы без результатов
+          </label>
+          {searchQueryItems.length === 0 ? (
+            <p className={styles.empty}>Поисковых запросов за выбранный период нет</p>
+          ) : (
+            <>
+              <div className={styles.list}>
+                {pagedSearchQueryItems.map((item) => (
+                  <div key={item.query} className={styles.item}>
+                    <div>
+                      <div className={styles.itemTitle}>{item.query}</div>
+                      {item.noResults ? (
+                        <div className={styles.itemMeta}>без результатов</div>
+                      ) : null}
+                    </div>
+                    <div className={styles.routeCount}>
+                      <span className={styles.routeCountValue}>
+                        {formatNumber(item.count)}
+                      </span>
+                      <span className={styles.routeCountLabel}>запросов</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <AdminPagination
+                page={searchQueryCurrentPage}
+                totalPages={searchQueryTotalPages}
+                onChange={setSearchQueryPage}
+              />
+            </>
           )}
         </section>
       </div>

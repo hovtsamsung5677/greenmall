@@ -154,3 +154,60 @@ export async function downloadExportBlob(
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
+export interface NavigationAnalyticsReportsQuery extends NavigationAnalyticsQuery {
+  noResults?: boolean;
+  limit?: number;
+}
+
+export interface NavigationAnalyticsPopularCategory {
+  categoryId: string;
+  categoryName: string | null;
+  categorySlug: string | null;
+  categoryIsActive: boolean | null;
+  selections: number;
+}
+
+export interface NavigationAnalyticsPopularCategoriesResponse {
+  from: string | null;
+  to: string | null;
+  items: NavigationAnalyticsPopularCategory[];
+}
+
+export interface NavigationAnalyticsSearchQueryItem {
+  query: string;
+  count: number;
+  noResults: boolean;
+}
+
+export interface NavigationAnalyticsSearchQueriesResponse {
+  from: string | null;
+  to: string | null;
+  noResultsFilter: boolean | null;
+  items: NavigationAnalyticsSearchQueryItem[];
+}
+
+function toReportsSearchParams(query: NavigationAnalyticsReportsQuery): string {
+  const params = new URLSearchParams(toSearchParams(query));
+  if (query.noResults !== undefined) params.set('noResults', String(query.noResults));
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+  return params.toString();
+}
+
+export function fetchNavigationPopularCategories(
+  query: NavigationAnalyticsQuery = {},
+): Promise<NavigationAnalyticsPopularCategoriesResponse> {
+  const search = toSearchParams(query);
+  return apiGet<NavigationAnalyticsPopularCategoriesResponse>(
+    `/admin/analytics/navigation/popular-categories${search ? `?${search}` : ''}`,
+  );
+}
+
+export function fetchNavigationSearchQueries(
+  query: NavigationAnalyticsReportsQuery = {},
+): Promise<NavigationAnalyticsSearchQueriesResponse> {
+  const search = toReportsSearchParams(query);
+  return apiGet<NavigationAnalyticsSearchQueriesResponse>(
+    `/admin/analytics/navigation/search-queries${search ? `?${search}` : ''}`,
+  );
+}

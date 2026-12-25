@@ -1,37 +1,46 @@
-import { apiGet, apiPost } from './client';
+import { publicApiGet, publicApiPost } from './client';
 import type { PublicAd } from './types';
+import { getDeviceData, getSessionId } from './tracking';
 
 export interface TrackAdEventInput {
   campaignId: string;
   slotCode: string;
   eventType: 'AD_IMPRESSION' | 'AD_CLICK';
+  creativeId: string;
   source?: 'PANEL' | 'MOBILE';
   sessionId?: string;
-  storeId?: string | null;
-  creativeId?: string | null;
-  payload?: Record<string, unknown>;
+  panelId?: string;
+  deviceData?: Record<string, unknown> | null;
+}
+
+function createClientEventId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return crypto.randomUUID();
+  }
+  return `client-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
 /** Получить объявление для слота (публичный эндпоинт). */
 export function fetchPublicAd(slotCode: string): Promise<PublicAd> {
-  return apiGet<PublicAd>(`/public/ads/slots/${encodeURIComponent(slotCode)}`);
+  return publicApiGet<PublicAd>(`/public/ads/slots/${encodeURIComponent(slotCode)}`);
 }
 
 /** Отправить трекинг события показа/клика по рекламе. */
 export function trackAdEvent(input: TrackAdEventInput): void {
-  void apiPost<unknown>(
-    '/public/analytics/events',
-    {
-      type: input.eventType,
-      source: input.source ?? 'MOBILE',
-      sessionId: input.sessionId,
-      campaignId: input.campaignId,
-      storeId: input.storeId,
-      creativeId: input.creativeId,
-      payload: { slotCode: input.slotCode, ...input.payload },
-    },
-    false,
-  ).catch(() => {
+  const source = input.source ?? 'MOBILE';
+  const deviceData = input.deviceData === undefined ? getDeviceData() : input.deviceData;
+
+  void publicApiPost<unknown>('/public/ads/events', {
+    clientEventId: createClientEventId(),
+    type: input.eventType,
+    slotCode: input.slotCode,
+    campaignId: input.campaignId,
+    creativeId: input.creativeId,
+    source,
+    sessionId: input.sessionId ?? getSessionId(),
+    ...(source === 'PANEL' && input.panelId ? { panelId: input.panelId } : {}),
+    ...(deviceData ? { deviceData } : {}),
+  }).catch(() => {
     // Аналитика рекламы не должна ломать интерфейс.
   });
 }

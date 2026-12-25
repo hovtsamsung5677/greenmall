@@ -865,6 +865,7 @@ export default function MallMap({
             refreshKey={widgetRefreshKey}
             resetToken={searchResetToken}
             activeFloor={activeFloor}
+            panelId={panelId}
             onExpand={() => setFiltersOpen(true)}
             onCollapse={() => setFiltersOpen(false)}
             onPanoramaOpenChange={setPanoramaOpen}

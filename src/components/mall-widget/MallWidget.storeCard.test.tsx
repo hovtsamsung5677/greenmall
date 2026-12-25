@@ -7,6 +7,9 @@ vi.mock('@api/tracking', () => ({
   trackStoreSelected: vi.fn(),
   trackStoreCardViewed: vi.fn(),
   trackCategorySelected: vi.fn(),
+  trackSearchQuery: vi.fn(),
+  trackPromotionViewed: vi.fn(),
+  trackDataLoadError: vi.fn(),
 }));
 vi.mock('@api/promotions', () => ({ fetchPublicPromotions: vi.fn().mockResolvedValue([]) }));
 vi.mock('./StorePanoramaModal', () => ({

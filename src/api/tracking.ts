@@ -1,4 +1,5 @@
 import { publicApiPost } from './client';
+import { API_BASE_URL } from './env';
 
 /**
  * Публичная аналитика: панель и мобильная QR-страница отправляют события
@@ -16,8 +17,10 @@ export type TrackableEventType =
   | 'STORE_CARD_VIEWED'
   | 'ROUTE_BUILT'
   | 'QR_SCANNED'
+  | 'PROMOTION_VIEWED'
   | 'MOBILE_OPENED'
-  | 'PANEL_USED';
+  | 'PANEL_USED'
+  | 'DATA_LOAD_ERROR';
 
 export type TrackableSource = 'PANEL' | 'MOBILE';
 
@@ -27,9 +30,12 @@ export interface TrackEventInput {
   sessionId?: string;
   panelId?: string;
   storeId?: string | null;
+  categoryId?: string;
+  promotionId?: string;
   qrToken?: string;
   query?: string;
   payload?: Record<string, unknown>;
+  deviceData?: Record<string, unknown> | null;
 }
 
 const SESSION_STORAGE_KEY = 'greenmall_analytics_session';
@@ -54,15 +60,54 @@ export function getSessionId(): string {
   }
 }
 
+/** Обезличенные технические данные устройства для события аналитики. */
+export function getDeviceData(): Record<string, unknown> | undefined {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return undefined;
+  }
+  try {
+    return {
+      userAgent: navigator.userAgent,
+      language: navigator.language,
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      touch: typeof navigator.maxTouchPoints === 'number' ? navigator.maxTouchPoints > 0 : false,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+function buildEventBody(event: TrackEventInput): Record<string, unknown> {
+  const deviceData = event.deviceData === undefined ? getDeviceData() : event.deviceData;
+  return {
+    clientEventId: createClientEventId(),
+    ...event,
+    ...(deviceData ? { deviceData } : {}),
+  };
+}
+
 /** Отправляет событие аналитики без ожидания результата. */
-export function trackEvent(event: TrackEventInput): void {
-  void publicApiPost<unknown>(
-    '/public/analytics/events',
-    {
-      clientEventId: createClientEventId(),
-      ...event,
-    },
-  ).catch(() => {
+export function trackEvent(
+  event: TrackEventInput,
+  options: { keepalive?: boolean } = {},
+): void {
+  const body = buildEventBody(event);
+
+  if (options.keepalive && typeof fetch === 'function') {
+    // keepalive позволяет донести событие при закрытии/уходе со страницы.
+    void fetch(`${API_BASE_URL}/public/analytics/events`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      keepalive: true,
+    }).catch(() => {
+      // Аналитика не должна ломать пользовательский сценарий.
+    });
+    return;
+  }
+
+  void publicApiPost<unknown>('/public/analytics/events', body).catch(() => {
     // Аналитика не должна ломать пользовательский сценарий.
   });
 }
@@ -87,40 +132,112 @@ export function trackPanelUsed(panelId: string): void {
   });
 }
 
-export function trackCategorySelected(categoryId: string, categoryName?: string): void {
+/** Завершение сессии при уходе со страницы. */
+export function trackSessionEnded(source: TrackableSource = 'PANEL'): void {
+  trackEvent(
+    {
+      type: 'SESSION_ENDED',
+      source,
+      sessionId: getSessionId(),
+    },
+    { keepalive: true },
+  );
+}
+
+/** Автоматический сброс сессии по бездействию на панели. */
+export function trackSessionReset(panelId?: string | null): void {
+  trackEvent({
+    type: 'SESSION_RESET',
+    source: 'PANEL',
+    sessionId: getSessionId(),
+    ...(panelId ? { panelId } : {}),
+  });
+}
+
+export function trackCategorySelected(
+  categoryId: string,
+  categoryName?: string,
+  panelId?: string | null,
+): void {
   trackEvent({
     type: 'CATEGORY_SELECTED',
     source: 'PANEL',
     sessionId: getSessionId(),
-    payload: { categoryId, categoryName },
+    ...(panelId ? { panelId } : {}),
+    categoryId,
+    payload: { categoryName },
   });
 }
 
-export function trackStoreSelected(storeId: string, storeName?: string): void {
+export function trackStoreSelected(
+  storeId: string,
+  storeName?: string,
+  panelId?: string | null,
+): void {
   trackEvent({
     type: 'STORE_SELECTED',
     source: 'PANEL',
     sessionId: getSessionId(),
+    ...(panelId ? { panelId } : {}),
     storeId,
     payload: { storeName },
   });
 }
 
-export function trackStoreCardViewed(storeId: string): void {
+export function trackStoreCardViewed(
+  storeId: string,
+  panelId?: string | null,
+): void {
   trackEvent({
     type: 'STORE_CARD_VIEWED',
     source: 'PANEL',
     sessionId: getSessionId(),
+    ...(panelId ? { panelId } : {}),
     storeId,
   });
 }
 
-export function trackSearchQuery(query: string): void {
+export function trackSearchQuery(
+  query: string,
+  resultCount?: number,
+  panelId?: string | null,
+): void {
   trackEvent({
     type: 'SEARCH_QUERY',
     source: 'PANEL',
     sessionId: getSessionId(),
+    ...(panelId ? { panelId } : {}),
     query,
+    ...(resultCount !== undefined ? { payload: { resultCount } } : {}),
+  });
+}
+
+export function trackPromotionViewed(
+  promotionId: string,
+  storeId?: string | null,
+  panelId?: string | null,
+): void {
+  trackEvent({
+    type: 'PROMOTION_VIEWED',
+    source: 'PANEL',
+    sessionId: getSessionId(),
+    ...(panelId ? { panelId } : {}),
+    ...(storeId ? { storeId } : {}),
+    promotionId,
+  });
+}
+
+export function trackDataLoadError(
+  scope: string,
+  message?: string,
+  panelId?: string | null,
+): void {
+  trackEvent({
+    type: 'DATA_LOAD_ERROR',
+    source: 'PANEL',
+    sessionId: getSessionId(),
+    ...(panelId ? { panelId } : {}),
+    payload: { scope, ...(message ? { message } : {}) },
   });
 }
 

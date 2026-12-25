@@ -12,7 +12,14 @@ import { fetchCategories, fetchStores } from "@api/categories";
 import { resolveAssetUrl } from "@api/fileAssets";
 import { fetchPublicPromotions, type PublicPromotion } from "@api/promotions";
 import { MAP_REFETCH_INTERVAL } from "@api/queryKeys";
-import { trackStoreCardViewed, trackCategorySelected, trackStoreSelected } from "@api/tracking";
+import {
+  trackStoreCardViewed,
+  trackCategorySelected,
+  trackStoreSelected,
+  trackSearchQuery,
+  trackPromotionViewed,
+  trackDataLoadError,
+} from "@api/tracking";
 import type { ApiCategory, ApiStore, ApiFileAsset } from "@api/types";
 import StorePanoramaModal from './StorePanoramaModal';
 
@@ -71,6 +78,7 @@ export interface MallWidgetProps {
   onPanoramaOpenChange?: (open: boolean) => void;
   resetToken?: number;
   activeFloor?: number;
+  panelId?: string | null;
 }
 
 export default function MallWidget({
@@ -86,12 +94,20 @@ export default function MallWidget({
   onPanoramaOpenChange,
   resetToken,
   activeFloor,
+  panelId = null,
 }: MallWidgetProps) {
   const [screen, setScreen] = useState<Screen>("categories");
   const [search, setSearch] = useState('');
+  const panelIdRef = useRef<string | null>(panelId);
+  panelIdRef.current = panelId;
+  const lastTrackedSearchRef = useRef<string | null>(null);
+  const trackedPromotionsRef = useRef<Set<string>>(new Set());
   // Сброс строки поиска по клику вне карты (как у иконки магазина).
   useEffect(() => {
-    if (resetToken) setSearch('');
+    if (resetToken) {
+      setSearch('');
+      lastTrackedSearchRef.current = null;
+    }
   }, [resetToken]);
   const [currentCategory, setCurrentCategory] = useState<Category | null>(null);
   const [selectedStore, setSelectedStore] = useState<ApiStore | null>(null);
@@ -144,7 +160,7 @@ export default function MallWidget({
   useEffect(() => {
     if (!storeCardRequest) return;
     const { store } = storeCardRequest;
-    trackStoreSelected(store.id, store.name);
+    trackStoreSelected(store.id, store.name, panelIdRef.current);
     setCurrentCategory(null);
     setSelectedStore(store);
     setScreen('store-detail');
@@ -220,7 +236,14 @@ export default function MallWidget({
       } catch (error) {
         if (!cancelled) {
           console.error('MallWidget: failed to load categories', error);
-          if (showLoading) setLoadError(true);
+          if (showLoading) {
+            setLoadError(true);
+            trackDataLoadError(
+              'categories',
+              error instanceof Error ? error.message : undefined,
+              panelIdRef.current,
+            );
+          }
         }
       } finally {
         if (!cancelled && showLoading) {
@@ -247,10 +270,11 @@ export default function MallWidget({
   }, [categoriesProp, refreshKey]);
 
   useEffect(() => {
-    if (selectedStore?.id) trackStoreCardViewed(selectedStore.id);
+    if (selectedStore?.id) trackStoreCardViewed(selectedStore.id, panelIdRef.current);
   }, [selectedStore?.id]);
 
   useEffect(() => {
+    trackedPromotionsRef.current = new Set();
     if (!selectedStore?.id) {
       setStorePromotions([]);
       return;
@@ -259,7 +283,13 @@ export default function MallWidget({
     const loadPromotions = () => {
       fetchPublicPromotions(selectedStore.id)
         .then((items) => {
-          if (!cancelled) setStorePromotions(items);
+          if (cancelled) return;
+          setStorePromotions(items);
+          for (const item of items) {
+            if (trackedPromotionsRef.current.has(item.id)) continue;
+            trackedPromotionsRef.current.add(item.id);
+            trackPromotionViewed(item.id, selectedStore.id, panelIdRef.current);
+          }
         })
         .catch(() => {
           if (!cancelled) setStorePromotions([]);
@@ -274,14 +304,14 @@ export default function MallWidget({
   }, [selectedStore?.id]);
 
   function openCategory(cat: Category) {
-    trackCategorySelected(cat.id, cat.title);
+    trackCategorySelected(cat.id, cat.title, panelIdRef.current);
     setCurrentCategory(cat);
     setSelectedStore(null);
     setScreen("detail");
   }
 
   function openStore(store: ApiStore) {
-    trackStoreSelected(store.id, store.name);
+    trackStoreSelected(store.id, store.name, panelIdRef.current);
     setSelectedStore(store);
     setScreen("store-detail");
   }
@@ -318,6 +348,13 @@ export default function MallWidget({
       placeName(store.name, lang).toLowerCase().includes(search.trim().toLowerCase())))
     .sort((a, b) => a.name.localeCompare(b.name, lang)) : [], [storesById, search, lang]);
   const isLoading = loading && categories.length === 0;
+
+  function flushSearchTracking() {
+    const normalized = search.trim();
+    if (!normalized || lastTrackedSearchRef.current === normalized) return;
+    lastTrackedSearchRef.current = normalized;
+    trackSearchQuery(normalized, searchResults.length, panelIdRef.current);
+  }
 
   function formatWorkingHours(workingHours: Record<string, unknown> | null): { days: string; time: string } {
     if (!workingHours || typeof workingHours !== 'object') return { days: '', time: '' };
@@ -365,7 +402,14 @@ export default function MallWidget({
                 <path d="M21 21L16.5 16.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
               </svg>
                <input type="search" value={search} onFocus={onExpand}
-                 onChange={(event) => setSearch(event.target.value)}
+                 onChange={(event) => {
+                   setSearch(event.target.value);
+                   lastTrackedSearchRef.current = null;
+                 }}
+                 onKeyDown={(event) => {
+                   if (event.key === 'Enter') flushSearchTracking();
+                 }}
+                 onBlur={flushSearchTracking}
                  aria-label={tr(lang, 'Поиск магазина', 'Search stores', 'Кибет эзләү')}
                  placeholder={tr(lang, 'Название или синоним магазина', 'Store name or keyword', 'Исем яки синоним')}
                  style={{width:'100%',minWidth:0,border:0,background:'transparent',font:'inherit',color:'inherit'}} />
@@ -430,7 +474,13 @@ export default function MallWidget({
                 {searchResults
                   .map(store => (
                     <button key={store.id} className={styles.catCard} onClick={() => openStore(store)}>
-                      <span>{placeName(store.name, lang)}</span><small>{tr(lang, 'Этаж', 'Floor', 'Кат')} {floorLabel(store.floor?.number)}</small>
+                      <span>{placeName(store.name, lang)}</span>
+                      <small>
+                        {store.category
+                          ? `${translateCategory(store.category.slug, store.category.name, lang)} · `
+                          : ''}
+                        {tr(lang, 'Этаж', 'Floor', 'Кат')} {floorLabel(store.floor?.number)}
+                      </small>
                     </button>
                   ))}
               </div>
@@ -514,8 +564,40 @@ export default function MallWidget({
                   {selectedStore.description ? (
                     <p className={styles.storeDescription}>{selectedStore.description}</p>
                   ) : null}
-                  {selectedStore.floor ? (
-                    <p className={styles.storeFloor}>{floorLabel(selectedStore.floor.number)} {tr(lang, 'этаж', 'floor', 'кат')}</p>
+                  {selectedStore.floor || selectedStore.roomNumber ? (
+                    <p className={styles.storeFloor}>
+                      {selectedStore.floor
+                        ? `${floorLabel(selectedStore.floor.number)} ${tr(lang, 'этаж', 'floor', 'кат')}`
+                        : ''}
+                      {selectedStore.floor && selectedStore.roomNumber ? ' · ' : ''}
+                      {selectedStore.roomNumber
+                        ? `${tr(lang, 'Помещение', 'Unit', 'Бүлмә')} ${selectedStore.roomNumber}`
+                        : ''}
+                    </p>
+                  ) : null}
+                  {selectedStore.phone || selectedStore.email || selectedStore.website ? (
+                    <div className={styles.storeContacts}>
+                      {selectedStore.phone ? (
+                        <a className={styles.storeContact} href={`tel:${selectedStore.phone}`}>
+                          {selectedStore.phone}
+                        </a>
+                      ) : null}
+                      {selectedStore.email ? (
+                        <a className={styles.storeContact} href={`mailto:${selectedStore.email}`}>
+                          {selectedStore.email}
+                        </a>
+                      ) : null}
+                      {selectedStore.website ? (
+                        <a
+                          className={styles.storeContact}
+                          href={/^https?:\/\//i.test(selectedStore.website) ? selectedStore.website : `https://${selectedStore.website}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {selectedStore.website}
+                        </a>
+                      ) : null}
+                    </div>
                   ) : null}
                   {storePromotions.length > 0 ? (
                     <div className={styles.storePromotions}>

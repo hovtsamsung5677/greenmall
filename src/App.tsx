@@ -2,6 +2,11 @@ import { loadLang, tr } from '@utils/lang';
 import { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import LoadingScreen from '@pages/LoadingScreen';
 import { isAdminPath } from '@hooks/useAdminRoute';
+import {
+  getSessionId,
+  trackSessionEnded,
+  trackSessionReset,
+} from '@api/tracking';
 
 const MallMap = lazy(() => import('@pages/MallMap'));
 const AdminPage = lazy(() => import('@pages/AdminPage'));
@@ -92,6 +97,16 @@ function App() {
     }, IDLE_TIMEOUT - IDLE_WARNING_LEAD);
     timerRef.current = setTimeout(() => {
       setShowIdleWarning(false);
+      if (!isAdminPath(window.location.pathname) && !getRouteTokenFromHash()) {
+        trackSessionReset();
+        // Новая сессия посетителя после автоматического сброса.
+        try {
+          sessionStorage.removeItem('greenmall_analytics_session');
+        } catch {
+          // sessionStorage может быть недоступен.
+        }
+        void getSessionId();
+      }
       // Возвращаемся на экран ожидания киоска и сбрасываем этаж на 1-й.
       window.history.replaceState({}, '', '/?floor=1');
       setShowMap(false);
@@ -111,12 +126,18 @@ function App() {
       setPanoramaStoreId(getPanoramaStoreIdFromLocation());
     };
 
+    const onPageHide = () => {
+      if (isAdminPath(window.location.pathname)) return;
+      trackSessionEnded(getRouteTokenFromHash() ? 'MOBILE' : 'PANEL');
+    };
+
     const events = ['mousedown', 'mousemove', 'keydown', 'touchstart', 'scroll'];
     events.forEach((event) => {
       document.addEventListener(event, resetTimer);
     });
     window.addEventListener('hashchange', onHashChange);
     window.addEventListener('popstate', onPopState);
+    window.addEventListener('pagehide', onPageHide);
 
     return () => {
       clearTimers();
@@ -125,6 +146,7 @@ function App() {
       });
       window.removeEventListener('hashchange', onHashChange);
       window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('pagehide', onPageHide);
     };
   }, [resetTimer, clearTimers]);
 

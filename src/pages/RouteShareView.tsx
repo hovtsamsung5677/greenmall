@@ -2,7 +2,7 @@ import { loadLang, placeName, tr } from '@utils/lang';
 import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getSharedRoute } from '@api/sharedRoutes';
-import { trackQrScanned } from '@api/tracking';
+import { trackMobileOpened, trackQrScanned } from '@api/tracking';
 import { queryKeys } from '@api/queryKeys';
 import { formatRouteDistance, isRouteMetricsEnabled } from '@utils/routeDistance';
 import SharedRouteScene, { type SharedRouteSceneProps } from '@components/SharedRouteScene';
@@ -17,6 +17,14 @@ export default function RouteShareView({ token }: { token: string }) {
     queryFn: () => getSharedRoute<ApiRouteToStoreResponse>(token),
     enabled: !!token,
   });
+
+  // Открытие мобильной страницы по QR фиксируем один раз на загрузку.
+  const mobileOpenedRef = useRef(false);
+  useEffect(() => {
+    if (mobileOpenedRef.current) return;
+    mobileOpenedRef.current = true;
+    trackMobileOpened();
+  }, []);
 
   // QR-код отсканирован: фиксируем переход в онлайн-карту одним событием
   // на открытие страницы. clientEventId делает повторную отправку идемпотентной.

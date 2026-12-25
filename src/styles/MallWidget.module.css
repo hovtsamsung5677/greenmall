@@ -522,6 +522,25 @@
   line-height: 1.4;
 }
 
+.storeContacts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.storeContact {
+  font-size: 13px;
+  font-weight: 600;
+  color: #55621f;
+  text-decoration: none;
+  word-break: break-word;
+}
+
+.storeContact:hover {
+  text-decoration: underline;
+}
+
 .storePromotions {
   display: flex;
   flex-direction: column;
