@@ -4,6 +4,7 @@ import LoadingScreen from '@pages/LoadingScreen';
 import { isAdminPath } from '@hooks/useAdminRoute';
 import {
   getSessionId,
+  resolveTrackSource,
   trackSessionEnded,
   trackSessionReset,
 } from '@api/tracking';
@@ -97,9 +98,13 @@ function App() {
     }, IDLE_TIMEOUT - IDLE_WARNING_LEAD);
     timerRef.current = setTimeout(() => {
       setShowIdleWarning(false);
-      if (!isAdminPath(window.location.pathname) && !getRouteTokenFromHash()) {
+      if (
+        !isAdminPath(window.location.pathname) &&
+        !getRouteTokenFromHash() &&
+        resolveTrackSource() === 'PANEL'
+      ) {
         trackSessionReset();
-        // Новая сессия посетителя после автоматического сброса.
+        // Новая сессия посетителя после автоматического сброса на панели.
         try {
           sessionStorage.removeItem('greenmall_analytics_session');
         } catch {
@@ -128,7 +133,7 @@ function App() {
 
     const onPageHide = () => {
       if (isAdminPath(window.location.pathname)) return;
-      trackSessionEnded(getRouteTokenFromHash() ? 'MOBILE' : 'PANEL');
+      trackSessionEnded(resolveTrackSource());
     };
 
     const events = ['mousedown', 'mousemove', 'keydown', 'touchstart', 'scroll'];

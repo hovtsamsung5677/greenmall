@@ -12,6 +12,10 @@ import {
   Legend,
 } from 'recharts';
 import {
+  fetchAdAnalyticsBreakdown,
+  fetchAdAnalyticsConversion,
+  fetchAdAnalyticsSummary,
+  fetchNavigationCardToRouteConversion,
   fetchNavigationDaily,
   fetchNavigationHourly,
   fetchNavigationPopularCategories,
@@ -19,20 +23,30 @@ import {
   fetchNavigationSearchQueries,
   fetchNavigationSummary,
   downloadExportBlob,
+  type AdAnalyticsBreakdownItem,
   type AnalyticsExportFormat,
+  type AnalyticsExportQuery,
   type NavigationAnalyticsDailyItem,
   type NavigationAnalyticsHourlyItem,
+  type NavigationAnalyticsQuery,
 } from '@api/analytics';
 import styles from '@styles/AdminPage.module.css';
 import AdminPagination, { ADMIN_PAGE_SIZE } from '@components/admin/AdminPagination';
 import { useAnalyticsSocket } from '@hooks/useAnalyticsSocket';
 
 type PeriodDays = 7 | 30 | 90;
+type SourceFilter = '' | 'PANEL' | 'MOBILE';
 
 const PERIOD_OPTIONS: { value: PeriodDays; label: string }[] = [
   { value: 7, label: '7 дней' },
   { value: 30, label: '30 дней' },
   { value: 90, label: '90 дней' },
+];
+
+const SOURCE_OPTIONS: { value: SourceFilter; label: string }[] = [
+  { value: '', label: 'Все' },
+  { value: 'PANEL', label: 'Панель' },
+  { value: 'MOBILE', label: 'Мобильные' },
 ];
 
 function isoDaysAgo(days: number): string {
@@ -65,6 +79,11 @@ function formatHourLabel(hour: number): string {
 
 function formatNumber(value: number): string {
   return value.toLocaleString('ru-RU');
+}
+
+function formatPercent(rate: number, base: number): string {
+  if (base === 0 || !Number.isFinite(rate)) return '—';
+  return `${(rate * 100).toFixed(1)}%`;
 }
 const DAILY_SERIES: {
   key: keyof Omit<NavigationAnalyticsDailyItem, 'date'>;
@@ -247,20 +266,25 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
   const [periodDays, setPeriodDays] = React.useState<PeriodDays>(30);
   const [compareEnabled, setCompareEnabled] = React.useState(false);
   const [onlyNoResults, setOnlyNoResults] = React.useState(false);
+  const [source, setSource] = React.useState<SourceFilter>('');
 
   const [exporting, setExporting] = React.useState<string | null>(null);
 
-  const query = React.useMemo(
-    () => ({ from: isoDaysAgo(periodDays) }),
-    [periodDays],
+  const query = React.useMemo<NavigationAnalyticsQuery>(
+    () => ({
+      from: isoDaysAgo(periodDays),
+      ...(source === 'PANEL' || source === 'MOBILE' ? { source } : {}),
+    }),
+    [periodDays, source],
   );
 
-  const compareQuery = React.useMemo(
+  const compareQuery = React.useMemo<NavigationAnalyticsQuery>(
     () => ({
       from: isoDaysAgo(periodDays * 2),
       to: isoDaysAgo(periodDays),
+      ...(source === 'PANEL' || source === 'MOBILE' ? { source } : {}),
     }),
-    [periodDays],
+    [periodDays, source],
   );
 
   async function exportReport(
@@ -268,10 +292,15 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
     suggestedFilename: string,
     format: AnalyticsExportFormat,
     key: string,
+    extraQuery: Partial<AnalyticsExportQuery> = {},
   ): Promise<void> {
     setExporting(key);
     try {
-      await downloadExportBlob(endpoint, { ...query, format }, suggestedFilename);
+      await downloadExportBlob(
+        endpoint,
+        { ...query, ...extraQuery, format },
+        suggestedFilename,
+      );
     } finally {
       setExporting(null);
     }
@@ -312,6 +341,26 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
       }),
   });
 
+  const conversionQuery = useQuery({
+    queryKey: ['admin', 'navigation-analytics', 'conversion', query],
+    queryFn: () => fetchNavigationCardToRouteConversion(query),
+  });
+
+  const adSummaryQuery = useQuery({
+    queryKey: ['admin', 'ad-analytics', 'summary', query],
+    queryFn: () => fetchAdAnalyticsSummary(query),
+  });
+
+  const adConversionQuery = useQuery({
+    queryKey: ['admin', 'ad-analytics', 'conversion', query],
+    queryFn: () => fetchAdAnalyticsConversion(query),
+  });
+
+  const adBreakdownQuery = useQuery({
+    queryKey: ['admin', 'ad-analytics', 'breakdown', 'campaign', query],
+    queryFn: () => fetchAdAnalyticsBreakdown({ ...query, groupBy: 'campaign' }),
+  });
+
   const compareSummaryQuery = useQuery({
     queryKey: ['admin', 'navigation-analytics', 'summary', 'compare', compareQuery],
     queryFn: () => fetchNavigationSummary(compareQuery),
@@ -338,6 +387,10 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
       void routesByStoreQuery.refetch();
       void popularCategoriesQuery.refetch();
       void searchQueriesQuery.refetch();
+      void conversionQuery.refetch();
+      void adSummaryQuery.refetch();
+      void adConversionQuery.refetch();
+      void adBreakdownQuery.refetch();
       if (compareEnabled) {
         void compareSummaryQuery.refetch();
         void compareDailyQuery.refetch();
@@ -356,6 +409,10 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
     void routesByStoreQuery.refetch();
     void popularCategoriesQuery.refetch();
     void searchQueriesQuery.refetch();
+    void conversionQuery.refetch();
+    void adSummaryQuery.refetch();
+    void adConversionQuery.refetch();
+    void adBreakdownQuery.refetch();
     if (compareEnabled) {
       void compareSummaryQuery.refetch();
       void compareDailyQuery.refetch();
@@ -370,6 +427,10 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
     routesByStoreQuery.isLoading ||
     popularCategoriesQuery.isLoading ||
     searchQueriesQuery.isLoading ||
+    conversionQuery.isLoading ||
+    adSummaryQuery.isLoading ||
+    adConversionQuery.isLoading ||
+    adBreakdownQuery.isLoading ||
     (compareEnabled &&
       (compareSummaryQuery.isLoading ||
         compareDailyQuery.isLoading ||
@@ -388,7 +449,15 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
               ? popularCategoriesQuery.error.message
               : searchQueriesQuery.error instanceof Error
                 ? searchQueriesQuery.error.message
-                : compareSummaryQuery.error instanceof Error
+                : conversionQuery.error instanceof Error
+                  ? conversionQuery.error.message
+                  : adSummaryQuery.error instanceof Error
+                    ? adSummaryQuery.error.message
+                    : adConversionQuery.error instanceof Error
+                      ? adConversionQuery.error.message
+                      : adBreakdownQuery.error instanceof Error
+                        ? adBreakdownQuery.error.message
+                        : compareSummaryQuery.error instanceof Error
               ? compareSummaryQuery.error.message
               : compareDailyQuery.error instanceof Error
                 ? compareDailyQuery.error.message
@@ -402,14 +471,20 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
   const routeItems = routesByStoreQuery.data?.items ?? [];
   const popularCategoryItems = popularCategoriesQuery.data?.items ?? [];
   const searchQueryItems = searchQueriesQuery.data?.items ?? [];
+  const conversion = conversionQuery.data;
+  const adSummary = adSummaryQuery.data;
+  const adConversion = adConversionQuery.data;
+  const adBreakdownItems = adBreakdownQuery.data?.items ?? [];
   const [routePage, setRoutePage] = React.useState(1);
   const [popularCategoryPage, setPopularCategoryPage] = React.useState(1);
   const [searchQueryPage, setSearchQueryPage] = React.useState(1);
+  const [adPage, setAdPage] = React.useState(1);
   React.useEffect(() => {
     setRoutePage(1);
     setPopularCategoryPage(1);
     setSearchQueryPage(1);
-  }, [periodDays, compareEnabled]);
+    setAdPage(1);
+  }, [periodDays, compareEnabled, source]);
   React.useEffect(() => {
     setSearchQueryPage(1);
   }, [onlyNoResults]);
@@ -440,6 +515,12 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
     (searchQueryCurrentPage - 1) * ADMIN_PAGE_SIZE,
     searchQueryCurrentPage * ADMIN_PAGE_SIZE,
   );
+  const adTotalPages = Math.max(1, Math.ceil(adBreakdownItems.length / ADMIN_PAGE_SIZE));
+  const adCurrentPage = Math.min(adPage, adTotalPages);
+  const pagedAdBreakdownItems = adBreakdownItems.slice(
+    (adCurrentPage - 1) * ADMIN_PAGE_SIZE,
+    adCurrentPage * ADMIN_PAGE_SIZE,
+  );
   const routesTotal = routeItems.reduce((total, item) => total + item.routesBuilt, 0);
   const peakHour = hourlyItems.reduce(
     (peak, item) => (item.events > peak.events ? item : peak),
@@ -454,6 +535,7 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
     endpoint: string,
     filenameBase: string,
     keyBase: string,
+    extraQuery?: Partial<AnalyticsExportQuery>,
   ) => (
     <div className={styles.exportButtons}>
       {(['xlsx', 'csv'] as AnalyticsExportFormat[]).map((fmt) => {
@@ -464,7 +546,9 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
             type="button"
             className={styles.smallBtn}
             disabled={exporting !== null}
-            onClick={() => exportReport(endpoint, `${filenameBase}_${periodDays}d`, fmt, key)}
+            onClick={() =>
+              exportReport(endpoint, `${filenameBase}_${periodDays}d`, fmt, key, extraQuery)
+            }
           >
             {exporting === key ? 'Экспорт…' : fmt.toUpperCase()}
           </button>
@@ -486,6 +570,21 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
                 periodDays === option.value ? styles.periodBtnActive : ''
               }`}
               onClick={() => setPeriodDays(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <span className={styles.label}>Источник</span>
+        <div className={styles.periodButtons}>
+          {SOURCE_OPTIONS.map((option) => (
+            <button
+              key={option.value || 'all'}
+              type="button"
+              className={`${styles.periodBtn} ${
+                source === option.value ? styles.periodBtnActive : ''
+              }`}
+              onClick={() => setSource(option.value)}
             >
               {option.label}
             </button>
@@ -596,6 +695,154 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
       <div className={styles.analyticsGrid}>
         <section className={styles.panel}>
           <div className={styles.panelHeader}>
+            <div className={styles.panelHeaderText}>
+              <h2 className={styles.panelTitle}>Конверсия «карточка → маршрут»</h2>
+              <span className={styles.panelSubtitle}>
+                {formatNumber(conversion?.cardViews ?? 0)} просмотров карточек ·{' '}
+                {formatNumber(conversion?.routesFromCardSessions ?? 0)} маршрутов
+              </span>
+            </div>
+            {conversionQuery.data
+              ? renderExportButtons(
+                  'admin/analytics/export/navigation/conversion/card-to-route',
+                  'конверсия-карточка-в-маршрут',
+                  'conversion',
+                )
+              : null}
+          </div>
+          <div className={styles.statsGrid}>
+            <div className={styles.statCard}>
+              <span className={styles.statLabel}>Просмотры карточек</span>
+              <span className={styles.statValue}>
+                {formatNumber(conversion?.cardViews ?? 0)}
+              </span>
+              <span className={styles.statHint}>первый шаг воронки</span>
+            </div>
+            <div className={styles.statCard}>
+              <span className={styles.statLabel}>Маршруты из карточки</span>
+              <span className={styles.statValue}>
+                {formatNumber(conversion?.routesFromCardSessions ?? 0)}
+              </span>
+              <span className={styles.statHint}>в сессиях с просмотром карточки</span>
+            </div>
+            <div className={styles.statCard}>
+              <span className={styles.statLabel}>Конверсия</span>
+              <span className={styles.statValue}>
+                {formatPercent(
+                  conversion?.conversionRate ?? 0,
+                  conversion?.cardViews ?? 0,
+                )}
+              </span>
+              <span className={styles.statHint}>маршрут / просмотр карточки</span>
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.panel}>
+          <div className={styles.panelHeader}>
+            <h2 className={styles.panelTitle}>Рекламная аналитика</h2>
+          </div>
+          <div className={styles.statsGrid}>
+            <div className={styles.statCard}>
+              <span className={styles.statLabel}>Показы</span>
+              <span className={styles.statValue}>
+                {formatNumber(adSummary?.impressions ?? 0)}
+              </span>
+              <span className={styles.statHint}>AD_IMPRESSION за период</span>
+            </div>
+            <div className={styles.statCard}>
+              <span className={styles.statLabel}>Клики</span>
+              <span className={styles.statValue}>
+                {formatNumber(adSummary?.clicks ?? 0)}
+              </span>
+              <span className={styles.statHint}>AD_CLICK за период</span>
+            </div>
+            <div className={styles.statCard}>
+              <span className={styles.statLabel}>CTR</span>
+              <span className={styles.statValue}>
+                {formatPercent(
+                  adSummary?.ctr ?? 0,
+                  adSummary?.impressions ?? 0,
+                )}
+              </span>
+              <span className={styles.statHint}>клики / показы</span>
+            </div>
+            <div className={styles.statCard}>
+              <span className={styles.statLabel}>Конверсия показ → клик</span>
+              <span className={styles.statValue}>
+                {formatPercent(
+                  adConversion?.conversionRate ?? 0,
+                  adConversion?.impressions ?? 0,
+                )}
+              </span>
+              <span className={styles.statHint}>
+                {formatNumber(adConversion?.clicks ?? 0)} из{' '}
+                {formatNumber(adConversion?.impressions ?? 0)}
+              </span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section className={`${styles.panel} ${styles.fullWidth}`}>
+        <div className={styles.panelHeader}>
+          <div className={styles.panelHeaderText}>
+            <h2 className={styles.panelTitle}>Рекламные кампании</h2>
+            {adBreakdownItems.length > 0 ? (
+              <span className={styles.panelSubtitle}>
+                Показано {pagedAdBreakdownItems.length} из {adBreakdownItems.length}
+              </span>
+            ) : null}
+          </div>
+          <div className={styles.panelHeaderRight}>
+            {adBreakdownItems.length > 0
+              ? renderExportButtons(
+                  'admin/analytics/export/ads/breakdown',
+                  'реклама-кампании',
+                  'ads-campaigns',
+                  { groupBy: 'campaign' },
+                )
+              : null}
+          </div>
+        </div>
+        {adBreakdownItems.length === 0 ? (
+          <p className={styles.empty}>Рекламных событий за выбранный период нет</p>
+        ) : (
+          <>
+            <div className={styles.list}>
+              {pagedAdBreakdownItems.map((item: AdAnalyticsBreakdownItem) => (
+                <div key={item.entityId} className={styles.item}>
+                  <div>
+                    <div className={styles.itemTitle}>
+                      {item.entity?.name ?? `Кампания ${item.entityId}`}
+                    </div>
+                    <div className={styles.itemMeta}>
+                      показы: {formatNumber(item.impressions)} · клики:{' '}
+                      {formatNumber(item.clicks)} · CTR:{' '}
+                      {formatPercent(item.ctr, item.impressions)}
+                    </div>
+                  </div>
+                  <div className={styles.routeCount}>
+                    <span className={styles.routeCountValue}>
+                      {formatPercent(item.ctr, item.impressions)}
+                    </span>
+                    <span className={styles.routeCountLabel}>CTR</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <AdminPagination
+              page={adCurrentPage}
+              totalPages={adTotalPages}
+              onChange={setAdPage}
+            />
+          </>
+        )}
+      </section>
+
+      <div className={styles.analyticsGrid}>
+        <section className={styles.panel}>
+          <div className={styles.panelHeader}>
             <h2 className={styles.panelTitle}>Активность по дням</h2>
             {dailyItems.length > 0
               ? renderExportButtons(
@@ -700,6 +947,7 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
                   'admin/analytics/export/navigation/search-queries',
                   'поисковые-запросы',
                   'search-queries',
+                  onlyNoResults ? { noResults: true } : undefined,
                 )
               : null}
           </div>

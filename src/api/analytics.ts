@@ -112,9 +112,16 @@ export function fetchNavigationRoutesByStore(
   );
 }
 
+export interface AnalyticsExportQuery extends NavigationAnalyticsQuery {
+  format?: AnalyticsExportFormat;
+  noResults?: boolean;
+  limit?: number;
+  groupBy?: AdAnalyticsGroupBy;
+}
+
 export async function downloadExportBlob(
   endpoint: string,
-  query: NavigationAnalyticsQuery & { format?: AnalyticsExportFormat },
+  query: AnalyticsExportQuery,
   suggestedFilename: string,
 ): Promise<void> {
   const params = new URLSearchParams();
@@ -123,6 +130,9 @@ export async function downloadExportBlob(
   if (query.to) params.set('to', query.to);
   if (query.panelId) params.set('panelId', query.panelId);
   if (query.source) params.set('source', query.source);
+  if (query.noResults !== undefined) params.set('noResults', String(query.noResults));
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+  if (query.groupBy) params.set('groupBy', query.groupBy);
 
   const token = getAccessToken();
   const requestUrl = `${API_BASE_URL}/${endpoint.replace(/^\/+/, '')}${params.toString() ? `?${params.toString()}` : ''}`;
@@ -209,5 +219,100 @@ export function fetchNavigationSearchQueries(
   const search = toReportsSearchParams(query);
   return apiGet<NavigationAnalyticsSearchQueriesResponse>(
     `/admin/analytics/navigation/search-queries${search ? `?${search}` : ''}`,
+  );
+}
+
+export interface NavigationAnalyticsCardToRouteConversion {
+  from: string | null;
+  to: string | null;
+  cardViews: number;
+  routesFromCardSessions: number;
+  conversionRate: number;
+}
+
+export function fetchNavigationCardToRouteConversion(
+  query: NavigationAnalyticsQuery = {},
+): Promise<NavigationAnalyticsCardToRouteConversion> {
+  const search = toSearchParams(query);
+  return apiGet<NavigationAnalyticsCardToRouteConversion>(
+    `/admin/analytics/navigation/conversion/card-to-route${search ? `?${search}` : ''}`,
+  );
+}
+
+export type AdAnalyticsGroupBy = 'campaign' | 'creative' | 'slot' | 'panel';
+
+export interface AdAnalyticsQuery extends NavigationAnalyticsQuery {
+  campaignId?: string;
+  creativeId?: string;
+  adSlotId?: string;
+}
+
+export interface AdAnalyticsMetrics {
+  impressions: number;
+  clicks: number;
+  ctr: number;
+}
+
+export interface AdAnalyticsSummary extends AdAnalyticsMetrics {}
+
+export interface AdAnalyticsConversion {
+  from: string | null;
+  to: string | null;
+  impressions: number;
+  clicks: number;
+  conversionRate: number;
+}
+
+export interface AdAnalyticsEntity {
+  id: string;
+  name: string | null;
+  code: string | null;
+  placement: string | null;
+  campaignId: string | null;
+}
+
+export interface AdAnalyticsBreakdownItem extends AdAnalyticsMetrics {
+  entityId: string;
+  entity: AdAnalyticsEntity | null;
+}
+
+export interface AdAnalyticsBreakdownResponse {
+  groupBy: AdAnalyticsGroupBy;
+  items: AdAnalyticsBreakdownItem[];
+}
+
+function toAdSearchParams(query: AdAnalyticsQuery): string {
+  const params = new URLSearchParams(toSearchParams(query));
+  if (query.campaignId) params.set('campaignId', query.campaignId);
+  if (query.creativeId) params.set('creativeId', query.creativeId);
+  if (query.adSlotId) params.set('adSlotId', query.adSlotId);
+  return params.toString();
+}
+
+export function fetchAdAnalyticsSummary(
+  query: AdAnalyticsQuery = {},
+): Promise<AdAnalyticsSummary> {
+  const search = toAdSearchParams(query);
+  return apiGet<AdAnalyticsSummary>(
+    `/admin/analytics/ads/summary${search ? `?${search}` : ''}`,
+  );
+}
+
+export function fetchAdAnalyticsConversion(
+  query: AdAnalyticsQuery = {},
+): Promise<AdAnalyticsConversion> {
+  const search = toAdSearchParams(query);
+  return apiGet<AdAnalyticsConversion>(
+    `/admin/analytics/ads/conversion${search ? `?${search}` : ''}`,
+  );
+}
+
+export function fetchAdAnalyticsBreakdown(
+  query: AdAnalyticsQuery & { groupBy: AdAnalyticsGroupBy },
+): Promise<AdAnalyticsBreakdownResponse> {
+  const params = new URLSearchParams(toAdSearchParams(query));
+  params.set('groupBy', query.groupBy);
+  return apiGet<AdAnalyticsBreakdownResponse>(
+    `/admin/analytics/ads/breakdown?${params.toString()}`,
   );
 }

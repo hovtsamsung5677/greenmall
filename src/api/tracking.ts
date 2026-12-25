@@ -78,6 +78,61 @@ export function getDeviceData(): Record<string, unknown> | undefined {
   }
 }
 
+/**
+ * Определяем мобильное устройство по userAgent.
+ * Нужен как запасной признак для основной карты, открытой с телефона:
+ * QR-страница и так всегда считается MOBILE.
+ */
+function isMobileUserAgent(): boolean {
+  if (typeof navigator === 'undefined') return false;
+
+  const uaData = (navigator as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData;
+  if (typeof uaData?.mobile === 'boolean') {
+    return uaData.mobile;
+  }
+
+  const ua = navigator.userAgent || '';
+  if (/Android|iPhone|iPod|Mobile|Windows Phone|Opera Mini|IEMobile/i.test(ua)) {
+    return true;
+  }
+  // iPadOS 13+ представляется как Macintosh, но имеет сенсорный экран.
+  if (/Macintosh/i.test(ua) && (navigator.maxTouchPoints ?? 0) > 1) {
+    return true;
+  }
+  return false;
+}
+
+/** Явный признак киоска в URL — приоритетнее userAgent (тач-киоски). */
+function isKioskMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('mode') === 'kiosk' || params.get('kiosk') === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Источник события:
+ * 1) QR-страница маршрута (#/route/<token>) — всегда MOBILE;
+ * 2) явный признак киоска в URL — PANEL;
+ * 3) мобильный userAgent — MOBILE;
+ * 4) иначе — PANEL.
+ */
+export function resolveTrackSource(): TrackableSource {
+  if (typeof window !== 'undefined' && /^#\/route\//.test(window.location.hash)) {
+    return 'MOBILE';
+  }
+  if (isKioskMode()) return 'PANEL';
+  return isMobileUserAgent() ? 'MOBILE' : 'PANEL';
+}
+
+/** Привязываем panelId только к событиям панели. */
+function panelIdFor(source: TrackableSource, panelId?: string | null): string | null {
+  return source === 'PANEL' && panelId ? panelId : null;
+}
+
 function buildEventBody(event: TrackEventInput): Record<string, unknown> {
   const deviceData = event.deviceData === undefined ? getDeviceData() : event.deviceData;
   return {
@@ -112,18 +167,21 @@ export function trackEvent(
   });
 }
 
-/** Панель: начало сессии на стойке. */
+/** Начало сессии посетителя (панель или мобильная карта). */
 export function trackPanelSessionStarted(panelId: string): void {
+  const source = resolveTrackSource();
+  const resolvedPanelId = panelIdFor(source, panelId);
   trackEvent({
     type: 'SESSION_STARTED',
-    source: 'PANEL',
+    source,
     sessionId: getSessionId(),
-    panelId,
+    ...(resolvedPanelId ? { panelId: resolvedPanelId } : {}),
   });
 }
 
-/** Панель: использование стойки (построен маршрут). */
+/** Панель: использование стойки (построен маршрут). Только для PANEL. */
 export function trackPanelUsed(panelId: string): void {
+  if (resolveTrackSource() !== 'PANEL') return;
   trackEvent({
     type: 'PANEL_USED',
     source: 'PANEL',
@@ -133,7 +191,7 @@ export function trackPanelUsed(panelId: string): void {
 }
 
 /** Завершение сессии при уходе со страницы. */
-export function trackSessionEnded(source: TrackableSource = 'PANEL'): void {
+export function trackSessionEnded(source: TrackableSource = resolveTrackSource()): void {
   trackEvent(
     {
       type: 'SESSION_ENDED',
@@ -144,8 +202,9 @@ export function trackSessionEnded(source: TrackableSource = 'PANEL'): void {
   );
 }
 
-/** Автоматический сброс сессии по бездействию на панели. */
+/** Автоматический сброс сессии по бездействию на панели. Только для PANEL. */
 export function trackSessionReset(panelId?: string | null): void {
+  if (resolveTrackSource() !== 'PANEL') return;
   trackEvent({
     type: 'SESSION_RESET',
     source: 'PANEL',
@@ -159,11 +218,13 @@ export function trackCategorySelected(
   categoryName?: string,
   panelId?: string | null,
 ): void {
+  const source = resolveTrackSource();
+  const resolvedPanelId = panelIdFor(source, panelId);
   trackEvent({
     type: 'CATEGORY_SELECTED',
-    source: 'PANEL',
+    source,
     sessionId: getSessionId(),
-    ...(panelId ? { panelId } : {}),
+    ...(resolvedPanelId ? { panelId: resolvedPanelId } : {}),
     categoryId,
     payload: { categoryName },
   });
@@ -174,11 +235,13 @@ export function trackStoreSelected(
   storeName?: string,
   panelId?: string | null,
 ): void {
+  const source = resolveTrackSource();
+  const resolvedPanelId = panelIdFor(source, panelId);
   trackEvent({
     type: 'STORE_SELECTED',
-    source: 'PANEL',
+    source,
     sessionId: getSessionId(),
-    ...(panelId ? { panelId } : {}),
+    ...(resolvedPanelId ? { panelId: resolvedPanelId } : {}),
     storeId,
     payload: { storeName },
   });
@@ -188,11 +251,13 @@ export function trackStoreCardViewed(
   storeId: string,
   panelId?: string | null,
 ): void {
+  const source = resolveTrackSource();
+  const resolvedPanelId = panelIdFor(source, panelId);
   trackEvent({
     type: 'STORE_CARD_VIEWED',
-    source: 'PANEL',
+    source,
     sessionId: getSessionId(),
-    ...(panelId ? { panelId } : {}),
+    ...(resolvedPanelId ? { panelId: resolvedPanelId } : {}),
     storeId,
   });
 }
@@ -202,11 +267,13 @@ export function trackSearchQuery(
   resultCount?: number,
   panelId?: string | null,
 ): void {
+  const source = resolveTrackSource();
+  const resolvedPanelId = panelIdFor(source, panelId);
   trackEvent({
     type: 'SEARCH_QUERY',
-    source: 'PANEL',
+    source,
     sessionId: getSessionId(),
-    ...(panelId ? { panelId } : {}),
+    ...(resolvedPanelId ? { panelId: resolvedPanelId } : {}),
     query,
     ...(resultCount !== undefined ? { payload: { resultCount } } : {}),
   });
@@ -217,11 +284,13 @@ export function trackPromotionViewed(
   storeId?: string | null,
   panelId?: string | null,
 ): void {
+  const source = resolveTrackSource();
+  const resolvedPanelId = panelIdFor(source, panelId);
   trackEvent({
     type: 'PROMOTION_VIEWED',
-    source: 'PANEL',
+    source,
     sessionId: getSessionId(),
-    ...(panelId ? { panelId } : {}),
+    ...(resolvedPanelId ? { panelId: resolvedPanelId } : {}),
     ...(storeId ? { storeId } : {}),
     promotionId,
   });
@@ -232,11 +301,13 @@ export function trackDataLoadError(
   message?: string,
   panelId?: string | null,
 ): void {
+  const source = resolveTrackSource();
+  const resolvedPanelId = panelIdFor(source, panelId);
   trackEvent({
     type: 'DATA_LOAD_ERROR',
-    source: 'PANEL',
+    source,
     sessionId: getSessionId(),
-    ...(panelId ? { panelId } : {}),
+    ...(resolvedPanelId ? { panelId: resolvedPanelId } : {}),
     payload: { scope, ...(message ? { message } : {}) },
   });
 }
@@ -249,17 +320,19 @@ export function trackMobileOpenedSource(): void {
   });
 }
 
-/** Панель/киоск: маршрут до магазина построен. */
+/** Маршрут до магазина построен (панель или мобильная карта). */
 export function trackRouteBuilt(
   panelId: string | null,
   storeId: string | null,
   payload?: Record<string, unknown>,
 ): void {
+  const source = resolveTrackSource();
+  const resolvedPanelId = panelIdFor(source, panelId);
   trackEvent({
     type: 'ROUTE_BUILT',
-    source: 'PANEL',
+    source,
     sessionId: getSessionId(),
-    ...(panelId ? { panelId } : {}),
+    ...(resolvedPanelId ? { panelId: resolvedPanelId } : {}),
     ...(storeId ? { storeId } : {}),
     ...(payload ? { payload } : {}),
   });
