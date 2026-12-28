@@ -31,7 +31,7 @@ export default function InfrastructureGlyph({
       strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       {type === 'STAIRS' ? (
         <>
-          <path d="M4 21h5v-5h5v-5h5V6h3" />
+          <path d="M4 21h4.5v-4.5H13V12h4.5V7.5H21" />
           <DirectionArrow direction={normalizedDirection} />
         </>
       ) : type === 'ESCALATOR' ? (
@@ -39,6 +39,18 @@ export default function InfrastructureGlyph({
           <path d="M3 20h4l10-13h4" />
           <path d="M8 20l9-12" />
           <DirectionArrow direction={normalizedDirection} />
+        </>
+      ) : type === 'ADMINISTRATOR' ? (
+        <>
+          <circle cx="9" cy="7" r="4" />
+          <path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2" />
+          <path d="m16 11 2 2 4-4" />
+        </>
+      ) : type === 'SECURITY' ? (
+        <>
+          <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+          <circle cx="12" cy="10.5" r="3.2" />
+          <path d="M6.8 18.4a5.5 5.5 0 0 1 10.4 0" />
         </>
       ) : (
         <>

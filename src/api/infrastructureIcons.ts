@@ -8,6 +8,8 @@ export const INFRASTRUCTURE_ICON_LABELS = {
   STAIRS: 'Лестница',
   ESCALATOR: 'Эскалатор',
   TOILET: 'Туалет',
+  ADMINISTRATOR: 'Администратор',
+  SECURITY: 'Охрана',
 } as const;
 
 export type InfrastructureIconType = keyof typeof INFRASTRUCTURE_ICON_LABELS;

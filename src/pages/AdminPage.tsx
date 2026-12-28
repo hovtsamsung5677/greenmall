@@ -125,7 +125,7 @@ const SECTION_INFO: Record<Tab, { title: string; description: string; icon: Admi
   stores: { title: 'Магазины', description: 'Карточки, расположение, медиа и часы работы.', icon: 'store' },
   tenants: { title: 'Арендаторы', description: 'Контакты и данные компаний торгового центра.', icon: 'users' },
   routes: { title: 'Маршруты', description: 'Точки, рёбра и переходы между этажами.', icon: 'route' },
-  icons: { title: 'Иконки на карте', description: 'Лифты, лестницы, эскалаторы и туалеты на плане этажей.', icon: 'pin' },
+  icons: { title: 'Иконки на карте', description: 'Лифты, лестницы, эскалаторы, туалеты, администратор и охрана на плане этажей.', icon: 'pin' },
   banners: { title: 'Баннеры', description: 'Рекламные изображения, форматы и расписание.', icon: 'image' },
   statistics: { title: 'Аналитика', description: 'Использование навигации и ключевые показатели.', icon: 'chart' },
   promotions: { title: 'Акции', description: 'Предложения магазинов, сроки и публикация.', icon: 'tag' },

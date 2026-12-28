@@ -48,6 +48,28 @@ describe('infrastructure floor markers', () => {
     expect(escalator().parentElement).toHaveAttribute('data-position', '200,10,30');
     expect(screen.queryByRole('button', { name: 'Лестница' })).not.toBeInTheDocument();
   });
+  it('raises the marker wrapper above neighbours while hovered or focused', () => {
+    render(<InfrastructureLayer floor={1} elevation={10} stores={[]} />);
+    const button = screen.getByRole('button', { name: 'Туалет' });
+    const wrapper = button.parentElement!;
+    fireEvent.mouseEnter(button);
+    expect(wrapper.style.zIndex).toBe('1000');
+    fireEvent.mouseLeave(button);
+    expect(wrapper.style.zIndex).toBe('');
+    fireEvent.focus(button);
+    expect(wrapper.style.zIndex).toBe('1000');
+    fireEvent.blur(button);
+    expect(wrapper.style.zIndex).toBe('');
+  });
+  it('renders administrator and security markers', () => {
+    iconsByFloor.set(1, [
+      { id: 'admin', type: 'ADMINISTRATOR', name: 'Администратор', direction: 'BOTH', storeId: null, x: 420, y: 300 },
+      { id: 'security', type: 'SECURITY', name: 'Охрана', direction: 'BOTH', storeId: null, x: 480, y: 300 },
+    ]);
+    render(<InfrastructureLayer floor={1} elevation={10} stores={[]} />);
+    expect(screen.getByRole('button', { name: 'Администратор' }).querySelector('svg')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Охрана' }).querySelector('svg')).toBeInTheDocument();
+  });
   it('does not open a store card from infrastructure markers', () => {
     iconsByFloor.set(1, [
       { id: 'toilet', type: 'TOILET', name: 'Туалет', direction: 'BOTH', storeId: 'toilet-store', x: 200, y: 300 },

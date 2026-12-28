@@ -1,5 +1,6 @@
 import { createProjectionCheck } from './mapPerformance';
-import { mapIconSize } from './mapIconSize';
+import { mapIconSize, mapIconWorldPixels } from './mapIconSize';
+import { placeInfrastructureLabels } from './infrastructureLabelLayout';
 import { useRef } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
@@ -10,10 +11,29 @@ import InfrastructureGlyph from './InfrastructureGlyph';
 import styles from '@styles/InfrastructureLayer.module.css';
 
 
+const DOT_MODE_MAX_PIXELS = 14;
+
 export function InfrastructureLayer({ floor, elevation }: { floor: number; elevation: number; stores?: ApiStore[]; selectedStoreId?: string; onStoreClick?: (store: ApiStore) => void }) {
   const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const labelSizes = useRef(new Map<string, { width: number; height: number; text: string; viewportWidth: number }>());
 
   const { data: points = [] } = useInfrastructureIcons(floor);
+
+  // Поднимаем обёртку маркера поверх соседних, чтобы подсказка не перекрывалась
+  // другими иконками (у каждой Html-обёртки свой stacking context и z-index).
+  const setMarkerRaised = (id: string, raised: boolean) => {
+    const wrapper = buttons.current.get(id)?.parentElement;
+    if (!wrapper) return;
+    if (raised) {
+      if (wrapper.dataset.baseZIndex === undefined) {
+        wrapper.dataset.baseZIndex = wrapper.style.zIndex;
+      }
+      wrapper.style.zIndex = '1000';
+    } else if (wrapper.dataset.baseZIndex !== undefined) {
+      wrapper.style.zIndex = wrapper.dataset.baseZIndex;
+      delete wrapper.dataset.baseZIndex;
+    }
+  };
 
   // Recheck after React updates, then skip stationary frames.
   const projectionChanged = createProjectionCheck();
@@ -24,6 +44,9 @@ export function InfrastructureLayer({ floor, elevation }: { floor: number; eleva
       return { x: (p.x + 1) * size.width / 2, y: (1 - p.y) * size.height / 2, z: p.z };
     };
     const iconSize = mapIconSize(project);
+    const dotMode = mapIconWorldPixels(project) < DOT_MODE_MAX_PIXELS;
+    const viewportWidth = Math.round(size.width);
+    const layoutItems = [];
     for (const point of points) {
       const button = buttons.current.get(point.id);
       if (!button) continue;
@@ -33,6 +56,35 @@ export function InfrastructureLayer({ floor, elevation }: { floor: number; eleva
       button.style.visibility = visible ? 'visible' : 'hidden';
       button.style.setProperty('--infra-icon-size', `${iconSize}px`);
       button.style.setProperty('--infra-border', `${borderPx}px`);
+      button.dataset.dot = dotMode ? 'true' : 'false';
+      if (!visible) continue;
+      const label = button.querySelector<HTMLElement>('[data-infra-label]');
+      if (!label) continue;
+      let measured = labelSizes.current.get(point.id);
+      if (!measured || measured.text !== point.name || measured.viewportWidth !== viewportWidth) {
+        measured = {
+          width: label.offsetWidth || Math.min(120, point.name.length * 6 + 12),
+          height: label.offsetHeight || 15,
+          text: point.name,
+          viewportWidth,
+        };
+        labelSizes.current.set(point.id, measured);
+      }
+      layoutItems.push({
+        id: point.id,
+        x: p.x,
+        y: p.y,
+        width: measured.width,
+        height: measured.height,
+      });
+    }
+    const placements = placeInfrastructureLabels(layoutItems, iconSize);
+    for (const item of layoutItems) {
+      const label = buttons.current.get(item.id)?.querySelector<HTMLElement>('[data-infra-label]');
+      if (!label) continue;
+      const offset = placements.get(item.id) ?? { dx: 0, dy: 0 };
+      label.style.setProperty('--infra-label-dx', `${offset.dx}px`);
+      label.style.setProperty('--infra-label-dy', `${offset.dy}px`);
     }
   });
 
@@ -45,10 +97,14 @@ export function InfrastructureLayer({ floor, elevation }: { floor: number; eleva
         className={styles.marker} type="button" aria-label={point.name} title={point.name}
         onPointerDown={event => event.stopPropagation()}
         onClick={event => event.stopPropagation()}
+        onMouseEnter={() => setMarkerRaised(point.id, true)}
+        onMouseLeave={() => setMarkerRaised(point.id, false)}
+        onFocus={() => setMarkerRaised(point.id, true)}
+        onBlur={() => setMarkerRaised(point.id, false)}
       >
         <InfrastructureGlyph type={point.type} direction={point.direction} />
         {number && <span className={styles.number} aria-hidden="true">{number}</span>}
-        <span className={styles.tooltip} aria-hidden="true">{point.name}</span>
+        <span className={styles.tooltip} data-infra-label aria-hidden="true">{point.name}</span>
       </button>
     </Html>
   );})}</>;

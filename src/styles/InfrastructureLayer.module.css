@@ -4,9 +4,9 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: var(--infra-icon-size, 28px);
-  height: var(--infra-icon-size, 28px);
-  padding: 4px;
+  width: var(--infra-icon-size, 24px);
+  height: var(--infra-icon-size, 24px);
+  padding: 3px;
   border: 0px solid #557135;
   border-radius: 5px;
   background: #fff;
@@ -14,6 +14,25 @@
   pointer-events: auto;
   cursor: pointer;
   transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.marker[data-dot='true'] {
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.marker[data-dot='true']::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #557135;
+  box-shadow: 0 0 0 1.5px #fff;
+}
+.marker[data-dot='true'] > svg,
+.marker[data-dot='true'] > img,
+.marker[data-dot='true'] > .number {
+  display: none;
 }
 .marker[aria-disabled='true'] { cursor: default; }
 .marker[aria-pressed='true'] { transform: scale(1.15); box-shadow: 0 0 0 2px #60802b, 0 0 0 5px #b9c65755; }
@@ -31,23 +50,32 @@
   font: 600 11px/18px system-ui, sans-serif;
 }
 .tooltip {
-  display: none;
+  display: block;
   position: absolute;
   top: calc(100% + 4px);
   left: 50%;
-  transform: translateX(-50%);
-  padding: 3px 6px;
-  border-radius: 4px;
+  transform: translate(
+    calc(-50% + var(--infra-label-dx, 0px)),
+    var(--infra-label-dy, 0px)
+  );
+  z-index: 1;
+  max-width: 120px;
+  overflow: hidden;
+  padding: 1px 5px;
+  border: 1px solid #dde5d6;
+  border-radius: 5px;
   white-space: nowrap;
+  text-overflow: ellipsis;
   background: #fffffff5;
-  color: #475569;
-  font: 500 11px/14px system-ui, sans-serif;
+  color: #3f4a3b;
+  font: 500 10px/13px system-ui, sans-serif;
+  box-shadow: 0 1px 3px rgba(30, 45, 20, 0.16);
+  pointer-events: none;
 }
-.marker:hover .tooltip, .marker:focus-visible .tooltip { display: block; }
 .marker:focus-visible { outline: 2px solid #557135; outline-offset: 2px; }
 
 @media (max-width: 425px) {
-  .tooltip { font-size: 10px; }
+  .tooltip { max-width: 92px; font-size: 9px; line-height: 12px; }
   .number { min-width: 16px; height: 16px; font-size: 10px; line-height: 16px; }
 }
 
