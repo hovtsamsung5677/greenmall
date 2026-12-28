@@ -1329,7 +1329,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       ) : tab === 'icons' ? (
         <AdminErrorBoundary>
           <Suspense fallback={<div className={styles.loading}>Загрузка редактора…</div>}>
-            <InfrastructureIconsTab floors={floors} />
+            <InfrastructureIconsTab floors={floors} stores={stores} />
           </Suspense>
         </AdminErrorBoundary>
       ) : tab === 'statistics' ? (

@@ -8,6 +8,8 @@ import UnsavedChangesModal from '@components/admin/UnsavedChangesModal';
 import DeleteConfirmModal from '@components/admin/DeleteConfirmModal';
 import FilterableSelect from '@components/admin/FilterableSelect';
 import StorePositionPicker from '@components/admin/StorePositionPicker';
+import { PlanIconMarker, PlanStoreMarker } from './PlanMarkers';
+import { useInfrastructureIcons } from '@api/infrastructureIcons';
 import { slugify, type FieldErrors } from '@utils/adminValidation';
 import styles from '@styles/AdminPage.module.css';
 
@@ -275,6 +277,33 @@ export default function StoresTab({
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE,
   );
+
+  const pickerFloor = floors.find((floor) => floor.id === storeForm.floorId);
+  const pickerIcons = useInfrastructureIcons(pickerFloor?.number ?? 0, {
+    enabled: pickerOpen && Boolean(pickerFloor),
+  });
+  const pickerReferenceMarkers = (() => {
+    if (!storeForm.floorId) return [];
+    const storesOnFloor = stores
+      .filter((store) => {
+        if (store.id === editingStoreId) return false;
+        const floorId = store.floorId ?? store.floor?.id ?? null;
+        return floorId === storeForm.floorId && store.mapX != null && store.mapY != null;
+      })
+      .map((store) => ({
+        id: `store-${store.id}`,
+        x: store.mapX as number,
+        y: store.mapY as number,
+        content: <PlanStoreMarker name={store.name} />,
+      }));
+    const iconsOnFloor = (pickerIcons.data ?? []).map((icon) => ({
+      id: `icon-${icon.id}`,
+      x: icon.x,
+      y: icon.y,
+      content: <PlanIconMarker type={icon.type} direction={icon.direction} name={icon.name} />,
+    }));
+    return [...storesOnFloor, ...iconsOnFloor];
+  })();
 
   const imageAssets = fileAssets.filter((asset) => asset.mimeType?.startsWith('image/'));
   const coverUrl = storeForm.coverAssetId
@@ -1115,6 +1144,7 @@ export default function StoresTab({
         floorNumber={floors.find((f) => f.id === storeForm.floorId)?.number}
         initialX={storeForm.mapX}
         initialY={storeForm.mapY}
+        referenceMarkers={pickerReferenceMarkers}
         onClose={() => setPickerOpen(false)}
         onPick={(x, y) => {
           setStoreForm((prev) => ({ ...prev, mapX: String(x), mapY: String(y) }));

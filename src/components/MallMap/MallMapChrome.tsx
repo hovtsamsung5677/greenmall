@@ -1,7 +1,7 @@
 import { floorLabel } from '@utils/floors';
 import { weekdaysTT, monthsTT, type Lang, tr, nextLang } from '@utils/lang';
 import type { HeaderBanner } from '@api/headerBanners';
-import { Globe, Search } from 'lucide-react';
+import { Globe, RotateCcw, Search } from 'lucide-react';
 import HeaderAdvertisement from './HeaderAdvertisement';
 import logoGreenMall from '@assets/icons/logo_greenmall.webp';
 import globeIcon from '@assets/icons/переводчик.svg';
@@ -142,6 +142,8 @@ export function ZoomControls({
   lang,
   onZoomIn,
   onZoomOut,
+  onResetView,
+  resetDisabled = false,
   onShare,
   shareLoading,
   hasRoute,
@@ -149,10 +151,13 @@ export function ZoomControls({
   lang: Language;
   onZoomIn: () => void;
   onZoomOut: () => void;
+  onResetView: () => void;
+  resetDisabled?: boolean;
   onShare: () => void;
   shareLoading: boolean;
   hasRoute: boolean;
 }) {
+  const resetLabel = tr(lang, 'Сбросить вид', 'Reset view', 'Күренешне яңарту');
   return (
     <div className={styles.zoomControls}>
       <button
@@ -169,6 +174,17 @@ export function ZoomControls({
             <path d="M11 2h2v3h-2zm0 5h2v5h-2zM2 11h3v2H2zm5 0h2v2H7zm8 0h3v3h-3zm5 0h2v2h-2zm-9 4h3v3h-3zm5 1h3v3h-3zm4-1h2v4h-2zm-9 5h3v2h-3zm5 1h6v1h-6z" />
           </svg>
         </span>
+      </button>
+      <button
+        type="button"
+        className={`${styles.zoomBtn} ${styles.resetViewBtn}`}
+        aria-label={resetLabel}
+        title={resetLabel}
+        onClick={onResetView}
+        disabled={resetDisabled}
+      >
+        <RotateCcw aria-hidden="true" />
+        <span className={styles.resetViewLabel}>{resetLabel}</span>
       </button>
       <button type="button" className={styles.zoomBtn} aria-label={tr(lang, 'Уменьшить', 'Zoom out', 'Кечерәйтү')} onClick={onZoomOut}>
         <svg viewBox="0 0 24 24" fill="none">

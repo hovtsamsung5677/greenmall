@@ -38,4 +38,16 @@ describe('placeInfrastructureLabels', () => {
     // Подпись "a" по умолчанию легла бы на иконку "b" снизу — её должны сдвинуть.
     expect(a.dy).not.toBe(0);
   });
+
+  it('gives the best position to the higher-priority label', () => {
+    const result = placeInfrastructureLabels(
+      [
+        { id: 'low', x: 100, y: 100, width: 60, height: 14, priority: 1 },
+        { id: 'high', x: 100, y: 100, width: 60, height: 14, priority: 10 },
+      ],
+      24,
+    );
+    expect(result.get('high')).toEqual({ dx: 0, dy: 0 });
+    expect(result.get('low')).not.toEqual({ dx: 0, dy: 0 });
+  });
 });

@@ -113,6 +113,7 @@ export default function StorePositionPicker({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <p className={styles.muted}>
           Кликните по полу этажа, чтобы поставить маркер. Координаты плана 900×600.
+          {referenceMarkers.length > 0 ? ' Уже добавленные объекты показаны на плане.' : ''}
         </p>
         <div style={{ height: 420, border: '1px solid var(--admin-line)', borderRadius: 10, overflow: 'hidden', background: '#eef2f7' }}>
           {modelUrl ? (

@@ -1,21 +1,60 @@
 import { createProjectionCheck } from './mapPerformance';
 import { isDotMode, mapIconSize, mapIconWorldPixels } from './mapIconSize';
-import { placeInfrastructureLabels } from './infrastructureLabelLayout';
-import { useRef } from 'react';
+import {
+  placeInfrastructureLabels,
+  type LabelLayoutItem,
+} from './infrastructureLabelLayout';
+import { useEffect, useRef, type MouseEvent } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { Vector3 } from 'three';
-import { useInfrastructureIcons } from '@api/infrastructureIcons';
+import {
+  INFRASTRUCTURE_ICON_LABELS,
+  useInfrastructureIcons,
+  type InfrastructureIcon,
+  type InfrastructureIconType,
+} from '@api/infrastructureIcons';
 import type { ApiStore } from '@api/types';
 import InfrastructureGlyph from './InfrastructureGlyph';
 import styles from '@styles/InfrastructureLayer.module.css';
 
+export const INFRASTRUCTURE_LABEL_PRIORITY: Record<InfrastructureIconType, number> = {
+  ELEVATOR: 100,
+  STAIRS: 90,
+  ESCALATOR: 85,
+  TOILET: 80,
+  SECURITY: 60,
+  ADMINISTRATOR: 60,
+};
+
+/** Короткая подпись для дальнего плана: номер лифта сохраняем, длинные пояснения убираем. */
+export function shortInfrastructureName({ type, name }: Pick<InfrastructureIcon, 'type' | 'name'>): string {
+  const trimmed = name.trim();
+  const withoutNotes = trimmed
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/\s*\[[^\]]*\]\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (withoutNotes && withoutNotes.length <= 14) return withoutNotes;
+  return INFRASTRUCTURE_ICON_LABELS[type] ?? trimmed;
+}
 
 export function InfrastructureLayer({ floor, elevation }: { floor: number; elevation: number; stores?: ApiStore[]; selectedStoreId?: string; onStoreClick?: (store: ApiStore) => void }) {
   const buttons = useRef(new Map<string, HTMLButtonElement>());
-  const labelSizes = useRef(new Map<string, { width: number; height: number; text: string; viewportWidth: number }>());
+  const labelSizes = useRef(new Map<string, {
+    width: number;
+    height: number;
+    text: string;
+    viewportWidth: number;
+    dotMode: boolean;
+  }>());
+  const activeMarker = useRef<string | null>(null);
 
   const { data: points = [] } = useInfrastructureIcons(floor);
+
+  useEffect(() => {
+    activeMarker.current = null;
+  }, [floor]);
 
   // Поднимаем обёртку маркера поверх соседних, чтобы подсказка не перекрывалась
   // другими иконками (у каждой Html-обёртки свой stacking context и z-index).
@@ -33,6 +72,25 @@ export function InfrastructureLayer({ floor, elevation }: { floor: number; eleva
     }
   };
 
+  const handleMarkerClick = (event: MouseEvent<HTMLButtonElement>, id: string) => {
+    event.stopPropagation();
+    const button = event.currentTarget;
+    const previous = activeMarker.current;
+    if (previous && previous !== id) {
+      const previousButton = buttons.current.get(previous);
+      if (previousButton) delete previousButton.dataset.active;
+      setMarkerRaised(previous, false);
+    }
+    if (activeMarker.current === id) {
+      delete button.dataset.active;
+      activeMarker.current = null;
+    } else {
+      button.dataset.active = 'true';
+      activeMarker.current = id;
+      setMarkerRaised(id, true);
+    }
+  };
+
   // Recheck after React updates, then skip stationary frames.
   const projectionChanged = createProjectionCheck();
   useFrame(({ camera, size }) => {
@@ -45,7 +103,7 @@ export function InfrastructureLayer({ floor, elevation }: { floor: number; eleva
     const rawIconSize = mapIconWorldPixels(project);
     const dotMode = isDotMode(rawIconSize, size.height, floor);
     const viewportWidth = Math.round(size.width);
-    const layoutItems = [];
+    const layoutItems: LabelLayoutItem[] = [];
     for (const point of points) {
       const button = buttons.current.get(point.id);
       if (!button) continue;
@@ -59,13 +117,20 @@ export function InfrastructureLayer({ floor, elevation }: { floor: number; eleva
       if (!visible) continue;
       const label = button.querySelector<HTMLElement>('[data-infra-label]');
       if (!label) continue;
+      const displayedName = dotMode ? shortInfrastructureName(point) : point.name;
       let measured = labelSizes.current.get(point.id);
-      if (!measured || measured.text !== point.name || measured.viewportWidth !== viewportWidth) {
+      if (
+        !measured ||
+        measured.text !== displayedName ||
+        measured.viewportWidth !== viewportWidth ||
+        measured.dotMode !== dotMode
+      ) {
         measured = {
-          width: label.offsetWidth || Math.min(120, point.name.length * 6 + 12),
+          width: label.offsetWidth || Math.min(120, displayedName.length * 6 + 12),
           height: label.offsetHeight || 15,
-          text: point.name,
+          text: displayedName,
           viewportWidth,
+          dotMode,
         };
         labelSizes.current.set(point.id, measured);
       }
@@ -75,15 +140,20 @@ export function InfrastructureLayer({ floor, elevation }: { floor: number; eleva
         y: p.y,
         width: measured.width,
         height: measured.height,
+        priority: INFRASTRUCTURE_LABEL_PRIORITY[point.type] ?? 0,
       });
     }
-    const placements = placeInfrastructureLabels(layoutItems, iconSize);
+    // На дальнем плане карта должна оставаться чистой: все подписи скрыты,
+    // а нужная появляется при наведении, фокусе или тапе по точке.
+    const placements = dotMode ? null : placeInfrastructureLabels(layoutItems, iconSize);
     for (const item of layoutItems) {
-      const label = buttons.current.get(item.id)?.querySelector<HTMLElement>('[data-infra-label]');
+      const button = buttons.current.get(item.id);
+      const label = button?.querySelector<HTMLElement>('[data-infra-label]');
+      const placement = placements?.get(item.id) ?? { dx: 0, dy: 0 };
+      if (button) button.dataset.label = dotMode ? 'false' : 'true';
       if (!label) continue;
-      const offset = placements.get(item.id) ?? { dx: 0, dy: 0 };
-      label.style.setProperty('--infra-label-dx', `${offset.dx}px`);
-      label.style.setProperty('--infra-label-dy', `${offset.dy}px`);
+      label.style.setProperty('--infra-label-dx', `${placement.dx}px`);
+      label.style.setProperty('--infra-label-dy', `${placement.dy}px`);
     }
   });
 
@@ -95,15 +165,18 @@ export function InfrastructureLayer({ floor, elevation }: { floor: number; eleva
         ref={element => { if (element) buttons.current.set(point.id, element); else buttons.current.delete(point.id); }}
         className={styles.marker} type="button" aria-label={point.name} title={point.name}
         onPointerDown={event => event.stopPropagation()}
-        onClick={event => event.stopPropagation()}
+        onClick={event => handleMarkerClick(event, point.id)}
         onMouseEnter={() => setMarkerRaised(point.id, true)}
-        onMouseLeave={() => setMarkerRaised(point.id, false)}
+        onMouseLeave={() => { if (activeMarker.current !== point.id) setMarkerRaised(point.id, false); }}
         onFocus={() => setMarkerRaised(point.id, true)}
-        onBlur={() => setMarkerRaised(point.id, false)}
+        onBlur={() => { if (activeMarker.current !== point.id) setMarkerRaised(point.id, false); }}
       >
         <InfrastructureGlyph type={point.type} direction={point.direction} />
         {number && <span className={styles.number} aria-hidden="true">{number}</span>}
-        <span className={styles.tooltip} data-infra-label aria-hidden="true">{point.name}</span>
+        <span className={styles.tooltip} data-infra-label aria-hidden="true">
+          <span className={styles.labelFull}>{point.name}</span>
+          <span className={styles.labelShort}>{shortInfrastructureName(point)}</span>
+        </span>
       </button>
     </Html>
   );})}</>;

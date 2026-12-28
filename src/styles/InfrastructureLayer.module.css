@@ -34,6 +34,10 @@
 .marker[data-dot='true'] > .number {
   display: none;
 }
+.marker[data-dot='true'][data-active='true']::before {
+  transform: scale(1.35);
+  box-shadow: 0 0 0 1.5px #fff, 0 0 0 3px #55713566;
+}
 .marker[aria-disabled='true'] { cursor: default; }
 .marker[aria-pressed='true'] { transform: scale(1.15); box-shadow: 0 0 0 2px #60802b, 0 0 0 5px #b9c65755; }
 .marker img, .marker svg { width: 100%; height: 100%; }
@@ -71,6 +75,17 @@
   font: 500 10px/13px system-ui, sans-serif;
   box-shadow: 0 1px 3px rgba(30, 45, 20, 0.16);
   pointer-events: none;
+}
+.labelShort { display: none; }
+.marker[data-dot='true'] .labelFull { display: none; }
+.marker[data-dot='true'] .labelShort { display: inline; }
+.marker[data-label='false'] .tooltip { visibility: hidden; }
+.marker[data-label='false']:focus-visible .tooltip,
+.marker[data-label='false'][data-active='true'] .tooltip {
+  visibility: visible;
+}
+@media (hover: hover) {
+  .marker[data-label='false']:hover .tooltip { visibility: visible; }
 }
 .marker:focus-visible { outline: 2px solid #557135; outline-offset: 2px; }
 

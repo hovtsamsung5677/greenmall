@@ -233,6 +233,86 @@ function StoreFocusCamera({
 }
 
 // Count map frames without starting a separate animation loop or invalidating the scene.
+function ResetCameraController({
+  request,
+  controlsRef,
+  activeFloor,
+  manualInput,
+  frozen,
+  onZoomChange,
+}: {
+  request: number;
+  controlsRef: React.RefObject<OrbitControlsImpl | null>;
+  activeFloor: number;
+  manualInput: React.RefObject<number>;
+  frozen: boolean;
+  onZoomChange?: (zoom: number) => void;
+}) {
+  const invalidate = useThree(state => state.invalidate);
+  const motion = useRef<{
+    elapsed: number;
+    fromPos: Vector3;
+    toPos: Vector3;
+    fromTarget: Vector3;
+    toTarget: Vector3;
+    input: number;
+  } | null>(null);
+  const processed = useRef(request);
+
+  useEffect(() => {
+    if (request === processed.current) return;
+    processed.current = request;
+    const controls = controlsRef.current;
+    if (!controls || frozen) return;
+    const baseHeight = activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
+    const fromPos = controls.object.position.clone();
+    const fromTarget = controls.target.clone();
+    const toPos = new Vector3(0, baseHeight * 2 / DEFAULT_MAP_ZOOM, 0.001);
+    const toTarget = new Vector3(0, 0, 0);
+    if (fromPos.distanceToSquared(toPos) < 0.01 && fromTarget.distanceToSquared(toTarget) < 0.01) {
+      onZoomChange?.(DEFAULT_MAP_ZOOM);
+      return;
+    }
+    motion.current = {
+      elapsed: 0,
+      fromPos,
+      toPos,
+      fromTarget,
+      toTarget,
+      input: manualInput.current,
+    };
+    invalidate();
+  }, [request, frozen, activeFloor, controlsRef, manualInput, invalidate, onZoomChange]);
+
+  useEffect(() => {
+    motion.current = null;
+  }, [activeFloor, frozen]);
+
+  useFrame((_, delta) => {
+    const animation = motion.current;
+    const controls = controlsRef.current;
+    if (!animation || !controls || frozen) return;
+    if (animation.input !== manualInput.current) {
+      motion.current = null;
+      return;
+    }
+    animation.elapsed = Math.min(0.55, animation.elapsed + Math.min(delta, 0.05));
+    const t = animation.elapsed / 0.55;
+    const eased = t * t * (3 - 2 * t);
+    controls.target.lerpVectors(animation.fromTarget, animation.toTarget, eased);
+    controls.object.position.lerpVectors(animation.fromPos, animation.toPos, eased);
+    controls.object.updateProjectionMatrix();
+    controls.update();
+    if (t < 1) invalidate();
+    else {
+      motion.current = null;
+      onZoomChange?.(DEFAULT_MAP_ZOOM);
+    }
+  });
+
+  return null;
+}
+
 function FrameMeter({ display }: { display: React.RefObject<HTMLSpanElement | null> }) {
   const frames = useRef(0);
   useFrame(() => { frames.current += 1; });
@@ -290,6 +370,7 @@ export function SceneCanvas({
   justOpened,
   zoom,
   onZoomChange,
+  resetViewRequest = 0,
   debug,
   onContextLost,
   textures,
@@ -329,6 +410,7 @@ export function SceneCanvas({
   justOpened?: boolean;
   zoom: number;
   onZoomChange?: (zoom: number) => void;
+  resetViewRequest?: number;
   debug?: boolean;
   onContextLost?: () => void;
   textures?: {
@@ -576,6 +658,14 @@ export function SceneCanvas({
         controlsRef={controlsRef}
         frozen={Boolean(transfer)}
         activeFloor={activeFloor}
+        onZoomChange={onZoomChange}
+      />
+      <ResetCameraController
+        request={resetViewRequest}
+        controlsRef={controlsRef}
+        activeFloor={activeFloor}
+        manualInput={manualInput}
+        frozen={Boolean(transfer)}
         onZoomChange={onZoomChange}
       />
     </Canvas>

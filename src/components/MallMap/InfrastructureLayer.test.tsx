@@ -1,17 +1,27 @@
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PerspectiveCamera } from 'three';
 import type { ReactNode } from 'react';
 import type { ApiStore } from '@api/types';
-import { InfrastructureLayer } from './InfrastructureLayer';
+import { InfrastructureLayer, shortInfrastructureName } from './InfrastructureLayer';
 import type { InfrastructureIcon } from '@api/infrastructureIcons';
 
-const { iconsByFloor } = vi.hoisted(() => ({ iconsByFloor: new Map<number, InfrastructureIcon[]>() }));
-vi.mock('@api/infrastructureIcons', () => ({
-  useInfrastructureIcons: (floor: number) => ({ data: iconsByFloor.get(floor) }),
+type FrameCallback = (state: { camera: PerspectiveCamera; size: { width: number; height: number } }) => void;
+const { iconsByFloor, frameCallbacks } = vi.hoisted(() => ({
+  iconsByFloor: new Map<number, InfrastructureIcon[]>(),
+  frameCallbacks: [] as FrameCallback[],
 }));
+vi.mock('@api/infrastructureIcons', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@api/infrastructureIcons')>();
+  return {
+    ...actual,
+    useInfrastructureIcons: (floor: number) => ({ data: iconsByFloor.get(floor) }),
+  };
+});
 
 beforeEach(() => {
   iconsByFloor.clear();
+  frameCallbacks.length = 0;
   iconsByFloor.set(1, [
     { id: 'toilet', type: 'TOILET', name: 'Туалет', direction: 'BOTH', storeId: null, x: 200, y: 300 },
     { id: 'lift', type: 'ELEVATOR', name: 'Лифт 1', direction: 'BOTH', storeId: 'lift-store', x: 300, y: 400 },
@@ -23,7 +33,11 @@ beforeEach(() => {
 });
 
 vi.mock('@react-three/drei', () => ({ Html: ({ children, position }: { children: ReactNode; position: number[] }) => <div data-position={position.join(',')}>{children}</div> }));
-vi.mock('@react-three/fiber', () => ({ useFrame: () => undefined }));
+vi.mock('@react-three/fiber', () => ({
+  useFrame: (callback: FrameCallback) => {
+    frameCallbacks.push(callback);
+  },
+}));
 afterEach(cleanup);
 
 describe('infrastructure floor markers', () => {
@@ -69,6 +83,38 @@ describe('infrastructure floor markers', () => {
     render(<InfrastructureLayer floor={1} elevation={10} stores={[]} />);
     expect(screen.getByRole('button', { name: 'Администратор' }).querySelector('svg')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Охрана' }).querySelector('svg')).toBeInTheDocument();
+  });
+  it('builds compact labels for far zoom', () => {
+    expect(shortInfrastructureName({ type: 'TOILET', name: 'Туалет (центральный)' })).toBe('Туалет');
+    expect(shortInfrastructureName({ type: 'ELEVATOR', name: 'Лифт 2' })).toBe('Лифт 2');
+    expect(shortInfrastructureName({ type: 'ELEVATOR', name: 'Лифт 2 (грузовой)' })).toBe('Лифт 2');
+    expect(shortInfrastructureName({ type: 'STAIRS', name: 'Очень длинное название лестницы' })).toBe('Лестница');
+  });
+  it('turns markers into dots and hides labels on far zoom', () => {
+    const camera = new PerspectiveCamera(50, 1.5, 1, 200000);
+    camera.position.set(0, 1500, 0.001);
+    camera.lookAt(0, 0, 0);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    render(<InfrastructureLayer floor={1} elevation={10} stores={[]} />);
+    frameCallbacks[frameCallbacks.length - 1]({ camera, size: { width: 1200, height: 800 } });
+    for (const name of ['Туалет', 'Лифт 1']) {
+      const button = screen.getByRole('button', { name });
+      expect(button.dataset.dot).toBe('true');
+      expect(button.dataset.label).toBe('false');
+    }
+  });
+  it('pins a label on click until clicked again', () => {
+    render(<InfrastructureLayer floor={1} elevation={10} stores={[]} />);
+    const button = screen.getByRole('button', { name: 'Туалет' });
+    const wrapper = button.parentElement!;
+    fireEvent.click(button);
+    expect(button.dataset.active).toBe('true');
+    expect(wrapper.style.zIndex).toBe('1000');
+    fireEvent.click(button);
+    expect(button.dataset.active).toBeUndefined();
+    fireEvent.mouseLeave(button);
+    expect(wrapper.style.zIndex).toBe('');
   });
   it('does not open a store card from infrastructure markers', () => {
     iconsByFloor.set(1, [

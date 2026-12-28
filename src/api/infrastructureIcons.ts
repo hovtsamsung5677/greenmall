@@ -30,11 +30,15 @@ export function infrastructureIconsKey(floor: number) {
   return ['infrastructure-icons', floor] as const;
 }
 
-export function useInfrastructureIcons(floor: number) {
+export function useInfrastructureIcons(
+  floor: number,
+  options?: { enabled?: boolean },
+) {
   return useQuery({
     queryKey: infrastructureIconsKey(floor),
     queryFn: ({ signal }) =>
       publicApiGet<InfrastructureIcon[]>(`/public/floors/${floor}/infrastructure-icons`, signal),
+    enabled: (options?.enabled ?? true) && floor > 0,
     staleTime: 30_000,
     refetchInterval: MAP_REFETCH_INTERVAL,
   });

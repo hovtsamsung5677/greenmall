@@ -99,9 +99,9 @@ export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, select
       // with the next marker even when browser font metrics differ.
       const textHeight = 32;
       const textBox = { x: p.x, y: p.y + footprint / 2 + 5 + textHeight / 2, width: textWidth, height: textHeight };
-      const showText = visible && (selected || iconSize >= 14 &&
+      const showText = visible && (selected || (!dotMode && iconSize >= 14 &&
         !visibleIcons.some(box => boxesOverlap(box, textBox)) &&
-        !accepted.some(box => boxesOverlap(box, textBox)));
+        !accepted.some(box => boxesOverlap(box, textBox))));
       button.style.visibility = visible ? 'visible' : 'hidden';
       button.style.setProperty('--store-icon-size', `${iconSize}px`);
       button.style.setProperty('--store-label-width', `${textWidth}px`);

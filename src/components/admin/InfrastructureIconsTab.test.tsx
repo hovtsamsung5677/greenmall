@@ -22,9 +22,12 @@ vi.mock('@api/infrastructureIcons', () => ({
   saveInfrastructureIcon: vi.fn(),
   deleteInfrastructureIcon: vi.fn(),
 }));
+const pickerProps = vi.hoisted(() => ({ current: null as any }));
 vi.mock('./StorePositionPicker', () => ({
-  default: function StorePositionPicker({ open, onClose, onPick }: any) {
+  default: function StorePositionPicker(props: any) {
+    const { open, onClose, onPick } = props;
     if (!open) return null;
+    pickerProps.current = props;
     return (
       <div data-testid="position-picker">
         <button type="button" onClick={onClose}>Закрыть</button>
@@ -38,10 +41,10 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false } },
 });
 
-function renderTab() {
+function renderTab(stores?: any[]) {
   return render(
     <QueryClientProvider client={queryClient}>
-      <InfrastructureIconsTab floors={floors} />
+      <InfrastructureIconsTab floors={floors} stores={stores} />
     </QueryClientProvider>,
   );
 }
@@ -50,6 +53,7 @@ afterEach(cleanup);
 
 describe('InfrastructureIconsTab', () => {
   beforeEach(() => {
+    pickerProps.current = null;
     iconsByFloor.clear();
     iconsByFloor.set(1, [
       { id: 'i1', type: 'ELEVATOR', name: 'Лифт', storeId: null, x: 100, y: 200 },
@@ -106,5 +110,23 @@ describe('InfrastructureIconsTab', () => {
     expect(screen.getByText('Редактирование иконки')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
     expect(vi.mocked(saveInfrastructureIcon)).toHaveBeenCalled();
+  });
+
+  it('shows other icons and stores as context when picking a position', () => {
+    const stores = [
+      { id: 's1', name: 'Магазин 1', floorId: 'f1', floor: null, mapX: 50, mapY: 60 },
+      { id: 's2', name: 'Магазин 2', floorId: 'f2', floor: null, mapX: 70, mapY: 80 },
+      { id: 's3', name: 'Без позиции', floorId: 'f1', floor: null, mapX: null, mapY: null },
+    ];
+    renderTab(stores);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Изменить' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Переместить на плане' }));
+
+    const ids = pickerProps.current.referenceMarkers.map((marker: any) => marker.id);
+    expect(ids).toContain('icon-i2');
+    expect(ids).not.toContain('icon-i1');
+    expect(ids).toContain('store-s1');
+    expect(ids).not.toContain('store-s2');
+    expect(ids).not.toContain('store-s3');
   });
 });

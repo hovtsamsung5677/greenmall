@@ -73,6 +73,9 @@ const FLOOR_GAP_RATIO = 0.7;
 // Общая длительность перехода между этажами (с). Используется и для
 // анимации камеры сверху→сбоке→сверху, и для таймаута страховки.
 const TRANSFER_DURATION = 5.0;
+// Простой переход по кнопкам этажей короче маршрутного: без анимации линии
+// маршрута, но с тем же профилем движения камеры и этажей.
+const MANUAL_TRANSFER_DURATION = 4.0;
 
 const winterFlakes = [
   [0,46,5], [7,78,2.6], [9,63,5], [13,4,4], [15,38,5.5], [15,76,4],
@@ -128,6 +131,7 @@ export default function MallMap({
   }, []);
   const [activeFloor, setActiveFloor] = useState<number>(() => getFloorFromUrl() ?? 1);
   const [zoom, setZoom] = useState<number>(DEFAULT_MAP_ZOOM);
+  const [resetViewRequest, setResetViewRequest] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [mobileRouteBuilderOpen, setMobileRouteBuilderOpen] = useState(false);
   const [storeCardRequest, setStoreCardRequest] = useState<{ store: ApiStore } | null>(null);
@@ -241,6 +245,9 @@ export default function MallMap({
 
   // Этаж, на который идёт посетитель прямо сейчас. null — перехода нет.
   const [transferTarget, setTransferTarget] = useState<number | null>(null);
+  // Этаж, выбранный кнопкой этажа: переход без маршрута и без шахты лифта.
+  const [manualTransferTarget, setManualTransferTarget] = useState<number | null>(null);
+  const transitionTarget = transferTarget ?? manualTransferTarget;
 
   // ---------- загрузка данных ----------
 
@@ -279,9 +286,10 @@ export default function MallMap({
   // Этаж, на который маршрут уйдёт дальше с текущего. По нему модель
   // следующего этажа начинает грузиться заранее — задолго до того, как
   // посетитель дойдёт до лифта, иначе в момент перехода был бы кадр-заглушка.
-  const nextFloorNumber = useMemo(() => {
+  const routeNextFloorNumber = useMemo(() => {
     return getNextRouteFloor(activeRoute, routeSegmentIndex);
   }, [activeRoute, routeSegmentIndex]);
+  const nextFloorNumber = transitionTarget ?? routeNextFloorNumber;
 
   const nextFloorId = useMemo(
     () => floors.find((f) => f.number === nextFloorNumber)?.id ?? null,
@@ -305,11 +313,12 @@ export default function MallMap({
   // Геометрия перехода: вертикальная шахта от конца линии текущего этажа
   // к началу линии следующего.
   const transferPlan = useMemo(() => {
-    if (transferTarget == null) return null;
-    const direction = transferTarget > activeFloor ? 'up' : 'down';
+    if (transitionTarget == null) return null;
+    const direction = transitionTarget > activeFloor ? 'up' : 'down';
+    const isRouteTransfer = transferTarget != null;
 
     const fromFloorData = floors.find((f) => f.number === activeFloor);
-    const toFloorData = floors.find((f) => f.number === transferTarget);
+    const toFloorData = floors.find((f) => f.number === transitionTarget);
     if (!fromFloorData || !toFloorData) return null;
 
     const fromMetrics: PlanMetrics = {
@@ -332,19 +341,22 @@ export default function MallMap({
     // Шахта (вертикальная линия лифта) опциональна: если точек сегментов нет,
     // всё равно проигрываем сам переход камеры/этажей.
     let shaft: UpwardShaft | null = null;
-    const fromSegment = getRouteSegment(activeRoute, routeSegmentIndex);
-    const toSegment = getRouteSegment(activeRoute, routeSegmentIndex + 1);
-    const fromPoint = fromSegment?.points[fromSegment.points.length - 1];
-    const toPoint = toSegment?.points[0];
-    if (fromPoint && toPoint) {
-      shaft = {
-        fromPoint: makePlanToScene(fromMetrics)(fromPoint),
-        toPoint: makePlanToScene(toMetrics)(toPoint),
-        gap,
-        direction,
-        duration: TRANSFER_DURATION * 0.6,
-        delay: TRANSFER_DURATION * 0.2,
-      };
+    const duration = isRouteTransfer ? TRANSFER_DURATION : MANUAL_TRANSFER_DURATION;
+    if (isRouteTransfer) {
+      const fromSegment = getRouteSegment(activeRoute, routeSegmentIndex);
+      const toSegment = getRouteSegment(activeRoute, routeSegmentIndex + 1);
+      const fromPoint = fromSegment?.points[fromSegment.points.length - 1];
+      const toPoint = toSegment?.points[0];
+      if (fromPoint && toPoint) {
+        shaft = {
+          fromPoint: makePlanToScene(fromMetrics)(fromPoint),
+          toPoint: makePlanToScene(toMetrics)(toPoint),
+          gap,
+          direction,
+          duration: duration * 0.6,
+          delay: duration * 0.2,
+        };
+      }
     }
 
     const frameMetrics: PlanMetrics = {
@@ -352,8 +364,8 @@ export default function MallMap({
       height: Math.max(fromMetrics.height, toMetrics.height),
     };
 
-    return { gap, nextMetrics: toMetrics, frameMetrics, shaft, direction };
-  }, [transferTarget, activeFloor, floors, activeRoute, routeSegmentIndex]);
+    return { gap, nextMetrics: toMetrics, frameMetrics, shaft, direction, duration };
+  }, [transitionTarget, transferTarget, activeFloor, floors, activeRoute, routeSegmentIndex]);
 
   // Переход стартует только когда следующая модель уже в памяти — иначе во
   // время движения этажей в кадре мигала бы пустота.
@@ -361,12 +373,12 @@ export default function MallMap({
     if (!transferPlan || !nextGltf) return null;
     return {
       gap: transferPlan.gap,
-      duration: TRANSFER_DURATION,
+      duration: transferPlan.duration,
       direction: transferPlan.direction as 'up' | 'down',
       onComplete: handleTransferComplete,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [transferPlan, nextGltf, transferTarget]);
+  }, [transferPlan, nextGltf, transitionTarget]);
 
   function handleRouteSegmentComplete(segmentIndex: number) {
     completedRouteSegmentsRef.current.add(segmentIndex);
@@ -387,26 +399,31 @@ export default function MallMap({
   }
 
   function handleTransferComplete() {
-    const target = transferTarget;
+    const routeTarget = transferTarget;
+    const manualTarget = manualTransferTarget;
     setTransferTarget(null);
-    if (target != null) {
-      setActiveFloor(target);
+    setManualTransferTarget(null);
+    const target = routeTarget ?? manualTarget;
+    if (target == null) return;
+    setActiveFloor(target);
+    if (routeTarget != null) {
       setRouteSegmentIndex((index) => index + 1);
     }
   }
 
   function handleFloorChange(floor: number) {
-    if (floor === activeFloor) return;
+    if (floor === activeFloor || transfer) return;
     setStoreCardRequest(null);
     setFiltersOpen(false);
     setSearchResetToken((token) => token + 1);
     setTransferTarget(null);
-    setActiveFloor(floor);
+    setManualTransferTarget(floor);
   }
 
   function startRoute(route: ApiRouteToStoreResponse) {
     completedRouteSegmentsRef.current.clear();
     setTransferTarget(null);
+    setManualTransferTarget(null);
     setRouteSegmentIndex(0);
     setEvacuationRoute(null);
     setEvacuationVisible(false);
@@ -472,7 +489,7 @@ export default function MallMap({
   // без анимации, чтобы посетитель не остался намертво на текущем. Пока модель
   // грузится — ждём дольше, чтобы переход всё-таки проигрался.
   useEffect(() => {
-    if (transferTarget == null || transfer) return;
+    if (transitionTarget == null || transfer) return;
 
     const noModelUrl = nextModelUrl == null;
     const loadFailed = Boolean(nextGltfError);
@@ -480,15 +497,28 @@ export default function MallMap({
     const timeoutMs = canWaitForLoad ? 30000 : 1500;
 
     const timer = setTimeout(() => {
-      const target = transferTarget;
+      const routeTarget = transferTarget;
+      const manualTarget = manualTransferTarget;
       setTransferTarget(null);
+      setManualTransferTarget(null);
+      const target = routeTarget ?? manualTarget;
       if (target != null) {
         setActiveFloor(target);
-        setRouteSegmentIndex((index) => index + 1);
+        if (routeTarget != null) {
+          setRouteSegmentIndex((index) => index + 1);
+        }
       }
     }, timeoutMs);
     return () => clearTimeout(timer);
-  }, [transferTarget, transfer, nextModelUrl, nextGltfError, nextGltfLoading]);
+  }, [
+    transitionTarget,
+    transferTarget,
+    manualTransferTarget,
+    transfer,
+    nextModelUrl,
+    nextGltfError,
+    nextGltfLoading,
+  ]);
 
   // ---------- построение маршрута ----------
 
@@ -514,6 +544,7 @@ export default function MallMap({
     setEvacuationVisible(false);
     setEvacuationError(null);
     setTransferTarget(null);
+    setManualTransferTarget(null);
     setRouteSegmentIndex(0);
     setActiveFloor(firstFloor.number);
     try {
@@ -640,9 +671,16 @@ export default function MallMap({
 
   // ---------- зум ----------
 
+  const handleResetView = () => {
+    if (transitionTarget != null) return;
+    // Отменяем активные анимации фокуса/маршрута, чтобы они не спорили с возвратом вида.
+    manualInput.current += 1;
+    setResetViewRequest((request) => request + 1);
+  };
+
   const handleZoom = (delta: number) => {
     const controls = controlsRef.current;
-    if (!controls || transferTarget != null) return;
+    if (!controls || transitionTarget != null) return;
 
     const baseHeight = activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
     const offset = controls.object.position.clone().sub(controls.target);
@@ -717,11 +755,11 @@ export default function MallMap({
     };
   }, [floors, activeFloor]);
 
-  const arrivalFloor = transferTarget ?? activeFloor;
+  const arrivalFloor = transitionTarget ?? activeFloor;
   const arrivalMetrics = transferPlan?.nextMetrics ?? planMetrics;
-  const arrivalPoint = getRouteSegment(
-    activeRoute, routeSegmentIndex + (transferTarget != null ? 1 : 0),
-  )?.points[0];
+  const arrivalPoint = transferTarget != null
+    ? getRouteSegment(activeRoute, routeSegmentIndex + 1)?.points[0]
+    : undefined;
   const [arrivalX, , arrivalZ] = arrivalPoint && arrivalMetrics
     ? makePlanToScene(arrivalMetrics)(arrivalPoint)
     : [0, 0, 0];
@@ -795,10 +833,10 @@ export default function MallMap({
           route={activeRoute}
           routeSegmentIndex={routeSegmentIndex}
           activeFloor={activeFloor}
-          nextFloorNumber={transferTarget}
+          nextFloorNumber={transitionTarget}
           transfer={transfer}
           shaft={null}
-          routeAnimationPaused={transferTarget != null || isSceneLoading}
+          routeAnimationPaused={transitionTarget != null || isSceneLoading}
           routeSegmentCompleted={completedRouteSegmentsRef.current.has(routeSegmentIndex)}
           onRouteSegmentComplete={handleRouteSegmentComplete}
           routeAnimationStyle={holidayTheme ? routeAnimationStyle : 'classic'}
@@ -819,6 +857,7 @@ export default function MallMap({
           justOpened={justOpened}
           zoom={zoom}
           onZoomChange={setZoom}
+          resetViewRequest={resetViewRequest}
           debug={DEBUG_3D}
           onContextLost={() => {
             setCanvasKey((k) => k + 1);
@@ -919,7 +958,7 @@ export default function MallMap({
                     type="button"
                     className={styles.routeStatusBtn}
                     onClick={() => void handleStartEvacuation()}
-                    disabled={evacuationLoading || transferTarget != null}
+                    disabled={evacuationLoading || transitionTarget != null}
                   >
                     {evacuationLoading ? '…' : tr(lang, 'Эвакуация', 'Evacuation', 'Эвакуация')}
                   </button>
@@ -950,16 +989,18 @@ export default function MallMap({
             </div>
           ) : null}
 
-          {transferTarget != null ? (
+          {transitionTarget != null ? (
             <div className={styles.transferOverlay}>
               <span className={styles.transferOverlayTitle}>
-                {floorTransferTitle(activeFloor, transferTarget, lang)}
+                {floorTransferTitle(activeFloor, transitionTarget, lang)}
               </span>
               <span className={styles.transferOverlayHint}>
                 {(() => {
-                  const type = activeRoute?.floorChanges?.find(
-                    (c) => c.fromFloor === activeFloor && c.toFloor === transferTarget,
-                  )?.type;
+                  const type = transferTarget != null
+                    ? activeRoute?.floorChanges?.find(
+                      (c) => c.fromFloor === activeFloor && c.toFloor === transitionTarget,
+                    )?.type
+                    : null;
                   const labels = type ? TRANSFER_TYPE_LABELS[type] : null;
                   return labels
                     ? labels[lang]
@@ -983,6 +1024,8 @@ export default function MallMap({
           lang={lang}
           onZoomIn={() => handleZoom(0.2)}
           onZoomOut={() => handleZoom(-0.2)}
+          onResetView={handleResetView}
+          resetDisabled={transitionTarget != null}
           onShare={() => void handleShareRoute()}
           shareLoading={shareLoading}
           hasRoute={!!activeRoute}

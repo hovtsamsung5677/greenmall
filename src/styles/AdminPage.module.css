@@ -2535,3 +2535,41 @@ select.input:focus {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Контекстные маркеры на плане в окне выбора позиции */
+
+.planIconMarker {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 4px;
+  border-radius: 50%;
+  border: 1.5px solid #8a9a6b;
+  background: rgba(255, 255, 255, 0.94);
+  color: #3d4a2a;
+  box-shadow: 0 1px 4px rgba(31, 39, 15, 0.2);
+}
+
+.planIconMarker > svg,
+.planIconMarker > img {
+  width: 16px;
+  height: 16px;
+}
+
+.planStoreMarker {
+  display: inline-block;
+  max-width: 96px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid #c2c353;
+  background: rgba(255, 255, 255, 0.94);
+  color: #3d4a2a;
+  font: 600 10px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 1px 4px rgba(31, 39, 15, 0.16);
+}

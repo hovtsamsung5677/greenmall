@@ -10,9 +10,10 @@ import {
   type InfrastructureIcon,
   type InfrastructureIconType,
 } from '@api/infrastructureIcons';
-import type { ApiFloor } from '@api/types';
+import type { ApiFloor, ApiStore } from '@api/types';
 import InfrastructureGlyph from '@components/MallMap/InfrastructureGlyph';
 import type { ApiRouteDirection } from '@api/types';
+import { PlanIconMarker, PlanStoreMarker } from './PlanMarkers';
 import {
   isDirectionalNodeType,
   normalizeDirection,
@@ -33,6 +34,8 @@ function IconForm({
   open,
   floor,
   editing,
+  referenceIcons,
+  stores,
   onClose,
   onSave,
   error,
@@ -41,6 +44,8 @@ function IconForm({
   open: boolean;
   floor: ApiFloor;
   editing: InfrastructureIcon | null;
+  referenceIcons: InfrastructureIcon[];
+  stores: ApiStore[];
   onClose: () => void;
   onSave: (values: { name: string; type: InfrastructureIconType; direction: ApiRouteDirection; storeId: string | null; x: number; y: number }) => void;
   error?: string;
@@ -242,7 +247,27 @@ function IconForm({
             initialY={draft?.position?.y.toString() ?? ''}
             title="Позиция иконки на карте"
             marker={<span className={`${iconStyles.glyph} ${iconStyles.picked}`}><InfrastructureGlyph type={draft?.type ?? initialType} direction={draft ? normalizeDirection(draft.direction) : undefined} /></span>}
-            referenceMarkers={[]}
+            referenceMarkers={[
+              ...referenceIcons
+                .filter((icon) => icon.id !== editing?.id)
+                .map((icon) => ({
+                  id: `icon-${icon.id}`,
+                  x: icon.x,
+                  y: icon.y,
+                  content: <PlanIconMarker type={icon.type} direction={icon.direction} name={icon.name} />,
+                })),
+              ...stores
+                .filter((store) => {
+                  const floorId = store.floorId ?? store.floor?.id ?? null;
+                  return floorId === floor.id && store.mapX != null && store.mapY != null;
+                })
+                .map((store) => ({
+                  id: `store-${store.id}`,
+                  x: store.mapX as number,
+                  y: store.mapY as number,
+                  content: <PlanStoreMarker name={store.name} />,
+                })),
+            ]}
             onClose={() => setPickerOpen(false)}
             onPick={(x, y) => {
               onClearError?.();
@@ -262,7 +287,13 @@ function IconForm({
   );
 }
 
-export default function InfrastructureIconsTab({ floors }: { floors: ApiFloor[] }) {
+export default function InfrastructureIconsTab({
+  floors,
+  stores = [],
+}: {
+  floors: ApiFloor[];
+  stores?: ApiStore[];
+}) {
   const [floorId, setFloorId] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<InfrastructureIcon | null>(null);
@@ -403,6 +434,8 @@ export default function InfrastructureIconsTab({ floors }: { floors: ApiFloor[] 
         open={modalOpen}
         floor={floor}
         editing={editing}
+        referenceIcons={allIcons}
+        stores={stores}
         onClose={() => {
           setModalOpen(false);
           setEditing(null);

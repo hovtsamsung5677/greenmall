@@ -4,6 +4,8 @@ export interface LabelLayoutItem {
   y: number;
   width: number;
   height: number;
+  /** Чем больше значение, тем важнее подпись при нехватке места. */
+  priority?: number;
 }
 
 export interface LabelOffset {
@@ -39,13 +41,19 @@ function overlapArea(a: Rect, b: Rect) {
 /**
  * Подбирает смещение подписи относительно её обычной позиции под иконкой,
  * чтобы плашки не перекрывали соседние иконки и уже размещённые подписи.
+ * Приоритетные подписи занимают лучшие места первыми.
  */
 export function placeInfrastructureLabels(
   items: LabelLayoutItem[],
   iconSize: number,
 ): Map<string, LabelOffset> {
   const result = new Map<string, LabelOffset>();
-  const iconRects: Rect[] = items.map((item) => ({
+  const ordered = items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) =>
+      (b.item.priority ?? 0) - (a.item.priority ?? 0) || a.index - b.index)
+    .map(({ item }) => item);
+  const iconRects: Rect[] = ordered.map((item) => ({
     left: item.x - iconSize / 2,
     top: item.y - iconSize / 2,
     right: item.x + iconSize / 2,
@@ -53,7 +61,7 @@ export function placeInfrastructureLabels(
   }));
   const placedLabelRects: Rect[] = [];
 
-  for (const item of items) {
+  for (const item of ordered) {
     const halfW = item.width / 2;
     const halfH = item.height / 2;
     const defaultY = iconSize / 2 + LABEL_GAP + halfH;

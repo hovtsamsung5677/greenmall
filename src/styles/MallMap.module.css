@@ -447,6 +447,24 @@
   height: calc(18px * var(--ctrl));
 }
 
+.zoomBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.zoomBtn.resetViewBtn {
+  width: auto;
+  gap: calc(6px * var(--ctrl));
+  padding: 0 calc(12px * var(--ctrl));
+  border-radius: 999px;
+  white-space: nowrap;
+  font: 700 calc(14px * var(--ctrl)) / 1 system-ui, sans-serif;
+}
+
+.resetViewBtn svg {
+  flex-shrink: 0;
+}
+
 .qrBtn {
   width: auto;
   height: calc(40px * var(--ctrl));
@@ -1900,6 +1918,15 @@
     width: 44px;
     height: 44px;
     padding: 0;
+  }
+
+  .zoomBtn.resetViewBtn {
+    width: 44px;
+    border-radius: 50%;
+  }
+
+  .resetViewLabel {
+    display: none;
   }
 
   .mobileLangButton {
