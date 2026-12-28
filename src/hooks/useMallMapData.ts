@@ -5,15 +5,16 @@ import { fetchActiveHeaderBanner } from '@api/headerBanners';
 import { fetchFloorGraph as fetchFloorGraphData, findPanelNodeId } from '@api/floorGraph';
 import { fetchPanelByRouteNode } from '@api/panels';
 import { MAP_REFETCH_INTERVAL, queryKeys } from '@api/queryKeys';
-import type {
-  ApiFloor,
-  ApiRouteEdge,
-  ApiRouteNode,
-  ApiSceneStore,
-  ApiStore,
-} from '@api/types';
+import type { ApiFloor, ApiRouteEdge, ApiRouteNode, ApiSceneStore, ApiStore } from '@api/types';
 
 export { findPanelNodeId } from '@api/floorGraph';
+
+/** После 404 по панели не долбим API каждые 5 секунд, но всё ещё подхватим её появление. */
+export const PANEL_MISSING_REFETCH_INTERVAL = 60_000;
+
+export function getPanelRefetchInterval(status: 'error' | 'pending' | 'success'): number {
+  return status === 'error' ? PANEL_MISSING_REFETCH_INTERVAL : MAP_REFETCH_INTERVAL;
+}
 
 const EMPTY_ROUTE_NODES: ApiRouteNode[] = [];
 const EMPTY_ROUTE_EDGES: ApiRouteEdge[] = [];
@@ -50,7 +51,7 @@ export function useMallMapData(
     enabled: !!panelNodeId,
     staleTime: MAP_REFETCH_INTERVAL,
     retry: false,
-    refetchInterval: MAP_REFETCH_INTERVAL,
+    refetchInterval: (query) => getPanelRefetchInterval(query.state.status),
   });
 
   const headerBannerQuery = useQuery({
@@ -69,8 +70,11 @@ export function useMallMapData(
   });
 
   // Скрытые магазины (isVisible === false) не показываем на карте.
-  const allStores = (storesQuery.data ?? (sceneStores as unknown as ApiStore[] | undefined) ?? EMPTY_STORES)
-    .filter((store) => store.isVisible !== false);
+  const allStores = (
+    storesQuery.data ??
+    (sceneStores as unknown as ApiStore[] | undefined) ??
+    EMPTY_STORES
+  ).filter((store) => store.isVisible !== false);
 
   return {
     activeFloorData,

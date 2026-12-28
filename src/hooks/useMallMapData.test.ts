@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiRouteEdge, ApiRouteNode } from '@api/types';
-import { findPanelNodeId } from './useMallMapData';
+import { MAP_REFETCH_INTERVAL } from '@api/queryKeys';
+import {
+  PANEL_MISSING_REFETCH_INTERVAL,
+  findPanelNodeId,
+  getPanelRefetchInterval,
+} from './useMallMapData';
 
 const node = (id: string, type: ApiRouteNode['type']): ApiRouteNode =>
   ({ id, type }) as ApiRouteNode;
@@ -23,5 +28,16 @@ describe('findPanelNodeId', () => {
 
   it('returns null when the floor has no panel', () => {
     expect(findPanelNodeId([node('route', 'ROUTE_POINT')], [])).toBeNull();
+  });
+});
+
+describe('getPanelRefetchInterval', () => {
+  it('polls panel data at the map interval once it is available', () => {
+    expect(getPanelRefetchInterval('success')).toBe(MAP_REFETCH_INTERVAL);
+    expect(getPanelRefetchInterval('pending')).toBe(MAP_REFETCH_INTERVAL);
+  });
+
+  it('slows down polling when the panel is missing', () => {
+    expect(getPanelRefetchInterval('error')).toBe(PANEL_MISSING_REFETCH_INTERVAL);
   });
 });
