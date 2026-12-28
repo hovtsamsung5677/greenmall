@@ -260,9 +260,10 @@ function HourlyActivityChart({
 }
 export type StatisticsTabProps = {
   onRefreshKey?: number;
+  canExport?: boolean;
 };
 
-export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) {
+export default function StatisticsTab({ onRefreshKey = 0, canExport = true }: StatisticsTabProps) {
   const [periodDays, setPeriodDays] = React.useState<PeriodDays>(30);
   const [compareEnabled, setCompareEnabled] = React.useState(false);
   const [onlyNoResults, setOnlyNoResults] = React.useState(false);
@@ -536,7 +537,8 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
     filenameBase: string,
     keyBase: string,
     extraQuery?: Partial<AnalyticsExportQuery>,
-  ) => (
+  ) =>
+    canExport ? (
     <div className={styles.exportButtons}>
       {(['xlsx', 'csv'] as AnalyticsExportFormat[]).map((fmt) => {
         const key = `${keyBase}-${fmt}`;
@@ -555,7 +557,7 @@ export default function StatisticsTab({ onRefreshKey = 0 }: StatisticsTabProps) 
         );
       })}
     </div>
-  );
+    ) : null;
 
   return (
     <>

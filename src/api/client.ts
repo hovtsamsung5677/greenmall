@@ -129,6 +129,15 @@ const BACKEND_MESSAGE_TRANSLATIONS: Record<string, string> = {
   'Map object and linked route nodes must belong to the same floor':
     'Объект карты и привязанные точки маршрута должны быть на одном этаже',
   'User with this email already exists': 'Пользователь с таким email уже существует',
+  'User not found': 'Пользователь не найден',
+  'Role not found': 'Роль не найдена',
+  'You cannot delete your own account': 'Нельзя удалить собственную учётную запись',
+  'Cannot remove the last active super administrator':
+    'Нельзя удалить последнего активного супер-администратора',
+  'You cannot deactivate or demote your own account':
+    'Нельзя отключить или понизить собственную учётную запись',
+  'Cannot deactivate or demote the last active super administrator':
+    'Нельзя отключить или понизить последнего активного супер-администратора',
   'Invalid ISO 8601 date': 'Некорректная дата',
   'description must not exceed 5000 characters':
     'Описание не должно превышать 5000 символов',

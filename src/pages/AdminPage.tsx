@@ -33,6 +33,13 @@ import {
   type UpdateTenantInput,
 } from '@api/admin';
 import { useAdminSession } from '@hooks/useAdminSession';
+import type { AdminUser } from '@api/client';
+import ForbiddenState from '@components/admin/ForbiddenState';
+import {
+  canAccessAdminTab,
+  FILE_ASSETS_ROLES,
+  hasAdminRole,
+} from '@utils/adminPermissions';
 import {
   useAdminPath,
   tabFromPath,
@@ -78,6 +85,7 @@ import {
 const InfrastructureIconsTab = lazy(() => import('@components/admin/InfrastructureIconsTab'));
 const RouteAdminPanel = lazy(() => import('@components/route-editor/RouteAdminPanel'));
 const PromotionsTab = lazy(() => import('@components/admin/PromotionsTab'));
+const SettingsTab = lazy(() => import('@components/admin/SettingsTab'));
 const RouteSharePreview = lazy(() => import('./RouteSharePreview'));
 
 function createEmptyPromotionForm(): PromotionForm {
@@ -99,9 +107,18 @@ function createEmptyPromotionForm(): PromotionForm {
   };
 }
 
-type Tab = 'categories' | 'stores' | 'tenants' | 'routes' | 'icons' | 'banners' | 'statistics' | 'promotions';
+type Tab =
+  | 'categories'
+  | 'stores'
+  | 'tenants'
+  | 'routes'
+  | 'icons'
+  | 'banners'
+  | 'statistics'
+  | 'promotions'
+  | 'settings';
 
-type AdminIconName = 'grid' | 'store' | 'users' | 'route' | 'phone' | 'image' | 'pin' | 'chart' | 'tag';
+type AdminIconName = 'grid' | 'store' | 'users' | 'route' | 'phone' | 'image' | 'pin' | 'chart' | 'tag' | 'settings';
 
 const SECTION_INFO: Record<Tab, { title: string; description: string; icon: AdminIconName }> = {
   categories: { title: 'Категории', description: 'Структура каталога и группировка магазинов.', icon: 'grid' },
@@ -112,6 +129,7 @@ const SECTION_INFO: Record<Tab, { title: string; description: string; icon: Admi
   banners: { title: 'Баннеры', description: 'Рекламные изображения, форматы и расписание.', icon: 'image' },
   statistics: { title: 'Аналитика', description: 'Использование навигации и ключевые показатели.', icon: 'chart' },
   promotions: { title: 'Акции', description: 'Предложения магазинов, сроки и публикация.', icon: 'tag' },
+  settings: { title: 'Настройки', description: 'Пользователи, тема маршрутов, эскалаторы и резервное копирование.', icon: 'settings' },
 };
 
 const NAV_GROUPS: Array<{ label: string; items: Tab[] }> = [
@@ -119,6 +137,7 @@ const NAV_GROUPS: Array<{ label: string; items: Tab[] }> = [
   { label: 'Контент', items: ['banners', 'promotions'] },
   { label: 'Навигация', items: ['routes', 'icons'] },
   { label: 'Отчёты', items: ['statistics'] },
+  { label: 'Система', items: ['settings'] },
 ];
 
 const SEARCHABLE_TABS: Tab[] = ['categories', 'stores', 'tenants', 'promotions'];
@@ -134,6 +153,7 @@ function AdminIcon({ name }: { name: AdminIconName }) {
     pin: <><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></>,
     chart: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></>,
     tag: <><path d="M20.6 13.6 11 4H4v7l9.6 9.6a2 2 0 0 0 2.8 0l4.2-4.2a2 2 0 0 0 0-2.8Z"/><circle cx="7.5" cy="7.5" r="1"/></>,
+    settings: <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.95 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.95a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9c.22.64.8 1.08 1.47 1.09H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.91Z"/></>,
   };
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }
@@ -200,16 +220,38 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     logout: handleLogout,
   } = useAdminSession({ loadData, resetData: resetAdminData });
 
-  // Роутинг: не-залогинен → /admin/login, залогинен → /admin/<tab>.
+  const accessibleTabs = React.useMemo<Tab[]>(() => {
+    if (!user) return [];
+    const ordered = NAV_GROUPS.flatMap((group) => group.items);
+    return ordered.filter((item) => canAccessAdminTab(user.role, item));
+  }, [user]);
+
+  const defaultTab: AdminTab = (accessibleTabs[0] ?? 'stores') as AdminTab;
+  const safeSectionInfo = SECTION_INFO[tab] ?? {
+    title: 'Недоступный раздел',
+    description: '',
+    icon: 'settings' as const,
+  };
+  const canAccessCurrentTab = Boolean(user && canAccessAdminTab(user.role, tab));
+
+  // Роутинг: не-залогинен → /admin/login, залогинен → первый доступный раздел.
+  // Прямой переход на запрещённый раздел оставляет URL и показывает заглушку 403.
   React.useEffect(() => {
     if (loading) return;
     const onLogin = adminPath === ADMIN_LOGIN_PATH;
     if (!user && !onLogin) {
       navigateAdmin(ADMIN_LOGIN_PATH, true);
-    } else if (user && onLogin) {
-      navigateAdmin(pathFromTab(tab as AdminTab), true);
+      return;
     }
-  }, [user, loading, adminPath, tab, navigateAdmin]);
+    if (!user) return;
+    if (onLogin) {
+      navigateAdmin(pathFromTab(defaultTab), true);
+      return;
+    }
+    if (adminPath === '/admin' || adminPath === '/admin/') {
+      navigateAdmin(pathFromTab(defaultTab), true);
+    }
+  }, [user, loading, adminPath, defaultTab, navigateAdmin]);
 
   React.useEffect(() => {
     setError(null);
@@ -280,22 +322,29 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     promotionBaseline !== null &&
     JSON.stringify(promotionForm) !== promotionBaseline;
 
-  async function loadData() {
+  async function loadData(currentUser: AdminUser) {
+    const safe = <T,>(promise: Promise<T> | null): Promise<T | null> =>
+      promise ? promise.catch(() => null) : Promise.resolve(null);
+    const role = currentUser.role;
+    const canReadCatalog = canAccessAdminTab(role, 'stores');
+    const canReadAssets = hasAdminRole(role, FILE_ASSETS_ROLES);
+    const canReadPromotions = canAccessAdminTab(role, 'promotions');
+
     try {
       const [cats, storesList, floorsList, tenantsList, assets, promotionsList] = await Promise.all([
-        fetchAdminCategories(),
-        fetchAdminStores(),
-        fetchAdminFloors(),
-        fetchAdminTenants(),
-        fetchFileAssets(),
-        fetchAdminPromotions(),
+        safe(canReadCatalog ? fetchAdminCategories() : null),
+        safe(canReadCatalog ? fetchAdminStores() : null),
+        safe(canReadCatalog ? fetchAdminFloors() : null),
+        safe(canReadCatalog ? fetchAdminTenants() : null),
+        safe(canReadAssets ? fetchFileAssets() : null),
+        safe(canReadPromotions ? fetchAdminPromotions() : null),
       ]);
-      setCategories(cats);
-      setStores(storesList);
-      setFloors(floorsList);
-      setTenants(tenantsList);
-      setFileAssets(assets);
-      setPromotions(promotionsList);
+      if (cats) setCategories(cats);
+      if (storesList) setStores(storesList);
+      if (floorsList) setFloors(floorsList);
+      if (tenantsList) setTenants(tenantsList);
+      if (assets) setFileAssets(assets);
+      if (promotionsList) setPromotions(promotionsList);
     } finally {
       setLoading(false);
     }
@@ -1018,10 +1067,11 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
   }, [categories, storeForm.categoryId]);
 
   async function refreshData() {
+    if (!user) return;
     setRefreshing(true);
     setError(null);
     try {
-      await loadData();
+      await loadData(user);
       setRefreshKey((prev) => prev + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось обновить данные');
@@ -1155,26 +1205,30 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
           </span>
         </button>
         <nav className={styles.tabs} aria-label="Разделы управления">
-          {NAV_GROUPS.map((group) => (
-            <div className={styles.navGroup} key={group.label}>
-              <span className={styles.navGroupTitle}>{group.label}</span>
-              {group.items.map((item) => {
-                const info = SECTION_INFO[item];
-                return (
-                  <button
-                    type="button"
-                    className={`${styles.tab} ${tab === item ? styles.tabActive : ''}`}
-                    onClick={() => setTab(item)}
-                    aria-current={tab === item ? 'page' : undefined}
-                    key={item}
-                  >
-                    <span className={styles.tabIcon}><AdminIcon name={info.icon} /></span>
-                    <span className={styles.tabText}>{info.title}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+          {NAV_GROUPS.map((group) => {
+            const items = group.items.filter((item) => canAccessAdminTab(user.role, item));
+            if (items.length === 0) return null;
+            return (
+              <div className={styles.navGroup} key={group.label}>
+                <span className={styles.navGroupTitle}>{group.label}</span>
+                {items.map((item) => {
+                  const info = SECTION_INFO[item];
+                  return (
+                    <button
+                      type="button"
+                      className={`${styles.tab} ${tab === item ? styles.tabActive : ''}`}
+                      onClick={() => setTab(item)}
+                      aria-current={tab === item ? 'page' : undefined}
+                      key={item}
+                    >
+                      <span className={styles.tabIcon}><AdminIcon name={info.icon} /></span>
+                      <span className={styles.tabText}>{info.title}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
         </nav>
         <div className={styles.sidebarFooter}>
           <div className={styles.profile}>
@@ -1206,23 +1260,31 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
         <header className={styles.header}>
           <div className={styles.headerTitleRow}>
             <div>
-              <h1 className={styles.heading}>{SECTION_INFO[tab].title}</h1>
-              <p className={styles.sectionDescription}>{SECTION_INFO[tab].description}</p>
+              <h1 className={styles.heading}>{safeSectionInfo.title}</h1>
+              <p className={styles.sectionDescription}>{safeSectionInfo.description}</p>
             </div>
           </div>
-          <div className={styles.headerActions}>
-            <button
-              className={styles.refreshBtn}
-              type="button"
-              onClick={refreshData}
-              disabled={refreshing}
-            >
-              <span aria-hidden="true" className={refreshing ? styles.spinning : ''}>↻</span>
-              {refreshing ? 'Обновление…' : 'Обновить данные'}
-            </button>
-          </div>
+          {canAccessCurrentTab ? (
+            <div className={styles.headerActions}>
+              <button
+                className={styles.refreshBtn}
+                type="button"
+                onClick={refreshData}
+                disabled={refreshing}
+              >
+                <span aria-hidden="true" className={refreshing ? styles.spinning : ''}>↻</span>
+                {refreshing ? 'Обновление…' : 'Обновить данные'}
+              </button>
+            </div>
+          ) : null}
         </header>
         <main className={styles.content + (tab === 'routes' ? ' ' + styles.contentFixed : '')}>
+      {!canAccessCurrentTab ? (
+        <ForbiddenState
+          description={`Раздел «${safeSectionInfo.title}» недоступен для вашей роли.`}
+        />
+      ) : (
+        <>
       {notice ? <p className={styles.notice} role="status">{notice}</p> : null}
       {SEARCHABLE_TABS.includes(tab) ? (
         <div className={styles.searchRow} role="search">
@@ -1255,9 +1317,15 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       {tab === 'routes' ? (
             <AdminErrorBoundary>
           <Suspense fallback={<div className={styles.loading}>Загрузка редактора…</div>}>
-            <RouteAdminPanel canEditTheme={user.role === 'SUPER_ADMIN' || user.role === 'MALL_ADMIN'} />
+            <RouteAdminPanel />
           </Suspense>
             </AdminErrorBoundary>
+      ) : tab === 'settings' ? (
+        <AdminErrorBoundary>
+          <Suspense fallback={<div className={styles.loading}>Загрузка настроек…</div>}>
+            <SettingsTab currentUser={user} floors={floors} refreshKey={refreshKey} />
+          </Suspense>
+        </AdminErrorBoundary>
       ) : tab === 'icons' ? (
         <AdminErrorBoundary>
           <Suspense fallback={<div className={styles.loading}>Загрузка редактора…</div>}>
@@ -1265,7 +1333,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
           </Suspense>
         </AdminErrorBoundary>
       ) : tab === 'statistics' ? (
-        <StatisticsTab onRefreshKey={refreshKey} />
+        <StatisticsTab onRefreshKey={refreshKey} canExport={user.role !== 'ADS_MANAGER'} />
       ) : tab === 'promotions' ? (
         <Suspense fallback={<div className={styles.loading}>Загрузка акций…</div>}>
           <PromotionsTab
@@ -1288,6 +1356,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
             onClearFieldError={(field) => clearFieldError(setPromotionErrors, field)}
             isDirty={promotionDirty}
             canAssignTenant={user.role === 'SUPER_ADMIN'}
+            canEdit={user.role !== 'ANALYTICS_VIEWER'}
             onSubmit={submitPromotion}
             onRemove={removePromotion}
             onRestore={restorePromotion}
@@ -1410,11 +1479,13 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
                   actionLoading={actionLoading}
                   error={error}
                   setError={setError}
-                  onRefresh={loadData}
+                  onRefresh={() => loadData(user)}
                 />
               )}
             </div>
           )}
+        </>
+      )}
         </>
       )}
         </main>

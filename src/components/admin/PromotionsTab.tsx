@@ -41,6 +41,7 @@ export type PromotionsTabProps = {
   onClearFieldError: (field: string) => void;
   isDirty: boolean;
   canAssignTenant: boolean;
+  canEdit?: boolean;
   onSubmit: () => Promise<void>;
   onRemove: (id: string) => Promise<void>;
   onRestore: (id: string) => Promise<void>;
@@ -66,6 +67,7 @@ export default function PromotionsTab({
   onClearFieldError,
   isDirty,
   canAssignTenant,
+  canEdit = true,
   onSubmit,
   onRemove,
   onRestore,
@@ -202,19 +204,21 @@ export default function PromotionsTab({
                 />
                 <span>Показать скрытые</span>
               </label>
-              <button
-                className={styles.primaryBtn}
-                type="button"
-                onClick={() => {
-                  setError(null);
-                  onAddNew();
-                  setEditingPromotionId('new');
-                }}
-                disabled={actionLoading !== null}
-              >
-                <span aria-hidden="true">＋</span>
-                Создать акцию
-              </button>
+              {canEdit ? (
+                <button
+                  className={styles.primaryBtn}
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    onAddNew();
+                    setEditingPromotionId('new');
+                  }}
+                  disabled={actionLoading !== null}
+                >
+                  <span aria-hidden="true">＋</span>
+                  Создать акцию
+                </button>
+              ) : null}
             </div>
           </div>
           <div className={styles.list}>
@@ -239,37 +243,39 @@ export default function PromotionsTab({
                       {promotion.endsAt ? <div className={styles.itemMeta}>Конец: {new Date(promotion.endsAt).toLocaleString()}</div> : null}
                     </div>
                   </div>
-                  <div className={styles.itemActions}>
-                    {promotion.deletedAt ? (
-                      <button
-                        className={styles.smallBtn}
-                        type="button"
-                        onClick={() => onRestore(promotion.id)}
-                        disabled={
-                          actionLoading === `restore-promotion-${promotion.id}` ||
-                          actionLoading !== null
-                        }
-                      >
-                        {actionLoading === `restore-promotion-${promotion.id}` ? '...' : 'Восстановить'}
+                  {canEdit ? (
+                    <div className={styles.itemActions}>
+                      {promotion.deletedAt ? (
+                        <button
+                          className={styles.smallBtn}
+                          type="button"
+                          onClick={() => onRestore(promotion.id)}
+                          disabled={
+                            actionLoading === `restore-promotion-${promotion.id}` ||
+                            actionLoading !== null
+                          }
+                        >
+                          {actionLoading === `restore-promotion-${promotion.id}` ? '...' : 'Восстановить'}
+                        </button>
+                      ) : null}
+                      <button className={styles.smallBtn} type="button" onClick={() => onEdit(promotion)}>
+                        Редактировать
                       </button>
-                    ) : null}
-                    <button className={styles.smallBtn} type="button" onClick={() => onEdit(promotion)}>
-                      Редактировать
-                    </button>
-                    {!promotion.deletedAt ? (
-                      <button
-                        className={styles.dangerBtn}
-                        type="button"
-                        onClick={() => {
-                          setDeleteTarget({ id: promotion.id, name: promotion.title });
-                          setDeleteOpen(true);
-                        }}
-                        disabled={actionLoading === `delete-promotion-${promotion.id}` || deleteOpen}
-                      >
-                        {actionLoading === `delete-promotion-${promotion.id}` ? '...' : 'Удалить'}
-                      </button>
-                    ) : null}
-                  </div>
+                      {!promotion.deletedAt ? (
+                        <button
+                          className={styles.dangerBtn}
+                          type="button"
+                          onClick={() => {
+                            setDeleteTarget({ id: promotion.id, name: promotion.title });
+                            setDeleteOpen(true);
+                          }}
+                          disabled={actionLoading === `delete-promotion-${promotion.id}` || deleteOpen}
+                        >
+                          {actionLoading === `delete-promotion-${promotion.id}` ? '...' : 'Удалить'}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               ))
             )}
@@ -303,7 +309,7 @@ export default function PromotionsTab({
       <Modal
         title={isEditing ? `Редактировать ${promotionForm.title.trim() || 'акцию'}` : 'Новая акция'}
         subtitle="Предложения магазинов, сроки и публикация."
-        open={isOpen && !confirmCloseOpen}
+        open={canEdit && isOpen && !confirmCloseOpen}
         onClose={requestClose}
         labelledBy="promotion-modal-title"
         error={error}

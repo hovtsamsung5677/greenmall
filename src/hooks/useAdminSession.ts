@@ -11,7 +11,7 @@ import {
 } from '@api/client';
 
 interface AdminSessionOptions {
-  loadData: () => Promise<void>;
+  loadData: (user: AdminUser) => Promise<void>;
   resetData: () => void;
 }
 
@@ -34,7 +34,7 @@ export function useAdminSession({ loadData, resetData }: AdminSessionOptions) {
       .then(async (currentUser) => {
         if (cancelled) return;
         setUser(currentUser);
-        await loadDataRef.current();
+        await loadDataRef.current(currentUser);
       })
       .catch(() => {
         if (!cancelled) setLoading(false);
@@ -80,7 +80,7 @@ export function useAdminSession({ loadData, resetData }: AdminSessionOptions) {
       const response = await login(normalizedEmail, password);
       setAccessToken(response.accessToken);
       setUser(response.user);
-      await loadDataRef.current();
+      await loadDataRef.current(response.user);
     } catch (loginError) {
       const message =
         loginError instanceof ApiError && loginError.status === 401

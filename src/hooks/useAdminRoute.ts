@@ -9,7 +9,8 @@ export type AdminTab =
   | 'routes'
   | 'icons'
   | 'mobile'
-  | 'statistics';
+  | 'statistics'
+  | 'settings';
 
 export const ADMIN_TAB_PATHS: Record<AdminTab, string> = {
   stores: '/admin/shop',
@@ -21,6 +22,7 @@ export const ADMIN_TAB_PATHS: Record<AdminTab, string> = {
   icons: '/admin/icons',
   mobile: '/admin/mobile',
   statistics: '/admin/statistics',
+  settings: '/admin/settings',
 };
 
 const PATH_TO_TAB: Record<string, AdminTab> = Object.entries(
