@@ -1,3 +1,6 @@
+/** Ниже этого размера иконки на карте превращаются в точки. */
+export const DOT_MODE_MAX_PIXELS = 14;
+
 /** Размер иконки в пикселях без ограничения — для определения дальнего плана. */
 export function mapIconWorldPixels(project: (x: number, y: number) => { x: number }): number {
   const worldSize = 22;

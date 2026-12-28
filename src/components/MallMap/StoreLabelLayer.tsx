@@ -1,5 +1,5 @@
 import { createProjectionCheck } from './mapPerformance';
-import { mapIconSize } from './mapIconSize';
+import { DOT_MODE_MAX_PIXELS, mapIconSize, mapIconWorldPixels } from './mapIconSize';
 import { CATEGORY_ICONS } from '@utils/categoryIcons';
 import { useMemo, useRef } from 'react';
 import { Html } from '@react-three/drei';
@@ -72,6 +72,7 @@ export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, select
       return { x: (p.x + 1) * size.width / 2, y: (1 - p.y) * size.height / 2, z: p.z };
     };
     const iconSize = mapIconSize(project);
+    const dotMode = mapIconWorldPixels(project) < DOT_MODE_MAX_PIXELS;
     const visibleIcons: LabelBox[] = infrastructureIcons.map(point => {
       const p = project(point.x, point.y);
       return { x: p.x, y: p.y, width: iconSize + 2, height: iconSize + 2 };
@@ -104,6 +105,7 @@ export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, select
       button.style.setProperty('--store-icon-size', `${iconSize}px`);
       button.style.setProperty('--store-label-width', `${textWidth}px`);
       button.dataset.label = showText ? 'true' : 'false';
+      button.dataset.dot = dotMode ? 'true' : 'false';
       if (showText) accepted.push(textBox);
     }
   });

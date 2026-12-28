@@ -1,5 +1,5 @@
 import { createProjectionCheck } from './mapPerformance';
-import { mapIconSize, mapIconWorldPixels } from './mapIconSize';
+import { DOT_MODE_MAX_PIXELS, mapIconSize, mapIconWorldPixels } from './mapIconSize';
 import { placeInfrastructureLabels } from './infrastructureLabelLayout';
 import { useRef } from 'react';
 import { Html } from '@react-three/drei';
@@ -10,8 +10,6 @@ import type { ApiStore } from '@api/types';
 import InfrastructureGlyph from './InfrastructureGlyph';
 import styles from '@styles/InfrastructureLayer.module.css';
 
-
-const DOT_MODE_MAX_PIXELS = 14;
 
 export function InfrastructureLayer({ floor, elevation }: { floor: number; elevation: number; stores?: ApiStore[]; selectedStoreId?: string; onStoreClick?: (store: ApiStore) => void }) {
   const buttons = useRef(new Map<string, HTMLButtonElement>());

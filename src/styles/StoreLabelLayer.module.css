@@ -58,6 +58,25 @@
   text-shadow: 0 0 3px white, 0 1px 2px white;
   transition: top 220ms ease, color 220ms ease;
 }
+.marker[data-dot='true'] {
+  gap: 0;
+}
+.marker[data-dot='true'] img,
+.marker[data-dot='true'] .neutral {
+  display: none;
+}
+.marker[data-dot='true']::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #557135;
+  box-shadow: 0 0 0 1.5px #fff;
+}
+.marker[data-dot='true'][aria-pressed='true']::before {
+  transform: scale(1.35);
+  box-shadow: 0 0 0 2px #60802b, 0 0 0 4px #b9c65755;
+}
 .marker[aria-pressed='true'] img,
 .marker[aria-pressed='true'] .neutral {
   transform: scale(1.4);
