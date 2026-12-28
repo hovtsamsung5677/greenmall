@@ -110,7 +110,7 @@ export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, select
 
   return <>{entries.map(({ store, center }) => <Html
     key={store.id} center position={[center.x - 450, elevation, center.y - 300]}
-    zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}
+    zIndexRange={[40, 20]} wrapperClass={styles.wrapper} style={{ pointerEvents: 'none' }}
   >
     <button
       ref={element => { if (element) buttons.current.set(store.id, element); else buttons.current.delete(store.id); }}

@@ -1,3 +1,9 @@
+.wrapper:has(.marker:hover),
+.wrapper:has(.marker:focus-visible),
+.wrapper:has(.marker[aria-pressed='true']) {
+  z-index: 50 !important;
+}
+
 .marker {
   position: relative;
   width: var(--store-icon-size, 24px);
