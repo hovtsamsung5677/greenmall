@@ -9,6 +9,7 @@ export function useFloors() {
   return useQuery({
     queryKey: queryKeys.floors,
     queryFn: ({ signal }) => fetchFloors(signal),
+    staleTime: MAP_REFETCH_INTERVAL,
     refetchInterval: MAP_REFETCH_INTERVAL,
   });
 }
@@ -24,6 +25,7 @@ export function useFloorScene(floorNumber: number | null | undefined) {
     queryKey: queryKeys.floorScene(floorId),
     queryFn: ({ signal }) => fetchFloorScene(floorId!, signal),
     enabled: !!floorId,
+    staleTime: MAP_REFETCH_INTERVAL,
     refetchInterval: MAP_REFETCH_INTERVAL,
   });
 

@@ -26,6 +26,7 @@ import { fetchPublicRouteNodes } from '@api/routeNodes';
 import { fetchPanelByRouteNode } from '@api/panels';
 import { MAP_REFETCH_INTERVAL, queryKeys } from '@api/queryKeys';
 import { floorTransferTitle, resolveModelUrl } from '@utils/floors';
+import { preloadStoreIcons } from '@utils/mapPrefetch';
 import { resolveStoreRouteEndpoints } from '@utils/storeRouteEndpoints';
 import { findRouteStartNode } from '@utils/routeStartNode';
 import { getCurrentRouteNodeId, getNextRouteFloor, getRouteSegment } from '@utils/routeProgress';
@@ -142,6 +143,7 @@ export default function MallMap({
   const [showMapHint, setShowMapHint] = useState(false);
   const { data: routeTheme } = useQuery({
     ...routeThemeQuery,
+    staleTime: MAP_REFETCH_INTERVAL,
     refetchInterval: MAP_REFETCH_INTERVAL,
   });
   // До ответа API используем последнюю известную тему, а если её ещё нет —
@@ -274,6 +276,13 @@ export default function MallMap({
     [routeNodes],
   );
 
+  // Иконки следующего этажа декодируем заранее — пока грузится его модель
+  // и идёт анимация перехода. К моменту появления маркеров они уже готовы.
+  const iconPreloadFloor = transitionTarget ?? activeFloor;
+  useEffect(() => {
+    void preloadStoreIcons(allStores, iconPreloadFloor);
+  }, [allStores, iconPreloadFloor]);
+
   // Начало сессии на панели — один раз за загрузку страницы.
   useEffect(() => {
     if (!panelId || sessionStartedRef.current) return;
@@ -300,6 +309,7 @@ export default function MallMap({
     queryKey: queryKeys.floorScene(nextFloorId),
     queryFn: ({ signal }) => fetchFloorScene(nextFloorId!, signal),
     enabled: !!nextFloorId,
+    staleTime: MAP_REFETCH_INTERVAL,
     refetchInterval: MAP_REFETCH_INTERVAL,
   });
 

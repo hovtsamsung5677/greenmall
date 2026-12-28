@@ -30,16 +30,25 @@ export function infrastructureIconsKey(floor: number) {
   return ['infrastructure-icons', floor] as const;
 }
 
+export function fetchInfrastructureIcons(
+  floor: number,
+  signal?: AbortSignal,
+): Promise<InfrastructureIcon[]> {
+  return publicApiGet<InfrastructureIcon[]>(
+    `/public/floors/${floor}/infrastructure-icons`,
+    signal,
+  );
+}
+
 export function useInfrastructureIcons(
   floor: number,
   options?: { enabled?: boolean },
 ) {
   return useQuery({
     queryKey: infrastructureIconsKey(floor),
-    queryFn: ({ signal }) =>
-      publicApiGet<InfrastructureIcon[]>(`/public/floors/${floor}/infrastructure-icons`, signal),
+    queryFn: ({ signal }) => fetchInfrastructureIcons(floor, signal),
     enabled: (options?.enabled ?? true) && floor > 0,
-    staleTime: 30_000,
+    staleTime: MAP_REFETCH_INTERVAL,
     refetchInterval: MAP_REFETCH_INTERVAL,
   });
 }

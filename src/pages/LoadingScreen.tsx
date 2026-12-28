@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import styles from '@styles/LoadingScreen.module.css';
 import { loadLang, tr, weekdaysTT, monthsTT, type Lang } from '@utils/lang';
+import { prefetchMapData } from '@utils/mapPrefetch';
 
 import logoGreenMall from '@assets/icons/logo_greenmall.webp';
 import fingerIcon from '@assets/icons/finger_icon.webp';
@@ -39,14 +41,79 @@ function formatDate(date: Date, lang: Lang): string {
   return `${weekday}, ${day} ${month}`;
 }
 
+/** Если сеть зависла, не держим посетителя на экране ожидания дольше этого времени. */
+const OPEN_FALLBACK_DELAY_MS = 1_500;
+
 export default function LoadingScreen({ onContinue }: LoadingScreenProps) {
   const [now, setNow] = useState(() => new Date());
   const [lang] = useState<Lang>(() => loadLang());
+  const [opening, setOpening] = useState(false);
+  const queryClient = useQueryClient();
+  const warmupDoneRef = useRef(false);
+  const pendingOpenRef = useRef(false);
+  const navigatedRef = useRef(false);
+  const openFallbackTimerRef = useRef<number | null>(null);
+  const onContinueRef = useRef(onContinue);
+  onContinueRef.current = onContinue;
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000 * 15);
     return () => clearInterval(timer);
   }, []);
+
+  const clearOpenFallback = useCallback(() => {
+    if (openFallbackTimerRef.current !== null) {
+      window.clearTimeout(openFallbackTimerRef.current);
+      openFallbackTimerRef.current = null;
+    }
+  }, []);
+
+  const revealMap = useCallback(() => {
+    if (navigatedRef.current) return;
+    navigatedRef.current = true;
+    pendingOpenRef.current = false;
+    clearOpenFallback();
+    onContinueRef.current?.();
+  }, [clearOpenFallback]);
+
+  // Пока пользователь видит экран ожидания, прогреваем данные и иконки карты.
+  // Если он нажал раньше окончания прогрева, открываем карту сразу после
+  // готовности — так на ней не мелькают подгружающиеся иконки.
+  useEffect(() => {
+    let active = true;
+    warmupDoneRef.current = false;
+    navigatedRef.current = false;
+    pendingOpenRef.current = false;
+    clearOpenFallback();
+    setOpening(false);
+
+    void prefetchMapData(queryClient).finally(() => {
+      if (!active) return;
+      warmupDoneRef.current = true;
+      if (pendingOpenRef.current) revealMap();
+    });
+
+    return () => {
+      active = false;
+      clearOpenFallback();
+    };
+  }, [queryClient, clearOpenFallback, revealMap]);
+
+  const requestOpenMap = () => {
+    if (navigatedRef.current) return;
+    if (warmupDoneRef.current) {
+      revealMap();
+      return;
+    }
+    pendingOpenRef.current = true;
+    setOpening(true);
+    if (openFallbackTimerRef.current === null) {
+      openFallbackTimerRef.current = window.setTimeout(() => {
+        openFallbackTimerRef.current = null;
+        if (pendingOpenRef.current) revealMap();
+      }, OPEN_FALLBACK_DELAY_MS);
+    }
+  };
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -69,7 +136,8 @@ export default function LoadingScreen({ onContinue }: LoadingScreenProps) {
   return (
     <div
       className={styles.screen}
-      onClick={onContinue}
+      onClick={requestOpenMap}
+      aria-busy={opening || undefined}
     >
       <div
         className={styles.floatingBackground}
@@ -92,12 +160,14 @@ export default function LoadingScreen({ onContinue }: LoadingScreenProps) {
         className={styles.footer}
         onClick={(e) => {
           e.stopPropagation();
-          onContinue?.();
+          requestOpenMap();
         }}
         aria-label={tr(lang, 'Открыть карту торгового центра', 'Open the mall map', 'Сәүдә үзәге картасын ачу')}
       >
         <span className={styles.tapText}>
-          {tr(lang, 'Коснитесь', 'Tap to continue', 'Экранга басыгыз')}
+          {opening
+            ? tr(lang, 'Открываем карту…', 'Opening the map…', 'Карта ачыла…')
+            : tr(lang, 'Коснитесь', 'Tap to continue', 'Экранга басыгыз')}
         </span>
         <img src={fingerIcon} alt="" className={styles.fingerIcon} draggable={false} />
       </button>

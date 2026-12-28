@@ -1,6 +1,7 @@
 import { createProjectionCheck } from './mapPerformance';
 import { isDotMode, mapIconSize, mapIconWorldPixels } from './mapIconSize';
 import { CATEGORY_ICONS } from '@utils/categoryIcons';
+import { storeIconUrl } from '@utils/storeIcons';
 import { useMemo, useRef } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
@@ -10,15 +11,6 @@ import { boxesOverlap, labelCenter, type LabelBox } from './firstFloorStoreLabel
 import { STORE_LABELS_BY_FLOOR } from './storeLabelPlacements';
 import { useInfrastructureIcons } from '@api/infrastructureIcons';
 import styles from '@styles/StoreLabelLayer.module.css';
-
-/** URL иконки магазина: загруженный файл или значок категории. */
-function storeIconUrl(store: ApiStore): string | null {
-  const fromCategory = store.category?.icon?.trim();
-  if (fromCategory && /^(https?:|data:|\/)/.test(fromCategory)) return fromCategory;
-  const fromLogo = store.logoAsset?.url?.trim();
-  if (fromLogo) return fromLogo;
-  return CATEGORY_ICONS[fromCategory || ''] ?? CATEGORY_ICONS[store.category?.slug ?? ''] ?? null;
-}
 
 function firstLetter(name: string): string {
   const trimmed = name.trim();
@@ -124,7 +116,7 @@ export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, select
       onClick={event => { event.stopPropagation(); onStoreClick?.(store); }}
     >
       {storeIconUrl(store)
-        ? <img src={storeIconUrl(store)!} alt="" draggable={false}
+        ? <img src={storeIconUrl(store)!} alt="" draggable={false} decoding="async"
             onError={({ currentTarget }) => {
               const fallback = CATEGORY_ICONS[store.category?.slug ?? ''];
               if (fallback && currentTarget.getAttribute('src') !== fallback) currentTarget.src = fallback;

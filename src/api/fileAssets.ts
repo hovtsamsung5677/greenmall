@@ -35,9 +35,22 @@ export interface UpdateFileAssetInput {
   isActive?: boolean;
 }
 
+const LOOPBACK_ASSET_URL = /^https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?::\d+)?(\/.*)$/i;
+
+/**
+ * Приводит URL ассета к рабочему виду на текущем устройстве.
+ * Старые загрузки могли сохраниться как http://localhost:3000/uploads/... —
+ * на телефоне или другом компьютере такой адрес ведёт на само устройство.
+ * Поэтому loopback-адрес превращаем в путь /uploads/... и при необходимости
+ * добавляем актуальный origin API.
+ */
 export function resolveAssetUrl(url: string | null | undefined): string {
-  if (!url || !url.startsWith('/')) return url ?? '';
-  return `${API_ORIGIN}${url}`;
+  const trimmed = url?.trim();
+  if (!trimmed) return '';
+  const loopbackMatch = LOOPBACK_ASSET_URL.exec(trimmed);
+  const path = loopbackMatch ? loopbackMatch[1] : trimmed;
+  if (!path.startsWith('/')) return path;
+  return `${API_ORIGIN}${path}`;
 }
 
 export function fetchFileAssets(): Promise<ApiFileAsset[]> {

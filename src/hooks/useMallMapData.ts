@@ -1,12 +1,10 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchStores } from '@api/categories';
-import { fetchEvacuationStairs } from '@api/evacuationStairs';
 import { fetchActiveHeaderBanner } from '@api/headerBanners';
+import { fetchFloorGraph as fetchFloorGraphData, findPanelNodeId } from '@api/floorGraph';
 import { fetchPanelByRouteNode } from '@api/panels';
 import { MAP_REFETCH_INTERVAL, queryKeys } from '@api/queryKeys';
-import { fetchPublicRouteEdges } from '@api/routeEdges';
-import { fetchPublicRouteNodes } from '@api/routeNodes';
 import type {
   ApiFloor,
   ApiRouteEdge,
@@ -15,21 +13,11 @@ import type {
   ApiStore,
 } from '@api/types';
 
+export { findPanelNodeId } from '@api/floorGraph';
+
 const EMPTY_ROUTE_NODES: ApiRouteNode[] = [];
 const EMPTY_ROUTE_EDGES: ApiRouteEdge[] = [];
 const EMPTY_STORES: ApiStore[] = [];
-
-export function findPanelNodeId(nodes: ApiRouteNode[], edges: ApiRouteEdge[]): string | null {
-  const connectedIds = new Set<string>();
-  for (const edge of edges) {
-    connectedIds.add(edge.fromNodeId);
-    connectedIds.add(edge.toNodeId);
-  }
-  const panelNode =
-    nodes.find((node) => node.type === 'PANEL' && connectedIds.has(node.id)) ??
-    nodes.find((node) => node.type === 'PANEL');
-  return panelNode?.id ?? null;
-}
 
 export function useMallMapData(
   floors: ApiFloor[],
@@ -43,16 +31,9 @@ export function useMallMapData(
 
   const floorGraphQuery = useQuery({
     queryKey: queryKeys.floorGraph(activeFloorData?.id),
-    queryFn: async ({ signal }) => {
-      const floorId = activeFloorData!.id;
-      const [nodes, edges, stairs] = await Promise.all([
-        fetchPublicRouteNodes(floorId, signal),
-        fetchPublicRouteEdges(floorId, signal),
-        fetchEvacuationStairs(floorId, signal),
-      ]);
-      return { nodes, edges, stairs };
-    },
+    queryFn: ({ signal }) => fetchFloorGraphData(activeFloorData!.id, signal),
     enabled: !!activeFloorData,
+    staleTime: MAP_REFETCH_INTERVAL,
     refetchInterval: MAP_REFETCH_INTERVAL,
   });
   const routeNodes = floorGraphQuery.data?.nodes ?? EMPTY_ROUTE_NODES;
@@ -67,6 +48,7 @@ export function useMallMapData(
     queryKey: queryKeys.panelByNode(panelNodeId),
     queryFn: ({ signal }) => fetchPanelByRouteNode(panelNodeId!, signal),
     enabled: !!panelNodeId,
+    staleTime: MAP_REFETCH_INTERVAL,
     retry: false,
     refetchInterval: MAP_REFETCH_INTERVAL,
   });
@@ -74,6 +56,7 @@ export function useMallMapData(
   const headerBannerQuery = useQuery({
     queryKey: queryKeys.activeHeaderBanner,
     queryFn: ({ signal }) => fetchActiveHeaderBanner(signal),
+    staleTime: MAP_REFETCH_INTERVAL,
     retry: false,
     refetchInterval: MAP_REFETCH_INTERVAL,
   });
@@ -81,6 +64,7 @@ export function useMallMapData(
   const storesQuery = useQuery({
     queryKey: queryKeys.stores(200),
     queryFn: ({ signal }) => fetchStores(200, signal),
+    staleTime: MAP_REFETCH_INTERVAL,
     refetchInterval: MAP_REFETCH_INTERVAL,
   });
 

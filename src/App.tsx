@@ -1,6 +1,8 @@
 import { loadLang, tr } from '@utils/lang';
 import { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import LoadingScreen from '@pages/LoadingScreen';
+import { invalidatePublicQueries } from '@api/queryCache';
 import { isAdminPath } from '@hooks/useAdminRoute';
 import {
   getSessionId,
@@ -65,6 +67,7 @@ function RouteLoadingSplash() {
 function App() {
   // Кнопка Admin доступна только в dev-сборке (VITE_MODE=dev).
   const isDev = import.meta.env.VITE_MODE === 'dev';
+  const queryClient = useQueryClient();
   const [showMap, setShowMap] = useState(false);
   const [widgetRefreshKey, setWidgetRefreshKey] = useState(0);
   const [shareToken, setShareToken] = useState<string | null>(
@@ -186,6 +189,9 @@ function App() {
 
   function closeAdmin() {
     window.history.replaceState({}, '', '/');
+    // Правки из админки могли затронуть магазины, иконки, этажи и баннеры:
+    // помечаем публичный кеш устаревшим и обновляем его сразу, не дожидаясь 5 с.
+    void invalidatePublicQueries(queryClient);
     setIsAdmin(false);
     setWidgetRefreshKey((prev) => prev + 1);
   }

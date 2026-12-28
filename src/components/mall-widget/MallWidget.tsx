@@ -1,6 +1,7 @@
 import { floorLabel } from '@utils/floors';
 import { type Lang, placeName, tr } from '@utils/lang';
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { Category, SubcategoryItem } from "./types";
 import { matchesStore } from '@utils/storeSearch';
 import { SearchIcon, ChevronUpIcon, BackIcon, FloorIcon } from "./icons";
@@ -8,10 +9,10 @@ import { SearchIcon, ChevronUpIcon, BackIcon, FloorIcon } from "./icons";
 import { CATEGORY_ICONS as ICON_MAP } from "@utils/categoryIcons";
 import styles from "@styles/MallWidget.module.css";
 
-import { fetchCategories, fetchStores } from "@api/categories";
+import { fetchCategories, fetchStores, MAX_STORES } from "@api/categories";
 import { resolveAssetUrl } from "@api/fileAssets";
 import { fetchPublicPromotions, type PublicPromotion } from "@api/promotions";
-import { MAP_REFETCH_INTERVAL } from "@api/queryKeys";
+import { MAP_REFETCH_INTERVAL, queryKeys } from "@api/queryKeys";
 import {
   trackStoreCardViewed,
   trackCategorySelected,
@@ -65,6 +66,62 @@ function translateStore(slug: string, fallbackName: string, lang: Lang): string 
   return STORE_TRANSLATIONS[slug]?.[lang] ?? STORE_TRANSLATIONS[slug]?.ru ?? placeName(fallbackName, lang);
 }
 
+function buildCategories(
+  apiCategories: ApiCategory[],
+  apiStores: ApiStore[],
+  lang: Lang,
+): Category[] {
+  const storesByCategory = new Map<string, ApiStore[]>();
+  const storesWithoutCategory: ApiStore[] = [];
+  for (const store of apiStores) {
+    if (store.category?.id) {
+      const list = storesByCategory.get(store.category.id) ?? [];
+      list.push(store);
+      storesByCategory.set(store.category.id, list);
+    } else {
+      storesWithoutCategory.push(store);
+    }
+  }
+
+  const mapped: Category[] = apiCategories.map((category) => {
+    const categoryStores = storesByCategory.get(category.id) ?? [];
+    return {
+      id: category.id,
+      title: translateCategory(category.slug, category.name, lang),
+      icon: category.icon ?? category.slug,
+      iconKey: (category.icon && ICON_MAP[category.icon]) ? category.icon : category.slug,
+      items: [...categoryStores]
+        .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+        .map((store) => ({
+          name: category.slug === 'infrastructure' || category.slug === 'toilets'
+            ? `${translateStore(store.slug, store.name, lang)} · ${floorLabel(store.floor?.number) ?? '—'} ${tr(lang, 'этаж', 'floor', 'кат')}`
+            : translateStore(store.slug, store.name, lang),
+          count: 1,
+          storeId: store.id,
+          store,
+        })),
+    };
+  });
+
+  if (storesWithoutCategory.length > 0) {
+    mapped.push({
+      id: '__uncategorized',
+      title: tr(lang, 'Другое', 'Other', 'Башка'),
+      icon: 'infrastructure',
+      items: [...storesWithoutCategory]
+        .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+        .map((store) => ({
+          name: translateStore(store.slug, store.name, lang),
+          count: 1,
+          storeId: store.id,
+          store,
+        })),
+    });
+  }
+
+  return mapped;
+}
+
 export interface MallWidgetProps {
   open?: boolean;
   categories?: Category[];
@@ -81,11 +138,96 @@ export interface MallWidgetProps {
   panelId?: string | null;
 }
 
-export default function MallWidget({
+interface MallWidgetViewProps extends MallWidgetProps {
+  categories: Category[];
+  loading: boolean;
+  loadError: boolean;
+  onRetry: () => void;
+}
+
+function MallWidgetConnected(props: MallWidgetProps) {
+  const { lang = 'ru', refreshKey, panelId = null } = props;
+  const categoriesQuery = useQuery({
+    queryKey: queryKeys.categories,
+    queryFn: ({ signal }) => fetchCategories(signal),
+    staleTime: MAP_REFETCH_INTERVAL,
+    refetchInterval: MAP_REFETCH_INTERVAL,
+  });
+  const storesQuery = useQuery({
+    queryKey: queryKeys.stores(MAX_STORES),
+    queryFn: ({ signal }) => fetchStores(MAX_STORES, signal),
+    staleTime: MAP_REFETCH_INTERVAL,
+    refetchInterval: MAP_REFETCH_INTERVAL,
+  });
+
+  const categories = useMemo(
+    () => buildCategories(categoriesQuery.data ?? [], storesQuery.data ?? [], lang),
+    [categoriesQuery.data, storesQuery.data, lang],
+  );
+  const categoriesError = categories.length === 0 && (categoriesQuery.isError || storesQuery.isError);
+  const lastTrackedErrorRef = useRef(false);
+
+  useEffect(() => {
+    if (!categoriesError) {
+      lastTrackedErrorRef.current = false;
+      return;
+    }
+    if (lastTrackedErrorRef.current) return;
+    lastTrackedErrorRef.current = true;
+    const error = categoriesQuery.error ?? storesQuery.error;
+    console.error('MallWidget: failed to load categories', error);
+    trackDataLoadError(
+      'categories',
+      error instanceof Error ? error.message : undefined,
+      panelId,
+    );
+  }, [categoriesError, categoriesQuery.error, storesQuery.error, panelId]);
+
+  // После выхода из админки принудительно обновляем каталог, не дожидаясь опроса.
+  const previousRefreshKeyRef = useRef(refreshKey);
+  useEffect(() => {
+    if (refreshKey === previousRefreshKeyRef.current) return;
+    previousRefreshKeyRef.current = refreshKey;
+    void categoriesQuery.refetch();
+    void storesQuery.refetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshKey]);
+
+  const retry = () => {
+    void categoriesQuery.refetch();
+    void storesQuery.refetch();
+  };
+
+  return (
+    <MallWidgetView
+      {...props}
+      categories={categories}
+      loading={categoriesQuery.isLoading || storesQuery.isLoading}
+      loadError={categoriesError}
+      onRetry={retry}
+    />
+  );
+}
+
+export default function MallWidget(props: MallWidgetProps) {
+  if (props.categories) {
+    return (
+      <MallWidgetView
+        {...props}
+        categories={props.categories}
+        loading={false}
+        loadError={false}
+        onRetry={() => undefined}
+      />
+    );
+  }
+  return <MallWidgetConnected {...props} />;
+}
+
+function MallWidgetView({
   open = false,
-  categories: categoriesProp,
+  categories,
   lang = 'ru',
-  refreshKey,
   storeCardRequest,
   onSelectItem,
   onPickStore,
@@ -95,7 +237,10 @@ export default function MallWidget({
   resetToken,
   activeFloor,
   panelId = null,
-}: MallWidgetProps) {
+  loading,
+  loadError,
+  onRetry,
+}: MallWidgetViewProps) {
   const [screen, setScreen] = useState<Screen>("categories");
   const [search, setSearch] = useState('');
   const panelIdRef = useRef<string | null>(panelId);
@@ -112,9 +257,6 @@ export default function MallWidget({
   const [currentCategory, setCurrentCategory] = useState<Category | null>(null);
   const [selectedStore, setSelectedStore] = useState<ApiStore | null>(null);
   const [storePromotions, setStorePromotions] = useState<PublicPromotion[]>([]);
-  const [internalCategories, setInternalCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState(false);
   const [panoramaOpen, setPanoramaOpen] = useState(false);
 
   // При сворачивании сбрасываем состояние только для store-detail: иначе класс
@@ -137,15 +279,9 @@ export default function MallWidget({
     }
   }, [open, screen, currentCategory, selectedStore]);
 
-  const categories = useMemo(
-    () => categoriesProp ?? internalCategories,
-    [categoriesProp, internalCategories],
-  );
-
   const storesById = useMemo(() => {
     const map = new Map<string, ApiStore>();
-    const source = categoriesProp ?? internalCategories;
-    for (const cat of source) {
+    for (const cat of categories) {
       for (const item of cat.items) {
         if (item.storeId && item.store) {
           map.set(item.storeId, item.store);
@@ -153,9 +289,7 @@ export default function MallWidget({
       }
     }
     return map;
-  }, [categoriesProp, internalCategories]);
-
-  const loadDataRef = useRef<() => void>(() => {});
+  }, [categories]);
 
   useEffect(() => {
     if (!storeCardRequest) return;
@@ -165,109 +299,6 @@ export default function MallWidget({
     setSelectedStore(store);
     setScreen('store-detail');
   }, [storeCardRequest]);
-
-  useEffect(() => {
-    if (categoriesProp) return;
-
-    let cancelled = false;
-
-    async function loadData(showLoading = true) {
-      if (showLoading) setLoading(true);
-      if (showLoading) setLoadError(false);
-      try {
-        const [apiCategories, apiStores] = await Promise.all([
-          fetchCategories(),
-          fetchStores(),
-        ]);
-        if (cancelled) return;
-
-        const storesByCategory = new Map<string, ApiStore[]>();
-        const storesByIdMap = new Map<string, ApiStore>();
-        const storesWithoutCategory: ApiStore[] = [];
-        for (const store of apiStores) {
-          if (store.category?.id) {
-            const list = storesByCategory.get(store.category.id) ?? [];
-            list.push(store);
-            storesByCategory.set(store.category.id, list);
-          } else {
-            storesWithoutCategory.push(store);
-          }
-          storesByIdMap.set(store.id, store);
-        }
-
-        const mapped: Category[] = apiCategories.map((category) => {
-          const categoryStores = storesByCategory.get(category.id) ?? [];
-          return {
-            id: category.id,
-            title: translateCategory(category.slug, category.name, lang),
-            icon: category.icon ?? category.slug,
-            iconKey: (category.icon && ICON_MAP[category.icon]) ? category.icon : category.slug,
-            items: [...categoryStores]
-              .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
-              .map((store) => ({
-                name: category.slug === 'infrastructure' || category.slug === 'toilets'
-                  ? `${translateStore(store.slug, store.name, lang)} · ${floorLabel(store.floor?.number) ?? '—'} ${tr(lang, 'этаж', 'floor', 'кат')}`
-                  : translateStore(store.slug, store.name, lang),
-                count: 1,
-                storeId: store.id,
-                store,
-              })),
-          };
-        });
-
-        if (storesWithoutCategory.length > 0) {
-          const uncategorized: Category = {
-            id: '__uncategorized',
-            title: tr(lang, 'Другое', 'Other', 'Башка'),
-            icon: 'infrastructure',
-            items: [...storesWithoutCategory]
-              .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
-              .map((store) => ({
-                name: translateStore(store.slug, store.name, lang),
-                count: 1,
-                storeId: store.id,
-                store,
-              })),
-          };
-          mapped.push(uncategorized);
-        }
-
-        setInternalCategories(mapped);
-      } catch (error) {
-        if (!cancelled) {
-          console.error('MallWidget: failed to load categories', error);
-          if (showLoading) {
-            setLoadError(true);
-            trackDataLoadError(
-              'categories',
-              error instanceof Error ? error.message : undefined,
-              panelIdRef.current,
-            );
-          }
-        }
-      } finally {
-        if (!cancelled && showLoading) {
-          setLoading(false);
-        }
-      }
-    }
-
-    loadDataRef.current = loadData;
-    void loadData();
-    const refreshTimer = window.setInterval(() => {
-      void loadData(false);
-    }, MAP_REFETCH_INTERVAL);
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(refreshTimer);
-    };
-  }, [categoriesProp, lang]);
-
-  useEffect(() => {
-    if (categoriesProp || refreshKey == null) return;
-    void loadDataRef.current();
-  }, [categoriesProp, refreshKey]);
 
   useEffect(() => {
     if (selectedStore?.id) trackStoreCardViewed(selectedStore.id, panelIdRef.current);
@@ -494,7 +525,7 @@ export default function MallWidget({
                     <button
                       type="button"
                       className={styles.retryBtn}
-                      onClick={() => loadDataRef.current()}
+                      onClick={onRetry}
                     >
                       {tr(lang, 'Повторить', 'Retry', 'Кабатлау')}
                     </button>

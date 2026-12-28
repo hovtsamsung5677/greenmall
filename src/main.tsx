@@ -1,17 +1,25 @@
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from '@/App';
+import { hydrateQueryCache, startQueryCachePersistence } from '@api/queryCache';
 import '@styles/global.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
+      // Снимок публичных данных карты живёт между перезагрузками до суток.
+      gcTime: 24 * 60 * 60 * 1000,
       retry: 1,
       refetchOnWindowFocus: false,
     },
   },
 });
+
+// Сначала синхронно поднимаем прошлый снимок (данные и иконки доступны
+// в первом же рендере), затем включаем сохранение обновлений.
+hydrateQueryCache(queryClient);
+startQueryCachePersistence(queryClient);
 
 function showFatalError(message: string, stack?: string) {
   const existing = document.getElementById('fatal-error-banner');

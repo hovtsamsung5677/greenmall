@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 
@@ -14,6 +15,17 @@ vi.mock('@pages/AdminPage', () => ({
   ),
 }));
 
+function renderApp() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <App />
+    </QueryClientProvider>,
+  );
+}
+
 describe('App navigation', () => {
   beforeEach(() => {
     window.history.replaceState({}, '', '/');
@@ -26,7 +38,7 @@ describe('App navigation', () => {
 
   it('closes a directly opened admin page without navigating away from the app', async () => {
     window.history.replaceState({}, '', '/admin');
-    render(<App />);
+    renderApp();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Close admin' }));
 
@@ -35,7 +47,7 @@ describe('App navigation', () => {
   });
 
   it('opens admin with an application history entry', async () => {
-    render(<App />);
+    renderApp();
     fireEvent.click(screen.getByRole('button', { name: 'Open admin' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/admin/shop'));
