@@ -18,7 +18,9 @@ describe('resolveAssetUrl', () => {
   });
 
   it('keeps non-loopback absolute URLs and data URLs untouched', () => {
-    expect(resolveAssetUrl('https://cdn.example.com/icon.png')).toBe('https://cdn.example.com/icon.png');
+    expect(resolveAssetUrl('https://cdn.example.com/icon.png')).toBe(
+      'https://cdn.example.com/icon.png',
+    );
     expect(resolveAssetUrl('data:image/png;base64,abc')).toBe('data:image/png;base64,abc');
   });
 });

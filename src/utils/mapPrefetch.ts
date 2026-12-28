@@ -20,7 +20,7 @@ import type {
 } from '@api/types';
 import { CATEGORY_ICONS } from '@utils/categoryIcons';
 import { resolveModelUrl } from '@utils/floors';
-import { normalizeIconAssetUrl, storeIconUrl } from '@utils/storeIcons';
+import { isIconAssetFailed, normalizeIconAssetUrl, storeIconUrl } from '@utils/storeIcons';
 
 const SECONDARY_PREFETCH_STALE_TIME = 30_000;
 /** Не держим экран ожидания из-за медленной/недоступной 3D-модели. */
@@ -93,7 +93,7 @@ export function preloadIconUrls(urls: Array<string | null | undefined>): Promise
 
   for (const raw of urls) {
     const url = raw?.trim();
-    if (!url) continue;
+    if (!url || isIconAssetFailed(url)) continue;
 
     let promise = preloadedIconUrls.get(url);
     if (!promise) {

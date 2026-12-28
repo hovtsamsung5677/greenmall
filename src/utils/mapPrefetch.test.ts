@@ -115,9 +115,7 @@ describe('prefetchMapData', () => {
 
   it('uses a cached snapshot immediately and revalidates it in the background', async () => {
     const client = makeClient();
-    client.setQueryData(queryKeys.floors, [
-      { id: 'f1', number: 1, name: '1 этаж' },
-    ]);
+    client.setQueryData(queryKeys.floors, [{ id: 'f1', number: 1, name: '1 этаж' }]);
     client.setQueryData(queryKeys.stores(200), [
       {
         id: 's1',
@@ -138,7 +136,10 @@ describe('prefetchMapData', () => {
 
     let resolveFloors!: (value: unknown) => void;
     api.fetchFloors.mockImplementation(
-      () => new Promise((resolve) => { resolveFloors = resolve; }),
+      () =>
+        new Promise((resolve) => {
+          resolveFloors = resolve;
+        }),
     );
     api.fetchStores.mockResolvedValue([]);
     api.fetchCategories.mockResolvedValue([]);

@@ -1,8 +1,7 @@
 import { createProjectionCheck } from './mapPerformance';
 import { isDotMode, mapIconSize, mapIconWorldPixels } from './mapIconSize';
-import { CATEGORY_ICONS } from '@utils/categoryIcons';
-import { storeIconUrl } from '@utils/storeIcons';
-import { useMemo, useRef } from 'react';
+import { markIconAssetFailed, storeIconUrl } from '@utils/storeIcons';
+import { useMemo, useRef, useState } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { Vector3 } from 'three';
@@ -27,6 +26,7 @@ export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, select
   selectedStoreId?: string;
 }) {
   const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const [, setIconRevision] = useState(0);
   const { data: infrastructureIcons = [] } = useInfrastructureIcons(floor);
   const entries = useMemo(() => {
     const placements = STORE_LABELS_BY_FLOOR[floor] ?? [];
@@ -103,27 +103,30 @@ export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, select
     }
   });
 
-  return <>{entries.map(({ store, center }) => <Html
-    key={store.id} center position={[center.x - 450, elevation, center.y - 300]}
-    zIndexRange={[40, 20]} wrapperClass={styles.wrapper} style={{ pointerEvents: 'none' }}
-  >
-    <button
-      ref={element => { if (element) buttons.current.set(store.id, element); else buttons.current.delete(store.id); }}
-      className={styles.marker} type="button" aria-label={store.name} title={store.name}
-      data-store-marker="true"
-      aria-pressed={store.id === selectedStoreId}
-      onPointerDown={event => event.stopPropagation()}
-      onClick={event => { event.stopPropagation(); onStoreClick?.(store); }}
+  return <>{entries.map(({ store, center }) => {
+    const iconUrl = storeIconUrl(store);
+    return <Html
+      key={store.id} center position={[center.x - 450, elevation, center.y - 300]}
+      zIndexRange={[40, 20]} wrapperClass={styles.wrapper} style={{ pointerEvents: 'none' }}
     >
-      {storeIconUrl(store)
-        ? <img src={storeIconUrl(store)!} alt="" draggable={false} decoding="async"
-            onError={({ currentTarget }) => {
-              const fallback = CATEGORY_ICONS[store.category?.slug ?? ''];
-              if (fallback && currentTarget.getAttribute('src') !== fallback) currentTarget.src = fallback;
-            }}
-          />
-        : <span className={styles.neutral} aria-hidden="true">{firstLetter(store.name)}</span>}
-      <span className={styles.name}>{store.name}</span>
-    </button>
-  </Html>)}</>;
+      <button
+        ref={element => { if (element) buttons.current.set(store.id, element); else buttons.current.delete(store.id); }}
+        className={styles.marker} type="button" aria-label={store.name} title={store.name}
+        data-store-marker="true"
+        aria-pressed={store.id === selectedStoreId}
+        onPointerDown={event => event.stopPropagation()}
+        onClick={event => { event.stopPropagation(); onStoreClick?.(store); }}
+      >
+        {iconUrl
+          ? <img src={iconUrl} alt="" draggable={false} decoding="async"
+              onError={() => {
+                markIconAssetFailed(iconUrl);
+                setIconRevision((revision) => revision + 1);
+              }}
+            />
+          : <span className={styles.neutral} aria-hidden="true">{firstLetter(store.name)}</span>}
+        <span className={styles.name}>{store.name}</span>
+      </button>
+    </Html>;
+  })}</>;
 }

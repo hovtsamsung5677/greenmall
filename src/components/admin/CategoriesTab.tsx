@@ -5,6 +5,7 @@ import UnsavedChangesModal from '@components/admin/UnsavedChangesModal';
 import DeleteConfirmModal from '@components/admin/DeleteConfirmModal';
 import AdminPagination, { ADMIN_PAGE_SIZE } from '@components/admin/AdminPagination';
 import { slugify, type FieldErrors } from '@utils/adminValidation';
+import { resolveAssetUrl } from '@api/fileAssets';
 import styles from '@styles/AdminPage.module.css';
 
 export type AdminCategoryForm = {
@@ -341,7 +342,7 @@ export default function CategoriesTab({
               {categoryForm.icon && /^(https?:|data:|\/)/.test(categoryForm.icon) ? (
                 <img
                   className={styles.iconPreview}
-                  src={categoryForm.icon}
+                  src={resolveAssetUrl(categoryForm.icon)}
                   alt=""
                 />
               ) : null}

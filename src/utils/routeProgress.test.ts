@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  getCurrentRouteNodeId,
-  getNextRouteFloor,
-  getRouteSegment,
-} from './routeProgress';
+import { getCurrentRouteNodeId, getNextRouteFloor, getRouteSegment } from './routeProgress';
 
 describe('route progress', () => {
   const route = {

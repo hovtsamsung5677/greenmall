@@ -15,8 +15,12 @@ function makeStorage(): QueryCacheStorage & { data: Map<string, string> } {
   return {
     data,
     getItem: (key) => data.get(key) ?? null,
-    setItem: (key, value) => { data.set(key, value); },
-    removeItem: (key) => { data.delete(key); },
+    setItem: (key, value) => {
+      data.set(key, value);
+    },
+    removeItem: (key) => {
+      data.delete(key);
+    },
   };
 }
 
@@ -62,13 +66,7 @@ describe('query cache persistence', () => {
     stop();
 
     const restored = makeClient();
-    expect(
-      hydrateQueryCache(
-        restored,
-        storage,
-        Date.now() + QUERY_CACHE_MAX_AGE + 1,
-      ),
-    ).toBe(false);
+    expect(hydrateQueryCache(restored, storage, Date.now() + QUERY_CACHE_MAX_AGE + 1)).toBe(false);
     expect(restored.getQueryData(['floors'])).toBeUndefined();
     expect(storage.getItem(QUERY_CACHE_STORAGE_KEY)).toBeNull();
   });

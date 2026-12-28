@@ -7,6 +7,11 @@ import { matchesStore } from '@utils/storeSearch';
 import { SearchIcon, ChevronUpIcon, BackIcon, FloorIcon } from "./icons";
 
 import { CATEGORY_ICONS as ICON_MAP } from "@utils/categoryIcons";
+import {
+  isIconAssetFailed,
+  markIconAssetFailed,
+  normalizeIconAssetUrl,
+} from "@utils/storeIcons";
 import styles from "@styles/MallWidget.module.css";
 
 import { fetchCategories, fetchStores, MAX_STORES } from "@api/categories";
@@ -88,7 +93,7 @@ function buildCategories(
     return {
       id: category.id,
       title: translateCategory(category.slug, category.name, lang),
-      icon: category.icon ?? category.slug,
+      icon: normalizeIconAssetUrl(category.icon) ?? category.icon ?? category.slug,
       iconKey: (category.icon && ICON_MAP[category.icon]) ? category.icon : category.slug,
       items: [...categoryStores]
         .sort((a, b) => a.name.localeCompare(b.name, 'ru'))
@@ -258,6 +263,7 @@ function MallWidgetView({
   const [selectedStore, setSelectedStore] = useState<ApiStore | null>(null);
   const [storePromotions, setStorePromotions] = useState<PublicPromotion[]>([]);
   const [panoramaOpen, setPanoramaOpen] = useState(false);
+  const [, setIconRevision] = useState(0);
 
   // При сворачивании сбрасываем состояние только для store-detail: иначе класс
   // storeDetailSlideWrapper (display:flex !important) перебивает grid-схлопывание
@@ -534,10 +540,9 @@ function MallWidgetView({
               <div className={styles.grid}>
                 {categories.map((cat) => {
                   const iconEntry = ICON_MAP[getIconKey(cat)];
-                  const isUrl = (v: string | null | undefined): v is string =>
-                    Boolean(v) && /^(https?:|data:|\/)/.test(v as string);
-                  const iconUrl = isUrl(cat.icon)
-                    ? cat.icon
+                  const uploadedIcon = normalizeIconAssetUrl(cat.icon);
+                  const iconUrl = uploadedIcon && !isIconAssetFailed(uploadedIcon)
+                    ? uploadedIcon
                     : iconEntry ?? null;
                   return (
                     <button
@@ -547,10 +552,9 @@ function MallWidgetView({
                     >
                       {iconUrl ? (
                         <img className={styles.catIcon} src={iconUrl} alt=""
-                          onError={({ currentTarget }) => {
-                            if (iconEntry && currentTarget.getAttribute('src') !== iconEntry) {
-                              currentTarget.src = iconEntry;
-                            }
+                          onError={() => {
+                            markIconAssetFailed(iconUrl);
+                            setIconRevision((revision) => revision + 1);
                           }}
                         />
                       ) : (

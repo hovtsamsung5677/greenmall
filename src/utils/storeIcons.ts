@@ -11,16 +11,38 @@ export function normalizeIconAssetUrl(value: string | null | undefined): string 
   return null;
 }
 
+const failedIconAssets = new Set<string>();
+
+function assetKey(url: string): string {
+  return resolveAssetUrl(url) || url;
+}
+
+/** Запоминает недоступную картинку, чтобы не запрашивать её повторно. */
+export function markIconAssetFailed(url: string | null | undefined): void {
+  const normalized = normalizeIconAssetUrl(url);
+  if (normalized) failedIconAssets.add(assetKey(normalized));
+}
+
+export function isIconAssetFailed(url: string | null | undefined): boolean {
+  const normalized = normalizeIconAssetUrl(url);
+  return normalized ? failedIconAssets.has(assetKey(normalized)) : false;
+}
+
+/** Только для тестов: сбрасывает список недоступных иконок. */
+export function resetFailedIconAssets(): void {
+  failedIconAssets.clear();
+}
+
 /** URL иконки магазина: загруженный файл или значок категории. */
 export function storeIconUrl(store: ApiStore): string | null {
   const fromCategory = normalizeIconAssetUrl(store.category?.icon);
-  if (fromCategory) return fromCategory;
+  if (fromCategory && !isIconAssetFailed(fromCategory)) return fromCategory;
   const fromLogo = normalizeIconAssetUrl(store.logoAsset?.url);
-  if (fromLogo) return fromLogo;
+  if (fromLogo && !isIconAssetFailed(fromLogo)) return fromLogo;
   const categoryKey = store.category?.icon?.trim();
-  return (
+  const bundled =
     (categoryKey ? CATEGORY_ICONS[categoryKey] : undefined) ??
     CATEGORY_ICONS[store.category?.slug ?? ''] ??
-    null
-  );
+    null;
+  return bundled && !isIconAssetFailed(bundled) ? bundled : null;
 }
