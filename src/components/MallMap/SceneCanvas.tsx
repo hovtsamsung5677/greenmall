@@ -1,4 +1,5 @@
 import { mapPixelRatio } from './mapPerformance';
+import { CAMERA_HEIGHT_DEFAULT, CAMERA_HEIGHT_GROUND } from './mapIconSize';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
@@ -14,9 +15,12 @@ import FloorStackStage from './FloorStackStage';
 import type { RouteCameraView } from './useRouteCamera';
 import type { RouteAnimationStyle } from '@utils/routeAnimationStyle';
 
-export const CAMERA_HEIGHT_DEFAULT = 900;
-export const CAMERA_HEIGHT_GROUND = 120000;
+export { CAMERA_HEIGHT_DEFAULT, CAMERA_HEIGHT_GROUND } from './mapIconSize';
 export const DEFAULT_MAP_ZOOM = 2.3;
+/** Минимальный зум = максимальное отдаление (maxDistance = baseHeight * 2 / 1.2). */
+export const MIN_MAP_ZOOM = 1.2;
+/** Максимальный зум = максимальное приближение. */
+export const MAX_MAP_ZOOM = 6;
 
 export interface CameraConfig {
   position: [number, number, number];
@@ -529,8 +533,8 @@ export function SceneCanvas({
         enableDamping
         dampingFactor={0.08}
         enableZoom
-        minDistance={(activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT) * 0.1}
-        maxDistance={(activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT) * 5}
+        minDistance={(activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT) * 2 / MAX_MAP_ZOOM}
+        maxDistance={(activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT) * 2 / MIN_MAP_ZOOM}
         minPolarAngle={0}
         maxPolarAngle={Math.PI / 6}
         minAzimuthAngle={0}
@@ -543,7 +547,7 @@ export function SceneCanvas({
           const baseHeight = activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
           const distance = controls.object.position.distanceTo(controls.target);
           if (distance <= 0) return;
-          const nextZoom = Math.min(15, Math.max(0.4, baseHeight * 2 / distance));
+          const nextZoom = Math.min(MAX_MAP_ZOOM, Math.max(MIN_MAP_ZOOM, baseHeight * 2 / distance));
           onZoomChange(+nextZoom.toFixed(2));
         }}
         mouseButtons={{

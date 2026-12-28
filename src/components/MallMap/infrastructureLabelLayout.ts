@@ -57,18 +57,15 @@ export function placeInfrastructureLabels(
     const halfW = item.width / 2;
     const halfH = item.height / 2;
     const defaultY = iconSize / 2 + LABEL_GAP + halfH;
-    const rowStep = item.height + 3;
     const sideX = iconSize / 2 + LABEL_GAP + halfW;
 
+    // Только ближайшие позиции вплотную к иконке: лучше небольшое пересечение,
+    // чем подпись, уехавшая далеко от своего объекта.
     const candidates: Array<[number, number]> = [
       [0, defaultY],
       [0, -defaultY],
-      [0, defaultY + rowStep],
-      [0, -(defaultY + rowStep)],
       [sideX, 0],
       [-sideX, 0],
-      [0, defaultY + rowStep * 2],
-      [0, -(defaultY + rowStep * 2)],
     ];
 
     let bestCandidate = candidates[0];

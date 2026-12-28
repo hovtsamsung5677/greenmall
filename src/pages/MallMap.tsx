@@ -56,7 +56,7 @@ import {
 
 import { useCachedGLTF, clearGLTFCache } from '@components/MallMap/gltfCache';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { SceneCanvas, makeCameraConfig, CAMERA_HEIGHT_DEFAULT, CAMERA_HEIGHT_GROUND, DEFAULT_MAP_ZOOM, type CameraConfig } from '@components/MallMap/SceneCanvas';
+import { SceneCanvas, makeCameraConfig, CAMERA_HEIGHT_DEFAULT, CAMERA_HEIGHT_GROUND, DEFAULT_MAP_ZOOM, MIN_MAP_ZOOM, MAX_MAP_ZOOM, type CameraConfig } from '@components/MallMap/SceneCanvas';
 import { makePlanToScene } from '@components/MallMap/FloorScene';
 import type { PlanMetrics, UpwardShaft } from '@components/MallMap/FloorScene';
 
@@ -649,7 +649,7 @@ export default function MallMap({
     const currentDistance = offset.length();
     if (currentDistance <= 0) return;
 
-    const nextZoom = Math.min(15, Math.max(0.4, baseHeight * 2 / currentDistance + delta));
+    const nextZoom = Math.min(MAX_MAP_ZOOM, Math.max(MIN_MAP_ZOOM, baseHeight * 2 / currentDistance + delta));
     const distance = baseHeight * 2 / nextZoom;
     if (Math.abs(currentDistance - distance) < 0.001) return;
 

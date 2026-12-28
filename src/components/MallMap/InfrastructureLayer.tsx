@@ -1,5 +1,5 @@
 import { createProjectionCheck } from './mapPerformance';
-import { DOT_MODE_MAX_PIXELS, mapIconSize, mapIconWorldPixels } from './mapIconSize';
+import { isDotMode, mapIconSize, mapIconWorldPixels } from './mapIconSize';
 import { placeInfrastructureLabels } from './infrastructureLabelLayout';
 import { useRef } from 'react';
 import { Html } from '@react-three/drei';
@@ -42,7 +42,8 @@ export function InfrastructureLayer({ floor, elevation }: { floor: number; eleva
       return { x: (p.x + 1) * size.width / 2, y: (1 - p.y) * size.height / 2, z: p.z };
     };
     const iconSize = mapIconSize(project);
-    const dotMode = mapIconWorldPixels(project) < DOT_MODE_MAX_PIXELS;
+    const rawIconSize = mapIconWorldPixels(project);
+    const dotMode = isDotMode(rawIconSize, size.height, floor);
     const viewportWidth = Math.round(size.width);
     const layoutItems = [];
     for (const point of points) {
