@@ -302,7 +302,7 @@ export default function InfrastructureIconsTab({
   const activeFloors = floors.filter((floor) => floor.isActive);
   const floor = activeFloors.find((item) => item.id === floorId) ?? activeFloors[0];
 
-  const icons = useInfrastructureIcons(floor?.number ?? 0);
+  const icons = useInfrastructureIcons(floor?.number ?? 0, { enabled: Boolean(floor) });
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);

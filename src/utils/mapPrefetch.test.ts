@@ -91,6 +91,28 @@ describe('prefetchMapData', () => {
     vi.clearAllMocks();
   });
 
+  it('prefetches infrastructure icons for zero and negative floors', async () => {
+    api.fetchFloors.mockResolvedValue([
+      { id: 'f0', number: 0, name: '0 этаж' },
+      { id: 'fm1', number: -1, name: '-1 этаж' },
+    ]);
+    api.fetchStores.mockResolvedValue([]);
+    api.fetchFloorScene.mockResolvedValue({
+      floor: { id: 'f0', number: 0, name: '0 этаж' },
+      stores: [],
+    });
+    const client = makeClient();
+
+    await prefetchMapData(client);
+
+    expect(api.fetchInfrastructureIcons).toHaveBeenCalledWith(0, expect.anything());
+    expect(api.fetchInfrastructureIcons).toHaveBeenCalledWith(-1, expect.anything());
+    await vi.waitFor(() => {
+      expect(client.getQueryData(infrastructureIconsKey(0))).toEqual([]);
+      expect(client.getQueryData(infrastructureIconsKey(-1))).toEqual([]);
+    });
+  });
+
   it('warms queries, the first floor scene, floor icons and store icons', async () => {
     const client = makeClient();
     await prefetchMapData(client);

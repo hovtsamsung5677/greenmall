@@ -47,7 +47,7 @@ export function useInfrastructureIcons(
   return useQuery({
     queryKey: infrastructureIconsKey(floor),
     queryFn: ({ signal }) => fetchInfrastructureIcons(floor, signal),
-    enabled: (options?.enabled ?? true) && floor > 0,
+    enabled: options?.enabled ?? true,
     staleTime: MAP_REFETCH_INTERVAL,
     refetchInterval: MAP_REFETCH_INTERVAL,
   });

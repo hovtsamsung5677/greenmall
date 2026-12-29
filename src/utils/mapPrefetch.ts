@@ -162,12 +162,9 @@ function readCachedCritical(queryClient: QueryClient): CriticalMapData | null {
   const graph = queryClient.getQueryData<FloorGraphData>(
     queryKeys.floorGraph(firstFloor.id),
   );
-  const icons =
-    firstFloor.number > 0
-      ? queryClient.getQueryData<InfrastructureIcon[]>(
-          infrastructureIconsKey(firstFloor.number),
-        )
-      : [];
+  const icons = queryClient.getQueryData<InfrastructureIcon[]>(
+    infrastructureIconsKey(firstFloor.number),
+  );
   if (scene === undefined || graph === undefined || icons === undefined) return null;
 
   const panelId = findPanelNodeId(graph.nodes, graph.edges);
@@ -275,20 +272,18 @@ async function fetchCritical(queryClient: QueryClient): Promise<CriticalMapData>
           retry: false,
         })
         .catch(() => queryClient.getQueryData<ApiFloorScene>(sceneKey) ?? null),
-      firstFloor.number > 0
-        ? queryClient
-            .fetchQuery<InfrastructureIcon[]>({
-              queryKey: iconsKey,
-              queryFn: ({ signal }) =>
-                fetchInfrastructureIcons(firstFloor.number, signal),
-              staleTime: 0,
-              retry: false,
-            })
-            .catch(
-              () =>
-                queryClient.getQueryData<InfrastructureIcon[]>(iconsKey) ?? [],
-            )
-        : Promise.resolve([]),
+      queryClient
+        .fetchQuery<InfrastructureIcon[]>({
+          queryKey: iconsKey,
+          queryFn: ({ signal }) =>
+            fetchInfrastructureIcons(firstFloor.number, signal),
+          staleTime: 0,
+          retry: false,
+        })
+        .catch(
+          () =>
+            queryClient.getQueryData<InfrastructureIcon[]>(iconsKey) ?? [],
+        ),
       queryClient
         .fetchQuery<FloorGraphData>({
           queryKey: graphKey,
@@ -364,7 +359,6 @@ async function prefetchFloorModel(
 
 function prefetchOtherFloorIcons(queryClient: QueryClient, floors: ApiFloor[]): void {
   for (const floor of floors) {
-    if (floor.number <= 0) continue;
     // Первый этаж уже загружен критически; остальные — заранее, чтобы
     // переключение этажа не ждало появления иконок инфраструктуры.
     void queryClient
