@@ -53,6 +53,7 @@ export default function FloorStackStage({
   controlsRef,
 }: FloorStackStageProps) {
   const movingRef = useRef<Group>(null);
+  const currentRef = useRef<Group>(null);
   const nextRef = useRef<Group>(null);
   const elapsed = useRef(0);
   const finished = useRef(false);
@@ -101,6 +102,7 @@ export default function FloorStackStage({
 
     moving.position.y = 0;
     upcoming.position.y = isUp ? gap : -gap;
+    if (currentRef.current) currentRef.current.visible = true;
 
     if (active && !wasActive.current) {
       elapsed.current = 0;
@@ -196,6 +198,11 @@ export default function FloorStackStage({
     const floorT = easeInOutQuint((t - travelStart) / (travelEnd - travelStart));
     moving.position.y = (isUp ? -1 : 1) * gap * THREE.MathUtils.clamp(floorT, 0, 1);
 
+    // После вертикального проезда старый этаж уже не нужен: при движении вниз
+    // он остаётся над целевым этажом и перекрывает его, когда камера
+    // возвращается в вид сверху. Скрываем его до завершения перехода.
+    if (currentRef.current) currentRef.current.visible = t < travelEnd;
+
     if (controls?.object) {
       controls.object.position.copy(tmpPosition);
       controls.object.updateProjectionMatrix();
@@ -217,7 +224,7 @@ export default function FloorStackStage({
 
   return (
     <group ref={movingRef}>
-      <group>{current}</group>
+      <group ref={currentRef}>{current}</group>
       <group ref={nextRef}>{next}</group>
     </group>
   );
