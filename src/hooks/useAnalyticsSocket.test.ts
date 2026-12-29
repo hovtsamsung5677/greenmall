@@ -40,6 +40,7 @@ describe('useAnalyticsSocket', () => {
   });
 
   it('uses the latest stats callback without reconnecting', () => {
+    vi.useFakeTimers();
     const firstCallback = vi.fn();
     const secondCallback = vi.fn();
     const { rerender } = renderHook(({ callback }) => useAnalyticsSocket(callback), {
@@ -47,7 +48,12 @@ describe('useAnalyticsSocket', () => {
     });
 
     rerender({ callback: secondCallback });
-    act(() => handlers.get('statsUpdate')?.());
+    act(() => {
+      handlers.get('statsUpdate')?.();
+      handlers.get('statsUpdate')?.();
+      vi.advanceTimersByTime(1000);
+    });
+    vi.useRealTimers();
 
     expect(firstCallback).not.toHaveBeenCalled();
     expect(secondCallback).toHaveBeenCalledOnce();

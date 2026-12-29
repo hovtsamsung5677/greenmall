@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { resolveAssetUrl } from '@api/fileAssets';
 import { fetchPublicAd, trackAdEvent } from '@api/publicAds';
-import type { PublicAd } from '@api/types';
+import { useQuery } from '@tanstack/react-query';
+import { publicApiGet } from '@api/client';
+import { fetchPublicPromotion } from '@api/promotions';
+import { loadLang, tr } from '@utils/lang';
+import type { ApiStore, PublicAd } from '@api/types';
 import styles from '@styles/MallMap.module.css';
 
 interface PublicAdBannerProps {
@@ -57,6 +61,21 @@ export default function PublicAdBanner({
     });
   }, [ad, slotCode]);
 
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const target = ad?.ad?.target;
+  const detail = useQuery({
+    queryKey: ['ad-target', target?.store?.id, target?.promotion?.slug],
+    enabled: detailOpen && Boolean(target?.store || target?.promotion),
+    queryFn: async () => {
+      if (target?.store) {
+        const store = await publicApiGet<ApiStore>(`/public/stores/${encodeURIComponent(target.store.id)}`);
+        return { title: store.name, text: store.description, extra: store.roomNumber };
+      }
+      const promotion = await fetchPublicPromotion(target!.promotion!.slug);
+      return { title: promotion.title, text: promotion.description, extra: promotion.terms };
+    },
+  });
   if (!ad || loading || error) return null;
   if (!ad.ad) return null;
 
@@ -66,7 +85,9 @@ export default function PublicAdBanner({
     ? resolveAssetUrl(creative.asset.url)
     : null;
 
+  const actionable = Boolean(target?.url || target?.store || target?.promotion);
   const handleClick = () => {
+    if (!actionable) return;
     trackAdEvent({
       campaignId: selectedAd.campaignId,
       slotCode,
@@ -77,17 +98,22 @@ export default function PublicAdBanner({
     if (selectedAd.target.url) {
       window.open(selectedAd.target.url, '_blank', 'noopener,noreferrer');
     }
+    if (target?.store || target?.promotion) {
+      setDetailOpen(true);
+      dialog.current?.showModal();
+    }
     if (onAdClick) {
       onAdClick(selectedAd);
     }
   };
 
   return (
+    <>
     <div
       className={styles.mobileAdBanner}
       onClick={handleClick}
-      role="button"
-      tabIndex={0}
+      role={actionable ? "button" : undefined}
+      tabIndex={actionable ? 0 : undefined}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
@@ -108,5 +134,13 @@ export default function PublicAdBanner({
         </div>
       )}
     </div>
+    <dialog ref={dialog} onClose={() => setDetailOpen(false)} aria-labelledby="ad-detail-title">
+      <h2 id="ad-detail-title">{detail.data?.title ?? target?.store?.name ?? target?.promotion?.title}</h2>
+      {detail.isError && <p>{tr(loadLang(), 'Не удалось загрузить данные', 'Could not load details', 'Мәгълүматны йөкләп булмады')}</p>}
+      <p>{detail.data?.text}</p>
+      <p>{detail.data?.extra}</p>
+      <button onClick={() => dialog.current?.close()}>{tr(loadLang(), 'Закрыть', 'Close', 'Ябу')}</button>
+    </dialog>
+    </>
   );
 }

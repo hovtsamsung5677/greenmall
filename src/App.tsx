@@ -6,6 +6,7 @@ import { invalidatePublicQueries } from '@api/queryCache';
 import { isAdminPath } from '@hooks/useAdminRoute';
 import {
   getSessionId,
+  isKioskMode,
   resolveTrackSource,
   trackSessionEnded,
   trackSessionReset,
@@ -93,9 +94,16 @@ function App() {
     }
   }, []);
 
+  function resetFloorUrl() {
+    const url = new URL(window.location.href);
+    url.searchParams.set('floor', '1');
+    window.history.replaceState({}, '', url);
+  }
+
   const resetTimer = useCallback(() => {
     clearTimers();
     setShowIdleWarning(false);
+    if (!showMap || isAdmin || shareToken || panoramaStoreId || !isKioskMode()) return;
     warningRef.current = setTimeout(() => {
       setShowIdleWarning(true);
     }, IDLE_TIMEOUT - IDLE_WARNING_LEAD);
@@ -116,11 +124,11 @@ function App() {
         void getSessionId();
       }
       // Возвращаемся на экран ожидания киоска и сбрасываем этаж на 1-й.
-      window.history.replaceState({}, '', '/?floor=1');
+      resetFloorUrl();
       setShowMap(false);
       setJustOpened(false);
     }, IDLE_TIMEOUT);
-  }, [clearTimers]);
+  }, [clearTimers, showMap, isAdmin, shareToken, panoramaStoreId]);
 
   useEffect(() => {
     resetTimer();
@@ -174,7 +182,7 @@ function App() {
   // На экране ожидания/после F5 всегда сбрасываем этаж на 1-й (киоск).
   useEffect(() => {
     if (!showMap && !isAdmin && !shareToken && !panoramaStoreId) {
-      window.history.replaceState({}, '', '/?floor=1');
+      resetFloorUrl();
     }
   }, [showMap, isAdmin, shareToken, panoramaStoreId]);
 
@@ -188,7 +196,7 @@ function App() {
       document.exitPointerLock();
     }
     // Киоск всегда открывается с 1-го этажа.
-    window.history.replaceState({}, '', '/?floor=1');
+    resetFloorUrl();
     setShowMap(true);
     setJustOpened(true);
   }

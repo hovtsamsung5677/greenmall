@@ -12,7 +12,9 @@ const START_NODE_PRIORITY: ApiRouteNode['type'][] = [
 export function findRouteStartNode(
   nodes: ApiRouteNode[],
   edges: ApiRouteEdge[],
+  installedNodeId?: string | null,
 ): ApiRouteNode | null {
+  if (installedNodeId) return nodes.find(node => node.id === installedNodeId) ?? null;
   const connectedIds = new Set<string>();
   for (const edge of edges) {
     connectedIds.add(edge.fromNodeId);

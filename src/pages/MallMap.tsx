@@ -262,6 +262,8 @@ export default function MallMap({
     routeNodes,
     routeEdges,
     evacuationStairs,
+    installedNodeId,
+    installedFloorId,
     panelId,
     headerBanner,
     allStores,
@@ -541,9 +543,11 @@ export default function MallMap({
       storeSlug,
     });
     if (!floors.length) return;
-    const firstFloor = floors.find((floor) => floor.number === 1);
-    if (!firstFloor) {
-      setRouteError(tr(lang, 'Первый этаж не найден', 'First floor not found', 'Беренче кат табылмады'));
+    const startFloor = installedNodeId
+      ? floors.find((floor) => floor.id === installedFloorId)
+      : floors.find((floor) => floor.number === 1);
+    if (!startFloor) {
+      setRouteError(tr(lang, 'Этаж стартовой панели не найден', 'Starting panel floor not found', 'Беренче кат табылмады'));
       return;
     }
 
@@ -556,16 +560,16 @@ export default function MallMap({
     setTransferTarget(null);
     setManualTransferTarget(null);
     setRouteSegmentIndex(0);
-    setActiveFloor(firstFloor.number);
+    setActiveFloor(startFloor.number);
     try {
-      const [firstFloorNodes, firstFloorEdges] = await Promise.all([
-        fetchPublicRouteNodes(firstFloor.id),
-        fetchPublicRouteEdges(firstFloor.id),
+      const [startFloorNodes, startFloorEdges] = await Promise.all([
+        fetchPublicRouteNodes(startFloor.id),
+        fetchPublicRouteEdges(startFloor.id),
       ]);
-      const startNode = findRouteStartNode(firstFloorNodes, firstFloorEdges);
+      const startNode = findRouteStartNode(startFloorNodes, startFloorEdges, installedNodeId);
       if (!startNode) {
         throw new Error(
-          tr(lang, 'Не найдена стартовая панель на первом этаже', 'Start panel not found on the first floor', 'Беренче каттагы башлангыч терминал табылмады'),
+          tr(lang, 'Не найдена стартовая панель на этаже', 'Start panel not found on the floor', 'Беренче каттагы башлангыч терминал табылмады'),
         );
       }
 

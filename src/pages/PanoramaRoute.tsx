@@ -1,6 +1,6 @@
 import { loadLang, tr } from '@utils/lang';
 import { useEffect, useState } from 'react';
-import { fetchStores } from '@api/categories';
+import { publicApiGet } from '@api/client';
 import { resolveAssetUrl } from '@api/fileAssets';
 import StorePanoramaModal from '@components/mall-widget/StorePanoramaModal';
 import type { ApiStore } from '@api/types';
@@ -16,9 +16,8 @@ export default function PanoramaRoute({ storeId, onClose }: PanoramaRouteProps) 
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchStores(200, controller.signal)
-      .then((stores) => {
-        const found = stores.find((s) => s.id === storeId) ?? null;
+    publicApiGet<ApiStore>(`/public/stores/${encodeURIComponent(storeId)}`, controller.signal)
+      .then((found) => {
         if (!found) setError(tr(loadLang(), 'Магазин не найден', 'Store not found', 'Кибет табылмады'));
         else if (!found.panoramaAsset?.url) setError(tr(loadLang(), 'Панорама не загружена', 'Panorama unavailable', 'Панорама йөкләнмәгән'));
         else setStore(found);

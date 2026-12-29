@@ -28,12 +28,12 @@ export default function RouteShareView({ token }: { token: string }) {
 
   // QR-код отсканирован: фиксируем переход в онлайн-карту одним событием
   // на открытие страницы. clientEventId делает повторную отправку идемпотентной.
-  const qrTrackedRef = useRef(false);
+  const qrTrackedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (qrTrackedRef.current) return;
-    qrTrackedRef.current = true;
+    if (!route || qrTrackedRef.current === token) return;
+    qrTrackedRef.current = token;
     trackQrScanned(token, route?.targetStore?.id ?? null);
-  }, [token, route?.targetStore?.id]);
+  }, [token, route]);
 
   const routeError = error instanceof Error ? error.message : error ? String(error) : null;
 

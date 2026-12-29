@@ -14,7 +14,7 @@ import {
 } from "@utils/storeIcons";
 import styles from "@styles/MallWidget.module.css";
 
-import { fetchCategories, fetchStores, MAX_STORES } from "@api/categories";
+import { fetchCategories, fetchStores } from "@api/categories";
 import { resolveAssetUrl } from "@api/fileAssets";
 import { fetchPublicPromotions, type PublicPromotion } from "@api/promotions";
 import { MAP_REFETCH_INTERVAL, queryKeys } from "@api/queryKeys";
@@ -159,8 +159,8 @@ function MallWidgetConnected(props: MallWidgetProps) {
     refetchInterval: MAP_REFETCH_INTERVAL,
   });
   const storesQuery = useQuery({
-    queryKey: queryKeys.stores(MAX_STORES),
-    queryFn: ({ signal }) => fetchStores(MAX_STORES, signal),
+    queryKey: queryKeys.stores,
+    queryFn: ({ signal }) => fetchStores(signal),
     staleTime: MAP_REFETCH_INTERVAL,
     refetchInterval: MAP_REFETCH_INTERVAL,
   });

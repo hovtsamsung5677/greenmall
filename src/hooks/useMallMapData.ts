@@ -40,10 +40,12 @@ export function useMallMapData(
   const routeNodes = floorGraphQuery.data?.nodes ?? EMPTY_ROUTE_NODES;
   const routeEdges = floorGraphQuery.data?.edges ?? EMPTY_ROUTE_EDGES;
 
+  const installedNodeId = new URLSearchParams(window.location.search).get('panelNodeId');
   const panelNodeId = useMemo(() => {
+    if (installedNodeId) return installedNodeId;
     if (!routeNodes.length) return null;
     return findPanelNodeId(routeNodes, routeEdges);
-  }, [routeNodes, routeEdges]);
+  }, [installedNodeId, routeNodes, routeEdges]);
 
   const panelQuery = useQuery({
     queryKey: queryKeys.panelByNode(panelNodeId),
@@ -63,8 +65,8 @@ export function useMallMapData(
   });
 
   const storesQuery = useQuery({
-    queryKey: queryKeys.stores(200),
-    queryFn: ({ signal }) => fetchStores(200, signal),
+    queryKey: queryKeys.stores,
+    queryFn: ({ signal }) => fetchStores(signal),
     staleTime: MAP_REFETCH_INTERVAL,
     refetchInterval: MAP_REFETCH_INTERVAL,
   });
@@ -81,6 +83,8 @@ export function useMallMapData(
     routeNodes,
     routeEdges,
     evacuationStairs: floorGraphQuery.data?.stairs ?? EMPTY_ROUTE_NODES,
+    installedNodeId,
+    installedFloorId: panelQuery.data?.floorId,
     panelId: panelQuery.data?.id ?? null,
     headerBanner: headerBannerQuery.data ?? null,
     allStores,

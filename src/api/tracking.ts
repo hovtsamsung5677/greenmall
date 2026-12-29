@@ -103,7 +103,7 @@ function isMobileUserAgent(): boolean {
 }
 
 /** Явный признак киоска в URL — приоритетнее userAgent (тач-киоски). */
-function isKioskMode(): boolean {
+export function isKioskMode(): boolean {
   if (typeof window === 'undefined') return false;
   try {
     const params = new URLSearchParams(window.location.search);

@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { fetchCategories, fetchStores, MAX_STORES } from '@api/categories';
+import { fetchCategories, fetchStores } from '@api/categories';
 import { resolveAssetUrl } from '@api/fileAssets';
 import { fetchFloorGraph, findPanelNodeId, type FloorGraphData } from '@api/floorGraph';
 import { fetchFloorScene, fetchFloors } from '@api/floors';
@@ -148,7 +148,7 @@ function preloadCriticalIcons(data: CriticalMapData): Promise<void> {
 
 function readCachedCritical(queryClient: QueryClient): CriticalMapData | null {
   const floors = queryClient.getQueryData<ApiFloor[]>(queryKeys.floors);
-  const stores = queryClient.getQueryData<ApiStore[]>(queryKeys.stores(MAX_STORES));
+  const stores = queryClient.getQueryData<ApiStore[]>(queryKeys.stores);
   const categories = queryClient.getQueryData<ApiCategory[]>(queryKeys.categories);
   const firstFloor = floors ? pickFirstFloor(floors) : null;
 
@@ -167,7 +167,7 @@ function readCachedCritical(queryClient: QueryClient): CriticalMapData | null {
   );
   if (scene === undefined || graph === undefined || icons === undefined) return null;
 
-  const panelId = findPanelNodeId(graph.nodes, graph.edges);
+  const panelId = new URLSearchParams(window.location.search).get('panelNodeId') ?? findPanelNodeId(graph.nodes, graph.edges);
   const panel = panelId
     ? queryClient.getQueryData<PublicPanel>(queryKeys.panelByNode(panelId))
     : null;
@@ -202,7 +202,7 @@ function readCachedCritical(queryClient: QueryClient): CriticalMapData | null {
  */
 async function fetchCritical(queryClient: QueryClient): Promise<CriticalMapData> {
   const floorsKey = queryKeys.floors;
-  const storesKey = queryKeys.stores(MAX_STORES);
+  const storesKey = queryKeys.stores;
   const categoriesKey = queryKeys.categories;
   const bannerKey = queryKeys.activeHeaderBanner;
 
@@ -218,7 +218,7 @@ async function fetchCritical(queryClient: QueryClient): Promise<CriticalMapData>
     queryClient
       .fetchQuery<ApiStore[]>({
         queryKey: storesKey,
-        queryFn: ({ signal }) => fetchStores(MAX_STORES, signal),
+        queryFn: ({ signal }) => fetchStores(signal),
         staleTime: 0,
         retry: false,
       })
@@ -298,7 +298,7 @@ async function fetchCritical(queryClient: QueryClient): Promise<CriticalMapData>
     scene = sceneResult;
     icons = iconsResult;
     graph = graphResult;
-    panelId = findPanelNodeId(graph.nodes, graph.edges);
+    panelId = new URLSearchParams(window.location.search).get('panelNodeId') ?? findPanelNodeId(graph.nodes, graph.edges);
 
     if (panelId) {
       const panelKey = queryKeys.panelByNode(panelId);

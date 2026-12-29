@@ -20,7 +20,6 @@ vi.mock('@api/floors', () => ({
 vi.mock('@api/categories', () => ({
   fetchStores: api.fetchStores,
   fetchCategories: api.fetchCategories,
-  MAX_STORES: 200,
 }));
 vi.mock('@api/infrastructureIcons', () => ({
   fetchInfrastructureIcons: api.fetchInfrastructureIcons,
@@ -118,7 +117,7 @@ describe('prefetchMapData', () => {
     await prefetchMapData(client);
 
     expect(client.getQueryData(queryKeys.floors)).toHaveLength(2);
-    expect(client.getQueryData(queryKeys.stores(200))).toHaveLength(2);
+    expect(client.getQueryData(queryKeys.stores)).toHaveLength(2);
     expect(client.getQueryData(queryKeys.categories)).toHaveLength(1);
     expect(api.fetchFloorScene).toHaveBeenCalledWith('f1', expect.anything());
     expect(preloadedImages).toContain('/uploads/logo.png');
@@ -138,7 +137,7 @@ describe('prefetchMapData', () => {
   it('uses a cached snapshot immediately and revalidates it in the background', async () => {
     const client = makeClient();
     client.setQueryData(queryKeys.floors, [{ id: 'f1', number: 1, name: '1 этаж' }]);
-    client.setQueryData(queryKeys.stores(200), [
+    client.setQueryData(queryKeys.stores, [
       {
         id: 's1',
         name: 'Store 1',
@@ -175,7 +174,7 @@ describe('prefetchMapData', () => {
 
     resolveFloors([{ id: 'f1', number: 1, name: '1 этаж' }]);
     await vi.waitFor(() => {
-      expect(client.getQueryData(queryKeys.stores(200))).toEqual([]);
+      expect(client.getQueryData(queryKeys.stores)).toEqual([]);
     });
     // Дожидаемся завершения фоновой ревалидации, чтобы она не влияла на следующий тест.
     await vi.waitFor(() => {

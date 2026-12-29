@@ -38,3 +38,36 @@ test('opens the admin login without a stored session', async ({ page }) => {
   await expect(page).toHaveURL(/\/admin\/login$/);
   await expect(page.getByRole('button', { name: 'Войти' })).toBeVisible();
 });
+
+for (const mode of ['kiosk', 'mobile']) {
+  test(`idle reset respects ${mode} mode and keeps installation parameters`, async ({ page }) => {
+    if (mode === 'mobile')
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'userAgentData', { value: { mobile: true } });
+      });
+    await page.clock.install();
+    await page.route('**/api/public/**', (route) => route.fulfill({ json: [] }));
+    await page.goto(mode === 'kiosk' ? '/?mode=kiosk&panelNodeId=two' : '/');
+    const entry = page.getByRole('button', { name: 'Открыть карту торгового центра' });
+    await entry.press('Enter');
+    await expect(entry).toBeHidden();
+    await page.clock.fastForward(181_000);
+    if (mode === 'kiosk') {
+      await expect(entry).toBeVisible();
+      await expect(page).toHaveURL(/panelNodeId=two/);
+    } else await expect(entry).toBeHidden();
+  });
+}
+
+test('opens the panorama directly by store id beyond the original catalogue limit', async ({
+  page,
+}) => {
+  await page.route('**/api/public/stores/204', (route) =>
+    route.fulfill({
+      json: { id: '204', name: 'Bookshop', panoramaAsset: { url: '/favicon.svg' } },
+    }),
+  );
+  await page.goto('/?panorama=204');
+  await expect(page.getByRole('dialog', { name: /Bookshop/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Bookshop/ })).toBeVisible();
+});

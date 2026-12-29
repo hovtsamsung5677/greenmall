@@ -30,3 +30,9 @@ describe('findRouteStartNode', () => {
     expect(findRouteStartNode([], [])).toBeNull();
   });
 });
+
+it('uses the installed node with two kiosks and rejects a different floor', () => {
+  const nodes = [node('one', 'PANEL'), node('two', 'PANEL')];
+  for (const id of ['one', 'two']) expect(findRouteStartNode(nodes, [], id)?.id).toBe(id);
+  expect(findRouteStartNode(nodes.slice(0, 1), [], 'two')).toBeNull();
+});

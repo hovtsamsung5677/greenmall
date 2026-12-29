@@ -253,7 +253,7 @@ export interface AdAnalyticsMetrics {
   ctr: number;
 }
 
-export interface AdAnalyticsSummary extends AdAnalyticsMetrics {}
+export type AdAnalyticsSummary = AdAnalyticsMetrics;
 
 export interface AdAnalyticsConversion {
   from: string | null;

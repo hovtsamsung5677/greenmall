@@ -40,8 +40,13 @@ export function useAnalyticsSocket(onStatsUpdate: () => void): { ready: boolean 
       // channel is live
     });
 
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     socket.on('statsUpdate', () => {
-      callbackRef.current();
+      if (refreshTimer !== undefined) return;
+      refreshTimer = setTimeout(() => {
+        refreshTimer = undefined;
+        callbackRef.current();
+      }, 1000);
     });
 
     socket.on('disconnect', (reason) => {
@@ -51,6 +56,7 @@ export function useAnalyticsSocket(onStatsUpdate: () => void): { ready: boolean 
     });
 
     return () => {
+      clearTimeout(refreshTimer);
       socket.disconnect();
     };
   }, []);

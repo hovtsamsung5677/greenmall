@@ -2,7 +2,7 @@ export const queryKeys = {
   floors: ['floors'] as const,
   floorScene: (floorId: string | null | undefined) => ['floorScene', floorId] as const,
   floorGraph: (floorId: string | null | undefined) => ['floorGraph', floorId] as const,
-  stores: (limit: number) => ['stores', { limit }] as const,
+  stores: ['stores', 'all'] as const,
   categories: ['categories'] as const,
   activeHeaderBanner: ['headerBanner', 'active'] as const,
   panelByNode: (nodeId: string | null | undefined) => ['panel', 'byNode', nodeId] as const,
