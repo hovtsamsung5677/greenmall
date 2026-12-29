@@ -32,6 +32,8 @@ import {
   type UpdateStoreInput,
   type UpdateTenantInput,
 } from '@api/admin';
+import { useQueryClient } from '@tanstack/react-query';
+import { invalidatePublicQueries } from '@api/queryCache';
 import { useAdminSession } from '@hooks/useAdminSession';
 import type { AdminUser } from '@api/client';
 import ForbiddenState from '@components/admin/ForbiddenState';
@@ -163,6 +165,7 @@ export interface AdminPageProps {
 }
 
 export default function AdminPage({ onClose }: AdminPageProps = {}) {
+  const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [categoryErrors, setCategoryErrors] = useState<FieldErrors>({});
@@ -371,6 +374,14 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
     setStoreForm(createEmptyStoreForm());
     setTenantForm(emptyTenantForm);
     setPromotionForm(createEmptyPromotionForm());
+  }
+
+  function syncAfterAdminChange() {
+    // Публичный кеш карты и админские списки должны обновиться сразу,
+    // в том числе при каскадных изменениях (например, скрытие магазина
+    // деактивирует его акции) — без перезагрузки страницы.
+    void invalidatePublicQueries(queryClient);
+    if (user) void loadData(user);
   }
 
   function validateCategoryForm(form: AdminCategoryForm): FieldErrors {
@@ -635,6 +646,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
           prev.map((cat) => (cat.id === updated.id ? updated : cat)),
         );
         setNotice('Категория сохранена.');
+        syncAfterAdminChange();
       } else {
         const dto: CreateCategoryInput = {
           name,
@@ -647,6 +659,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
         const created = await createAdminCategory(dto);
         setCategories((prev) => [...prev, created]);
         setNotice('Категория создана.');
+        syncAfterAdminChange();
       }
 
       setCategoryForm(emptyCategoryForm);
@@ -666,6 +679,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       const deleted = await deleteAdminCategory(id);
       setCategories((prev) => prev.map((cat) => (cat.id === deleted.id ? deleted : cat)));
       setNotice('Категория скрыта.');
+      syncAfterAdminChange();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось удалить категорию');
     } finally {
@@ -727,6 +741,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
           prev.map((store) => (store.id === updated.id ? updated : store)),
         );
         setNotice('Магазин сохранён.');
+        syncAfterAdminChange();
       } else {
         const dto: CreateStoreInput = {
           name,
@@ -752,6 +767,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
         const created = await createAdminStore(dto);
         setStores((prev) => [...prev, created]);
         setNotice('Магазин создан.');
+        syncAfterAdminChange();
       }
 
       setStoreForm(createEmptyStoreForm());
@@ -771,6 +787,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       const deleted = await deleteAdminStore(id);
       setStores((prev) => prev.map((store) => (store.id === deleted.id ? deleted : store)));
       setNotice('Магазин скрыт.');
+      syncAfterAdminChange();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось удалить магазин');
     } finally {
@@ -811,6 +828,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
         const updated = await updateAdminTenant(editingTenantId, dto);
         setTenants((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
         setNotice('Арендатор сохранён.');
+        syncAfterAdminChange();
       } else {
         const dto: CreateTenantInput = {
           name,
@@ -825,6 +843,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
         const created = await createAdminTenant(dto);
         setTenants((prev) => [...prev, created]);
         setNotice('Арендатор создан.');
+        syncAfterAdminChange();
       }
 
       setTenantForm(emptyTenantForm);
@@ -844,6 +863,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       const deleted = await deleteAdminTenant(id);
       setTenants((prev) => prev.map((t) => (t.id === deleted.id ? deleted : t)));
       setNotice('Арендатор скрыт.');
+      syncAfterAdminChange();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось удалить арендатора');
     } finally {
@@ -897,10 +917,12 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
         const updated = await updateAdminPromotion(editingPromotionId, dto);
         setPromotions((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
         setNotice('Акция сохранена.');
+        syncAfterAdminChange();
       } else {
         const created = await createAdminPromotion(dto);
         setPromotions((prev) => [created, ...prev]);
         setNotice('Акция создана.');
+        syncAfterAdminChange();
       }
       setEditingPromotionId(null);
       setPromotionForm(createEmptyPromotionForm());
@@ -919,6 +941,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       const deleted = await deleteAdminPromotion(id);
       setPromotions((prev) => prev.map((p) => (p.id === deleted.id ? deleted : p)));
       setNotice('Акция удалена.');
+      syncAfterAdminChange();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось удалить акцию');
     } finally {
@@ -934,6 +957,7 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
       const restored = await updateAdminPromotion(id, { isActive: true });
       setPromotions((prev) => prev.map((p) => (p.id === restored.id ? restored : p)));
       setNotice('Акция восстановлена.');
+      syncAfterAdminChange();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось восстановить акцию');
     } finally {
@@ -1479,7 +1503,10 @@ export default function AdminPage({ onClose }: AdminPageProps = {}) {
                   actionLoading={actionLoading}
                   error={error}
                   setError={setError}
-                  onRefresh={() => loadData(user)}
+                  onRefresh={async () => {
+                    await loadData(user);
+                    await invalidatePublicQueries(queryClient);
+                  }}
                 />
               )}
             </div>

@@ -146,11 +146,15 @@ export default function BannersTab({
     setFileAssets(initialFileAssets);
   }, [initialFileAssets]);
 
-  React.useEffect(() => {
+  const refreshActivePreview = React.useCallback(() => {
     fetchActiveHeaderBanner()
       .then(setActivePreview)
       .catch(() => setActivePreview(null));
   }, []);
+
+  React.useEffect(() => {
+    refreshActivePreview();
+  }, [refreshActivePreview]);
 
   React.useEffect(() => {
     if (editingBannerId !== null) {
@@ -234,6 +238,7 @@ export default function BannersTab({
       setBannerForm(emptyBannerForm);
       setEditingBannerId(null);
       if (isNew) setPage(1);
+      refreshActivePreview();
       await onRefresh();
       await load(isNew ? 1 : page);
     } catch (err) {
@@ -271,6 +276,7 @@ export default function BannersTab({
       const restored = await updateHeaderBanner(banner.id, { isActive: true });
       setBanners((prev) => prev.map((b) => (b.id === restored.id ? restored : b)));
       setNotice('Баннер восстановлен.');
+      refreshActivePreview();
       await onRefresh();
       await load(page);
     } catch (err) {
@@ -286,6 +292,8 @@ export default function BannersTab({
       const deleted = await deleteHeaderBanner(id);
       setBanners((prev) => prev.filter((banner) => banner.id !== deleted.id));
       setNotice('Баннер удалён.');
+      refreshActivePreview();
+      await onRefresh();
       if (banners.length === 1 && page > 1) {
         const nextPage = page - 1;
         setPage(nextPage);

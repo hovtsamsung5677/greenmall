@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AdminUser } from '@api/client';
 
 const sessionState = vi.hoisted(() => ({
@@ -29,6 +30,15 @@ vi.mock('@hooks/useAdminSession', () => ({
 
 import AdminPage from './AdminPage';
 
+function renderAdminPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <AdminPage />
+    </QueryClientProvider>,
+  );
+}
+
 describe('AdminPage role visibility', () => {
   beforeEach(() => {
     sessionState.user = {
@@ -46,7 +56,7 @@ describe('AdminPage role visibility', () => {
 
   it('hides inaccessible tabs and shows a large 403 on direct access', () => {
     window.history.replaceState({}, '', '/admin/shop');
-    render(<AdminPage />);
+    renderAdminPage();
 
     expect(screen.getByRole('button', { name: /Баннеры/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Акции/ })).toBeInTheDocument();
@@ -71,7 +81,7 @@ describe('AdminPage role visibility', () => {
       role: 'ANALYTICS_VIEWER',
     };
     window.history.replaceState({}, '', '/admin/promotions');
-    render(<AdminPage />);
+    renderAdminPage();
 
     expect(screen.getByRole('button', { name: /Аналитика/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Акции/ })).toBeInTheDocument();

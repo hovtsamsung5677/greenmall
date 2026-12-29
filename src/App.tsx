@@ -130,7 +130,13 @@ function App() {
     };
 
     const onPopState = () => {
-      setIsAdmin(isAdminPath(window.location.pathname));
+      const nextIsAdmin = isAdminPath(window.location.pathname);
+      // Возврат из админки кнопкой браузера тоже должен сразу обновить карту.
+      if (!nextIsAdmin) {
+        void invalidatePublicQueries(queryClient);
+        setWidgetRefreshKey((prev) => prev + 1);
+      }
+      setIsAdmin(nextIsAdmin);
       setPanoramaStoreId(getPanoramaStoreIdFromLocation());
     };
 
@@ -156,7 +162,7 @@ function App() {
       window.removeEventListener('popstate', onPopState);
       window.removeEventListener('pagehide', onPageHide);
     };
-  }, [resetTimer, clearTimers]);
+  }, [resetTimer, clearTimers, queryClient]);
 
   // Prefetch: пока пользователь читает LoadingScreen, браузер в фоне
   // скачивает MallMap + three.js (311 kB gzip). К моменту тапа чанки
