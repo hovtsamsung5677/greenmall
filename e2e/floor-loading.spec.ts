@@ -70,8 +70,37 @@ test('starts moving before the first destination model is ready and finishes aft
   const second = page.getByRole('button', { name: '2', exact: true });
   const animation = page.locator('[data-floor-transition="animating"]');
 
+  async function countModelPixels() {
+    const png = await page.locator('canvas').screenshot();
+    return page.evaluate(async (data) => {
+      const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d')!;
+      context.drawImage(bitmap, 0, 0);
+      const { data: pixels } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+      const background = Array.from(pixels.slice(0, 3));
+      let occupied = 0;
+      for (let y = (bitmap.height / 5) | 0; y < (bitmap.height * 4) / 5; y++) {
+        for (let x = (bitmap.width / 5) | 0; x < (bitmap.width * 4) / 5; x++) {
+          const index = (y * bitmap.width + x) * 4;
+          const distance = background.reduce(
+            (sum, channel, offset) => sum + Math.abs(channel - pixels[index + offset]),
+            0,
+          );
+          if (distance > 35) occupied++;
+        }
+      }
+      bitmap.close();
+      return occupied;
+    }, png.toString('base64'));
+  }
+
+  await page.locator('canvas').waitFor();
+  await expect.poll(countModelPixels).toBeGreaterThan(10_000);
+  const firstFloorArea = await countModelPixels();
+
   try {
-    await page.locator('canvas').waitFor();
     await second.press('Enter');
     await expect(animation).toBeVisible();
     await expect(page.getByText('Загрузка этажа…', { exact: true })).toBeVisible();
@@ -106,4 +135,7 @@ test('starts moving before the first destination model is ready and finishes aft
   await first.press('Enter');
   await expect(animation).toBeVisible();
   await expect(first).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
+  await expect(animation).toHaveCount(0);
+  await expect.poll(countModelPixels).toBeGreaterThan(firstFloorArea * 0.7);
+  expect(await countModelPixels()).toBeLessThan(firstFloorArea * 1.3);
 });

@@ -1104,35 +1104,30 @@ export function FloorScene({
     };
   }, [textures, meshByName, invalidate]);
 
-  // 1) Считаем bbox, масштаб и итоговый размер модели в МИРОВЫХ единицах.
-  //    Модель приводится к plan-габаритам (width x height) и центрируется,
-  //    поэтому её мировые габариты равны size * uniformScale.
+  // Measure the detached GLTF source. The rendered clone already inherits the
+  // floor's scale and the transition offset when it becomes the active floor.
+  const { modelSize, center } = useMemo(() => {
+    gltf.scene.updateMatrixWorld(true);
+    const bounds = new Box3().setFromObject(gltf.scene);
+    return {
+      modelSize: bounds.getSize(new Vector3()),
+      center: bounds.getCenter(new Vector3()),
+    };
+  }, [gltf]);
+
   const { uniformScale, modelWorldSize, sizeValid } = useMemo(() => {
-    // Мировые матрицы могли ещё не пересчитаться (первый кадр после HMR-ремоунта)
-    // → Box3 вернул бы size 0 → фолбэк uniformScale = 1 → модель x100. Форсируем.
-    scene.updateMatrixWorld(true);
-    const box = new Box3().setFromObject(scene);
-    const size = new Vector3();
-    box.getSize(size);
-    if (metrics && size.x > 0 && size.z > 0) {
-      const s = Math.min(metrics.width / size.x, metrics.height / size.z);
-      if (isFinite(s) && s > 0) {
-        return { uniformScale: s, modelWorldSize: size.clone().multiplyScalar(s), sizeValid: true };
+    if (metrics && modelSize.x > 0 && modelSize.z > 0) {
+      const scale = Math.min(metrics.width / modelSize.x, metrics.height / modelSize.z);
+      if (Number.isFinite(scale) && scale > 0) {
+        return {
+          uniformScale: scale,
+          modelWorldSize: modelSize.clone().multiplyScalar(scale),
+          sizeValid: true,
+        };
       }
     }
-    return { uniformScale: 1, modelWorldSize: size.clone(), sizeValid: false };
-  }, [scene, metrics]);
-
-  // 2) Центрирование делаем ВНУТРИ группы, ПОСЛЕ её масштаба.
-  //    Это принципиально: T * S != S * T, и если мы применим позицию
-  //    к родителю вместе со scale, получим неправильное смещение.
-  //    Здесь: outer — scale; inner — position = -center (в масштабированной СК).
-  const center = useMemo(() => {
-    const box = new Box3().setFromObject(scene);
-    const c = new Vector3();
-    box.getCenter(c);
-    return c;
-  }, [scene]);
+    return { uniformScale: 1, modelWorldSize: modelSize, sizeValid: false };
+  }, [modelSize, metrics]);
 
   // planToScene уже отдаёт координаты в мировой системе (габарит этажа,
   // центрированный по X/Z). Дополнительного масштабирования/смещения не нужно.
