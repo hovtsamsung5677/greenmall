@@ -1057,7 +1057,7 @@ export default function MallMap({
           ) : null}
         </div>
 
-        <MapFloorControls floors={floorNumbers} activeFloor={activeFloor} onFloorChange={handleFloorChange} />
+        <MapFloorControls floors={floorNumbers} activeFloor={transitionTarget ?? activeFloor} onFloorChange={handleFloorChange} />
 
 
         {showMapHint && !activeRoute ? (

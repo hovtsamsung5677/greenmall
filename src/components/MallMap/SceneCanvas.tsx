@@ -520,8 +520,6 @@ export function SceneCanvas({
       upwardShaft={shaft}
       debug={debug}
       stores={stores}
-      showMarkers={Boolean(transfer) || !routeAnimationPaused}
-      markersInteractive={!transfer}
       onStoreClick={selectMapStore}
       selectedStoreId={selectedStoreId}
       evacuationStairs={evacuationStairs}
@@ -542,13 +540,10 @@ export function SceneCanvas({
       gltf={nextGltf}
       metrics={nextFrameMetrics}
       route={null}
-      stores={stores}
-      showMarkers
-      markersInteractive={false}
       activeFloor={nextFloorNumber ?? activeFloor}
       upwardShaft={null}
       debug={debug}
-      routeAnimationPaused={routeAnimationPaused}
+      routeAnimationPaused
       textures={nextTextures}
     />
   ) : null;

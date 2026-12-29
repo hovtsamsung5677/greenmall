@@ -5,6 +5,7 @@
 }
 
 .marker {
+  animation: markerReveal 180ms ease-out both;
   position: relative;
   width: var(--store-icon-size, 26px);
   height: var(--store-icon-size, 26px);
@@ -142,4 +143,14 @@
   width: 20px;
   height: 20px;
   object-fit: contain;
+}
+
+
+@keyframes markerReveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marker { animation: none; }
 }

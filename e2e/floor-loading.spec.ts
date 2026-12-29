@@ -6,9 +6,7 @@ test.use({
   },
 });
 
-test('starts moving before the first destination model is ready and finishes after it arrives', async ({
-  page,
-}) => {
+test('selects the destination immediately and fades in markers after moving', async ({ page }) => {
   const floors = [
     { id: 'floor-1', number: 1, name: 'Этаж 1' },
     { id: 'floor-2', number: 2, name: 'Этаж 2', modelAssetId: 'custom-model' },
@@ -107,8 +105,9 @@ test('starts moving before the first destination model is ready and finishes aft
     // Hold the answer beyond the nominal four seconds: the target must not
     // replace the current floor while its model is still unavailable.
     await page.waitForTimeout(4_300);
-    await expect(first).toHaveAttribute('aria-pressed', 'true');
-    await expect(second).toHaveAttribute('aria-pressed', 'false');
+    await expect(first).toHaveAttribute('aria-pressed', 'false');
+    await expect(second).toHaveAttribute('aria-pressed', 'true');
+    await expect(page).toHaveURL(/floor=1/);
     await expect(animation).toBeVisible();
     expect(requestedModels).not.toContain('/floors/2_floor.glb');
   } finally {
@@ -116,25 +115,25 @@ test('starts moving before the first destination model is ready and finishes aft
   }
 
   const marker = page.getByRole('button', { name: 'Проверочный магазин' });
-  await expect(marker).toBeVisible();
-  await expect(marker).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Лестница второго этажа' })).toBeVisible();
-  await expect(marker.locator('img')).toHaveJSProperty('complete', true);
   await expect(animation).toBeVisible();
-  const markerBeforeSwap = await marker.elementHandle();
+  await expect(page.locator('[data-store-marker]')).toHaveCount(0);
+  await expect(page.locator('[data-infra-label]')).toHaveCount(0);
 
-  await expect(second).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
-  await expect(marker).toBeEnabled();
-  expect(await marker.evaluate((element, previous) => element === previous, markerBeforeSwap)).toBe(
-    true,
-  );
+  await expect(page).toHaveURL(/floor=2/, { timeout: 10_000 });
   await expect(animation).toHaveCount(0);
+  await expect(marker).toBeEnabled();
+  await expect(marker).toHaveCSS('animation-duration', '0.18s');
+  await expect(marker.locator('img')).toHaveJSProperty('complete', true);
+  await expect(page.getByRole('button', { name: 'Лестница второго этажа' })).toBeVisible();
   expect(requestedModels.filter((path) => path === '/uploads/custom-floor.glb')).toHaveLength(1);
   expect(requestedModels).not.toContain('/floors/2_floor.glb');
 
   await first.press('Enter');
   await expect(animation).toBeVisible();
-  await expect(first).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await expect(second).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('[data-store-marker]')).toHaveCount(0);
+  await expect(page).toHaveURL(/floor=1/, { timeout: 10_000 });
   await expect(animation).toHaveCount(0);
   await expect.poll(countModelPixels).toBeGreaterThan(firstFloorArea * 0.7);
   expect(await countModelPixels()).toBeLessThan(firstFloorArea * 1.3);

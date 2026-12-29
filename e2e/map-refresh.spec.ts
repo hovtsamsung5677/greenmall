@@ -64,9 +64,13 @@ test('one minute of idle map, floor transitions, and immediate refresh after adm
   console.log('60-second idle request counts', JSON.stringify(duringIdle));
   expect(duringIdle).toEqual(globalPaths.map(() => 1));
 
-  for (const target of [second, first]) {
+  for (const [target, floor] of [
+    [second, 2],
+    [first, 1],
+  ] as const) {
     await target.press('Enter');
     await expect(target).toHaveAttribute('aria-pressed', 'true');
+    await expect(page).toHaveURL(new RegExp(`floor=${floor}`));
   }
   expect(snapshot()).toEqual(afterIdle);
 

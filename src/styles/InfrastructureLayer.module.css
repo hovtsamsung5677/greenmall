@@ -1,4 +1,5 @@
 .marker {
+  animation: markerReveal 180ms ease-out both;
   position: relative;
   display: flex;
   align-items: center;
@@ -98,4 +99,12 @@
   .tooltip { font-size: 13px; padding: 4px 8px; }
 }
 
-.marker:disabled { visibility: hidden; }
+
+@keyframes markerReveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marker { animation: none; }
+}
