@@ -83,6 +83,8 @@ afterEach(cleanup);
 describe('InfrastructureIconsTab', () => {
   beforeEach(() => {
     pickerProps.current = null;
+    vi.mocked(saveInfrastructureIcon).mockClear();
+    vi.mocked(deleteInfrastructureIcon).mockClear();
     iconsByFloor.clear();
     iconsByFloor.set(1, [
       { id: 'i1', type: 'ELEVATOR', name: 'Лифт', direction: 'BOTH', storeId: null, x: 100, y: 200 },
@@ -162,6 +164,34 @@ describe('InfrastructureIconsTab', () => {
     expect(screen.getByText('Редактирование иконки')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
     expect(vi.mocked(saveInfrastructureIcon)).toHaveBeenCalled();
+  });
+
+  it('allows editing icon X and Y coordinates manually', () => {
+    renderTab();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Изменить' })[0]);
+    const xInput = screen.getByRole('spinbutton', { name: 'Координата X' });
+    const yInput = screen.getByRole('spinbutton', { name: 'Координата Y' });
+    expect(xInput).toHaveValue(100);
+    expect(yInput).toHaveValue(200);
+
+    fireEvent.change(xInput, { target: { value: '250' } });
+    fireEvent.change(yInput, { target: { value: '320.5' } });
+    fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
+
+    expect(vi.mocked(saveInfrastructureIcon)).toHaveBeenCalledWith(
+      'f1',
+      expect.objectContaining({ x: 250, y: 320.5 }),
+      'i1',
+    );
+  });
+
+  it('blocks saving when icon coordinates are out of the plan bounds', () => {
+    renderTab();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Изменить' })[0]);
+    const xInput = screen.getByRole('spinbutton', { name: 'Координата X' });
+    fireEvent.change(xInput, { target: { value: '950' } });
+    expect(screen.getByRole('button', { name: /Сохранить/ })).toBeDisabled();
+    expect(screen.getByText(/X от 0 до 900/)).toBeInTheDocument();
   });
 
   it('shows other icons and stores as context when picking a position', () => {

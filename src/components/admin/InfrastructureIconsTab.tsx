@@ -26,8 +26,20 @@ import UnsavedChangesModal from './UnsavedChangesModal';
 import styles from '@styles/AdminPage.module.css';
 import iconStyles from '@styles/InfrastructureIconsTab.module.css';
 
+const PLAN_MAX_X = 900;
+const PLAN_MAX_Y = 600;
+
+function parseCoordinate(raw: string | undefined, max: number): number | null {
+  const trimmed = raw?.trim() ?? '';
+  if (!trimmed) return null;
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || value < 0 || value > max) return null;
+  return value;
+}
+
 type Draft = Omit<InfrastructureIcon, 'x' | 'y'> & {
-  position: { x: number; y: number } | null;
+  x: string;
+  y: string;
 };
 
 function IconForm({
@@ -68,7 +80,8 @@ function IconForm({
       name: editing.name,
       direction: normalizeDirection(editing.direction),
       storeId: null,
-      position: { x: editing.x, y: editing.y },
+      x: String(editing.x),
+      y: String(editing.y),
     });
     setInitialName(editing.name);
     setInitialType(editing.type);
@@ -80,9 +93,14 @@ function IconForm({
   prevEditing.current = editing;
   prevOpen.current = open;
 
+  const parsedX = draft ? parseCoordinate(draft.x, PLAN_MAX_X) : null;
+  const parsedY = draft ? parseCoordinate(draft.y, PLAN_MAX_Y) : null;
+  const hasPosition = parsedX != null && parsedY != null;
+  const hasAnyCoordinate = Boolean(draft?.x.trim() || draft?.y.trim());
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy || pickerOpen || !draft?.position || !draft.name.trim()) return;
+    if (busy || pickerOpen || !draft || !hasPosition || !draft.name.trim()) return;
     setBusy(true);
     try {
       await onSave({
@@ -90,24 +108,23 @@ function IconForm({
         type: draft.type,
         direction: normalizeDirection(draft.direction),
         storeId: null,
-        x: draft.position.x,
-        y: draft.position.y,
+        x: parsedX,
+        y: parsedY,
       });
     } finally {
       setBusy(false);
     }
   };
 
-  const saveDisabled = busy || pickerOpen || !draft?.position || !draft.name.trim();
+  const saveDisabled = busy || pickerOpen || !hasPosition || !draft?.name.trim();
   const isDirty = editing
     ? !draft ||
       draft.name !== editing.name ||
       draft.type !== editing.type ||
       normalizeDirection(draft.direction) !== normalizeDirection(editing.direction) ||
-      !draft.position ||
-      draft.position.x !== editing.x ||
-      draft.position.y !== editing.y
-    : draft !== null && (draft.name.trim() !== '' || Boolean(draft.position));
+      parsedX !== editing.x ||
+      parsedY !== editing.y
+    : draft !== null && (draft.name.trim() !== '' || hasAnyCoordinate);
 
   function requestClose() {
     if (isDirty) {
@@ -149,7 +166,7 @@ function IconForm({
                 setDraft((prev) => {
                   const previousDefaultName = prev ? INFRASTRUCTURE_ICON_LABELS[prev.type] : '';
                   const base =
-                    prev ?? { id: '', type, name: '', direction: 'BOTH', storeId: null, position: null };
+                    prev ?? { id: '', type, name: '', direction: 'BOTH', storeId: null, x: '', y: '' };
                   const shouldUpdateName =
                     base.name.trim() === '' || base.name === previousDefaultName;
                   return {
@@ -182,7 +199,7 @@ function IconForm({
                 onClearError?.();
                 const direction = event.target.value as ApiRouteDirection;
                 setDraft((prev) => ({
-                  ...(prev ?? { id: '', type: initialType, name: initialName, direction: 'BOTH' as const, storeId: null, position: null }),
+                  ...(prev ?? { id: '', type: initialType, name: initialName, direction: 'BOTH' as const, storeId: null, x: '', y: '' }),
                   direction,
                 }));
               }}
@@ -207,25 +224,72 @@ function IconForm({
             onChange={(event) => {
               onClearError?.();
               setDraft((prev) => ({
-                ...(prev ?? { id: '', type: draft?.type ?? initialType, name: '', direction: 'BOTH' as const, storeId: null, position: null }),
+                ...(prev ?? { id: '', type: draft?.type ?? initialType, name: '', direction: 'BOTH' as const, storeId: null, x: '', y: '' }),
                 name: event.target.value,
               }));
             }}
           />
         </label>
+        <div className={`${styles.field} ${iconStyles.spanFull}`}>
+          <span className={styles.label}>Позиция на карте (план 900×600)</span>
+          <div className={styles.coordRow}>
+            <input
+              className={styles.input}
+              name="x"
+              type="number"
+              min={0}
+              max={PLAN_MAX_X}
+              step="any"
+              placeholder="X"
+              aria-label="Координата X"
+              disabled={busy}
+              value={draft?.x ?? ''}
+              onChange={(event) => {
+                onClearError?.();
+                const x = event.target.value;
+                setDraft((prev) => ({
+                  ...(prev ?? { id: '', type: initialType, name: initialName, direction: 'BOTH' as const, storeId: null, x: '', y: '' }),
+                  x,
+                }));
+              }}
+            />
+            <input
+              className={styles.input}
+              name="y"
+              type="number"
+              min={0}
+              max={PLAN_MAX_Y}
+              step="any"
+              placeholder="Y"
+              aria-label="Координата Y"
+              disabled={busy}
+              value={draft?.y ?? ''}
+              onChange={(event) => {
+                onClearError?.();
+                const y = event.target.value;
+                setDraft((prev) => ({
+                  ...(prev ?? { id: '', type: initialType, name: initialName, direction: 'BOTH' as const, storeId: null, x: '', y: '' }),
+                  y,
+                }));
+              }}
+            />
+            <button
+              type="button"
+              className={styles.smallBtn}
+              disabled={busy}
+              onClick={() => {
+                onClearError?.();
+                setPickerOpen(true);
+              }}
+            >
+              {hasPosition ? 'Переместить на плане' : 'Поставить на плане'}
+            </button>
+          </div>
+          <span className={styles.hint}>
+            Координаты можно указать вручную или отметить позицию на плане этажа.
+          </span>
+        </div>
         <div className={iconStyles.actions}>
-          <button
-            type="button"
-            className={styles.smallBtn}
-            disabled={busy}
-            onClick={() => {
-              onClearError?.();
-              setPickerOpen(true);
-            }}
-          >
-            {draft?.position ? 'Переместить на плане' : 'Поставить на плане'}
-          </button>
-          {draft?.position && <span className={iconStyles.coords}>X {draft.position.x} · Y {draft.position.y}</span>}
           <button type="submit" className={styles.primaryBtn} disabled={saveDisabled}>
             Сохранить
           </button>
@@ -233,9 +297,13 @@ function IconForm({
             Отмена
           </button>
         </div>
-        {!draft?.position ? (
-          <p className={`${styles.hint} ${iconStyles.spanFull}`}>Отметьте позицию иконки на плане этажа, чтобы сохранить.</p>
-        ) : !draft.name.trim() ? (
+        {!hasPosition ? (
+          <p className={`${styles.hint} ${iconStyles.spanFull}`}>
+            {hasAnyCoordinate
+              ? 'Укажите координаты в пределах плана: X от 0 до 900, Y от 0 до 600.'
+              : 'Укажите координаты X и Y или отметьте позицию иконки на плане этажа, чтобы сохранить.'}
+          </p>
+        ) : !draft?.name.trim() ? (
           <p className={`${styles.hint} ${iconStyles.spanFull}`}>Укажите подпись на карте, чтобы сохранить.</p>
         ) : null}
         {pickerOpen && (
@@ -243,8 +311,8 @@ function IconForm({
             open
             floorId={floor.id}
             floorNumber={floor.number}
-            initialX={draft?.position?.x.toString() ?? ''}
-            initialY={draft?.position?.y.toString() ?? ''}
+            initialX={draft?.x ?? ''}
+            initialY={draft?.y ?? ''}
             title="Позиция иконки на карте"
             marker={<span className={`${iconStyles.glyph} ${iconStyles.picked}`}><InfrastructureGlyph type={draft?.type ?? initialType} direction={draft ? normalizeDirection(draft.direction) : undefined} /></span>}
             referenceMarkers={[
@@ -271,7 +339,7 @@ function IconForm({
             onClose={() => setPickerOpen(false)}
             onPick={(x, y) => {
               onClearError?.();
-              setDraft((prev) => ({ ...(prev ?? { id: '', type: initialType, name: initialName, direction: 'BOTH' as const, storeId: null, position: null }), position: { x, y } }));
+              setDraft((prev) => ({ ...(prev ?? { id: '', type: initialType, name: initialName, direction: 'BOTH' as const, storeId: null, x: '', y: '' }), x: String(x), y: String(y) }));
               setPickerOpen(false);
             }}
           />
