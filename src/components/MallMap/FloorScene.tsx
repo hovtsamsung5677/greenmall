@@ -920,6 +920,9 @@ export function FloorScene({
   evacuationRoute = null,
   evacuationVisible = true,
   routeAnimationPaused = false,
+  showMarkers = !routeAnimationPaused,
+  markersInteractive = true,
+  markersHidden = false,
   routeSegmentCompleted = false,
   onRouteSegmentComplete,
   routeCamera,
@@ -944,6 +947,9 @@ export function FloorScene({
   evacuationRoute?: ApiEvacuationRoute | null;
   evacuationVisible?: boolean;
   routeAnimationPaused?: boolean;
+  showMarkers?: boolean;
+  markersInteractive?: boolean;
+  markersHidden?: boolean;
   routeSegmentCompleted?: boolean;
   onRouteSegmentComplete?: (segmentIndex: number) => void;
   routeCamera?: RouteCameraView;
@@ -1247,15 +1253,15 @@ export function FloorScene({
           <primitive object={scene} />
         </group>
       </group>
-{metrics?.width === 900 && metrics?.height === 600 && !routeAnimationPaused && (
-  <InfrastructureLayer floor={activeFloor} elevation={modelWorldSize.y / 2 + 1.5} stores={stores} selectedStoreId={selectedStoreId} onStoreClick={onStoreClick} />
+{metrics?.width === 900 && metrics?.height === 600 && showMarkers && (
+  <InfrastructureLayer interactive={markersInteractive} hidden={markersHidden} floor={activeFloor} elevation={routeLiftY + 0.5} stores={stores} selectedStoreId={selectedStoreId} onStoreClick={onStoreClick} />
 )}
-{metrics?.width === 900 && metrics?.height === 600 && stores.length > 0 && !routeAnimationPaused && (
-  <StoreLabelLayer stores={stores} floor={activeFloor} elevation={modelWorldSize.y / 2 + 1} onStoreClick={onStoreClick} selectedStoreId={selectedStoreId} />
+{metrics?.width === 900 && metrics?.height === 600 && stores.length > 0 && showMarkers && (
+  <StoreLabelLayer interactive={markersInteractive} hidden={markersHidden} stores={stores} floor={activeFloor} elevation={routeLiftY} onStoreClick={onStoreClick} selectedStoreId={selectedStoreId} />
 )}
       {!evacuationActive && destinationStore && destinationPosition ? (
         <RouteDestinationMarker
-          position={[destinationPosition[0], modelWorldSize.y / 2 + 2, destinationPosition[2]]}
+          position={[destinationPosition[0], routeLiftY + 1, destinationPosition[2]]}
           name={destinationStore.name}
           logoUrl={destinationStore.logoUrl}
           categoryIconUrl={destinationStore.categoryIconUrl}

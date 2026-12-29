@@ -6,7 +6,7 @@ test.use({
   },
 });
 
-test('selects the destination immediately and fades in markers after moving', async ({ page }) => {
+test('selects the destination immediately, hides markers during movement and shows them after', async ({ page }) => {
   const floors = [
     { id: 'floor-1', number: 1, name: 'Этаж 1' },
     { id: 'floor-2', number: 2, name: 'Этаж 2', modelAssetId: 'custom-model' },
@@ -114,17 +114,34 @@ test('selects the destination immediately and fades in markers after moving', as
     releaseScene();
   }
 
-  const marker = page.getByRole('button', { name: 'Проверочный магазин' });
+  const hiddenMarker = page.locator('[data-store-marker]');
+  const hiddenStairs = page.locator('button[aria-label="Лестница второго этажа"]');
   await expect(animation).toBeVisible();
-  await expect(page.locator('[data-store-marker]')).toHaveCount(0);
-  await expect(page.locator('[data-infra-label]')).toHaveCount(0);
+  // Целевой слой смонтирован заранее, но на время движения иконки скрыты.
+  await expect(hiddenMarker).toHaveCount(1);
+  await expect(hiddenMarker).not.toBeVisible();
+  await expect(hiddenMarker).toBeDisabled();
+  await expect(hiddenStairs).toHaveCount(1);
+  await expect(hiddenStairs).not.toBeVisible();
+  await expect(hiddenMarker.locator('img')).toHaveJSProperty('complete', true);
+  await expect(page).toHaveURL(/floor=1/);
+  const markerBeforeSwap = await hiddenMarker.elementHandle();
 
   await expect(page).toHaveURL(/floor=2/, { timeout: 10_000 });
   await expect(animation).toHaveCount(0);
+  const marker = page.getByRole('button', { name: 'Проверочный магазин' });
+  await expect(marker).toBeVisible();
   await expect(marker).toBeEnabled();
-  await expect(marker).toHaveCSS('animation-duration', '0.18s');
-  await expect(marker.locator('img')).toHaveJSProperty('complete', true);
   await expect(page.getByRole('button', { name: 'Лестница второго этажа' })).toBeVisible();
+  expect(
+    await marker.evaluate((element) => ({
+      property: getComputedStyle(element).transitionProperty,
+      duration: getComputedStyle(element).transitionDuration,
+    })),
+  ).toEqual(expect.objectContaining({ property: expect.stringContaining('opacity') }));
+  expect(await marker.evaluate((element, previous) => element === previous, markerBeforeSwap)).toBe(
+    true,
+  );
   expect(requestedModels.filter((path) => path === '/uploads/custom-floor.glb')).toHaveLength(1);
   expect(requestedModels).not.toContain('/floors/2_floor.glb');
 
@@ -132,7 +149,6 @@ test('selects the destination immediately and fades in markers after moving', as
   await expect(animation).toBeVisible();
   await expect(first).toHaveAttribute('aria-pressed', 'true');
   await expect(second).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('[data-store-marker]')).toHaveCount(0);
   await expect(page).toHaveURL(/floor=1/, { timeout: 10_000 });
   await expect(animation).toHaveCount(0);
   await expect.poll(countModelPixels).toBeGreaterThan(firstFloorArea * 0.7);

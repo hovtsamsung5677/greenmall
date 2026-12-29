@@ -243,7 +243,9 @@ function ModelLayers({
     const size = new Vector3();
     box.getSize(size);
     const { scale } = resolveModelScale(scene, metrics);
-    return (size.y * scale) / 2 + 1.5;
+    // Маркеры привязаны к плоскости пола (низ модели), а не к верхушке
+    // объёма: иначе в перспективе они визуально парят над этажом.
+    return -(size.y * scale) / 2 + 2;
   }, [scene, metrics]);
 
   if (!metrics || metrics.width !== 900 || metrics.height !== 600) return null;
@@ -251,7 +253,7 @@ function ModelLayers({
     <>
       <InfrastructureLayer
         floor={floorNumber}
-        elevation={elevation}
+        elevation={elevation + 0.5}
         stores={stores}
         selectedStoreId={selectedStoreId}
         onStoreClick={onStoreClick}
@@ -260,7 +262,7 @@ function ModelLayers({
         <StoreLabelLayer
           stores={stores}
           floor={floorNumber}
-          elevation={elevation + 0.5}
+          elevation={elevation}
           onStoreClick={onStoreClick}
           selectedStoreId={selectedStoreId}
         />

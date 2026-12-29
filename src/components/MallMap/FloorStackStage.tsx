@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Group } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import { FloorStageGroup } from './mapPerformance';
 import { CAMERA_HEIGHT_DEFAULT } from './SceneCanvas';
 
 function easeInOutCubic(t: number): number {
@@ -237,11 +238,11 @@ export default function FloorStackStage({
   return (
     <group ref={movingRef}>
       <group key={currentFloor} ref={currentRef}>
-        {current}
+        <FloorStageGroup.Provider value={currentRef}>{current}</FloorStageGroup.Provider>
       </group>
       {nextFloor != null && nextFloor !== currentFloor && (
         <group key={nextFloor} ref={nextRef}>
-          {next}
+          <FloorStageGroup.Provider value={nextRef}>{next}</FloorStageGroup.Provider>
         </group>
       )}
     </group>

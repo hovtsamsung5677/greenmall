@@ -38,6 +38,8 @@ vi.mock('@react-three/fiber', () => ({
   useFrame: (callback: FrameCallback) => {
     frameCallbacks.push(callback);
   },
+  useThree: (selector: (state: { invalidate: () => void }) => unknown) =>
+    selector({ invalidate: () => undefined }),
 }));
 afterEach(cleanup);
 
