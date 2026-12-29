@@ -45,7 +45,7 @@ const baseStore: ApiStore = {
 
 const iconsByFloor = new Map<number, InfrastructureIcon[]>();
 vi.mock('@api/infrastructureIcons', () => ({
-  INFRASTRUCTURE_ICON_LABELS: { ELEVATOR: 'Лифт', STAIRS: 'Лестница', ESCALATOR: 'Эскалатор', TOILET: 'Туалет' },
+  INFRASTRUCTURE_ICON_LABELS: { ELEVATOR: 'Лифт', STAIRS: 'Лестница', ESCALATOR: 'Эскалатор', TOILET: 'Туалет', TOILET_MEN: 'Мужской туалет', TOILET_WOMEN: 'Женский туалет', TOILET_FAMILY: 'Мать и ребёнок', TOILET_ACCESSIBLE: 'Туалет для инвалидов' },
   infrastructureIconsKey: (floor: number) => ['infrastructure-icons', floor],
   useInfrastructureIcons: (floor: number) => ({ data: iconsByFloor.get(floor) }),
   saveInfrastructureIcon: vi.fn(),
@@ -126,6 +126,21 @@ describe('InfrastructureIconsTab', () => {
     fireEvent.change(nameInput, { target: { value: 'Новый лифт' } });
     fireEvent.click(screen.getByRole('button', { name: /Сохранить/ }));
     expect(vi.mocked(saveInfrastructureIcon)).toHaveBeenCalled();
+  });
+
+  it('offers separate toilet types for men, women, family and accessible rooms', () => {
+    renderTab();
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить иконку' }));
+    const typeSelect = screen.getByLabelText('Тип иконки');
+    expect(
+      Array.from(typeSelect.querySelectorAll('option')).map((option) => option.getAttribute('value')),
+    ).toEqual(expect.arrayContaining(['TOILET_MEN', 'TOILET_WOMEN', 'TOILET_FAMILY', 'TOILET_ACCESSIBLE']));
+
+    const nameInput = screen.getByRole('textbox', { name: /Подпись на карте/ });
+    fireEvent.change(typeSelect, { target: { value: 'TOILET_FAMILY' } });
+    expect(nameInput).toHaveValue('Мать и ребёнок');
+    fireEvent.change(typeSelect, { target: { value: 'TOILET_ACCESSIBLE' } });
+    expect(nameInput).toHaveValue('Туалет для инвалидов');
   });
 
   it('asks for deletion confirmation in a modal', () => {

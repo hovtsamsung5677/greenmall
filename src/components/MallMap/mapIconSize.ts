@@ -25,5 +25,5 @@ export function isDotMode(rawPixels: number, viewportHeight: number, floor: numb
 
 /** Общий диаметр для всего этажа при текущем масштабе камеры. */
 export function mapIconSize(project: (x: number, y: number) => { x: number }): number {
-  return Math.max(12, Math.min(24, Math.round(mapIconWorldPixels(project))));
+  return Math.max(14, Math.min(26, Math.round(mapIconWorldPixels(project)) + 2));
 }

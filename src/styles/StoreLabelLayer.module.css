@@ -6,8 +6,8 @@
 
 .marker {
   position: relative;
-  width: var(--store-icon-size, 24px);
-  height: var(--store-icon-size, 24px);
+  width: var(--store-icon-size, 26px);
+  height: var(--store-icon-size, 26px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -26,8 +26,8 @@
 .marker img, .neutral {
   display: block;
   box-sizing: border-box;
-  width: var(--store-icon-size, 24px);
-  height: var(--store-icon-size, 24px);
+  width: var(--store-icon-size, 26px);
+  height: var(--store-icon-size, 26px);
   border-radius: 25%;
   background: #fffffff2;
   padding: 2px;
@@ -40,7 +40,7 @@
   justify-content: center;
   padding: 0;
   color: #475569;
-  font: 700 calc(var(--store-icon-size, 24px) * .55) system-ui, sans-serif;
+  font: 700 calc(var(--store-icon-size, 26px) * .55) system-ui, sans-serif;
   line-height: 1;
 }
 .name {
@@ -83,7 +83,7 @@
   box-shadow: 0 0 0 2px #60802b, 0 0 0 5px #b9c65755, 0 3px 8px #22332240;
 }
 .marker[aria-pressed='true'] .name {
-  top: calc(100% + var(--store-icon-size, 24px) * .2 + 8px);
+  top: calc(100% + var(--store-icon-size, 26px) * .2 + 8px);
   color: #35491d;
   font-weight: 700;
   background: #fffffff2;

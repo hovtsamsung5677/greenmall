@@ -85,11 +85,26 @@ describe('infrastructure floor markers', () => {
     expect(screen.getByRole('button', { name: 'Администратор' }).querySelector('svg')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Охрана' }).querySelector('svg')).toBeInTheDocument();
   });
+  it('renders separate men, women, family and accessible toilet markers', () => {
+    iconsByFloor.set(1, [
+      { id: 'men', type: 'TOILET_MEN', name: 'Мужской туалет', direction: 'BOTH', storeId: null, x: 200, y: 300 },
+      { id: 'women', type: 'TOILET_WOMEN', name: 'Женский туалет', direction: 'BOTH', storeId: null, x: 260, y: 300 },
+      { id: 'family', type: 'TOILET_FAMILY', name: 'Мать и ребёнок', direction: 'BOTH', storeId: null, x: 320, y: 300 },
+      { id: 'accessible', type: 'TOILET_ACCESSIBLE', name: 'Туалет для инвалидов', direction: 'BOTH', storeId: null, x: 380, y: 300 },
+    ]);
+    render(<InfrastructureLayer floor={1} elevation={10} stores={[]} />);
+    for (const name of ['Мужской туалет', 'Женский туалет', 'Мать и ребёнок', 'Туалет для инвалидов']) {
+      expect(screen.getByRole('button', { name }).querySelector('img')).toBeInTheDocument();
+    }
+  });
   it('builds compact labels for far zoom', () => {
     expect(shortInfrastructureName({ type: 'TOILET', name: 'Туалет (центральный)' })).toBe('Туалет');
     expect(shortInfrastructureName({ type: 'ELEVATOR', name: 'Лифт 2' })).toBe('Лифт 2');
     expect(shortInfrastructureName({ type: 'ELEVATOR', name: 'Лифт 2 (грузовой)' })).toBe('Лифт 2');
     expect(shortInfrastructureName({ type: 'STAIRS', name: 'Очень длинное название лестницы' })).toBe('Лестница');
+    expect(shortInfrastructureName({ type: 'TOILET_MEN', name: 'Туалет (мужской, у входа)' })).toBe('Туалет');
+    expect(shortInfrastructureName({ type: 'TOILET_FAMILY', name: '' })).toBe('Мать и ребёнок');
+    expect(shortInfrastructureName({ type: 'TOILET_ACCESSIBLE', name: '' })).toBe('Туалет для инвалидов');
   });
   it('turns markers into dots and hides labels on far zoom', () => {
     const camera = new PerspectiveCamera(50, 1.5, 1, 200000);

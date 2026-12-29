@@ -1,4 +1,8 @@
 import toiletIcon from '@assets/icons/туалеты.svg';
+import toiletMenIcon from '@assets/icons/туалет-мужской.svg';
+import toiletWomenIcon from '@assets/icons/туалет-женский.svg';
+import toiletFamilyIcon from '@assets/icons/туалет-мать-ребенок.svg';
+import toiletAccessibleIcon from '@assets/icons/туалет-мгн.svg';
 import type { InfrastructureIconType } from '@api/infrastructureIcons';
 import type { ApiRouteDirection } from '@api/types';
 import { normalizeDirection } from '@utils/direction';
@@ -23,6 +27,10 @@ export default function InfrastructureGlyph({
   direction?: ApiRouteDirection | null;
 }) {
   if (type === 'TOILET') return <img src={toiletIcon} alt="" draggable={false} />;
+  if (type === 'TOILET_MEN') return <img src={toiletMenIcon} alt="" draggable={false} />;
+  if (type === 'TOILET_WOMEN') return <img src={toiletWomenIcon} alt="" draggable={false} />;
+  if (type === 'TOILET_FAMILY') return <img src={toiletFamilyIcon} alt="" draggable={false} />;
+  if (type === 'TOILET_ACCESSIBLE') return <img src={toiletAccessibleIcon} alt="" draggable={false} />;
 
   const normalizedDirection = normalizeDirection(direction);
 

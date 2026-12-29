@@ -1,0 +1,13 @@
+<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <g stroke="#C2C353" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Мать -->
+    <circle cx="25" cy="12" r="5.5"/>
+    <path d="M22 21C18 24 14 35 13 47h14l4-10c1-1 2-1 3-1h4c2 0 3.5-1.5 3-3.5-.3-1.3-1.5-2-2.8-1.5L34 33c-1-4-3-8-7-10Z"/>
+    <path d="M18 47v11M25 47v11"/>
+    <!-- Пелленальный столик и ребёнок -->
+    <path d="M35 48h25M43 48v10M54 48v10"/>
+    <rect x="41" y="39.5" width="11" height="5.5" rx="2.75" stroke-width="3.4"/>
+    <path d="M43 40l-2.5-4M46 40l-2-4" stroke-width="3.4"/>
+    <circle cx="55" cy="40.5" r="3.2" stroke-width="3.4"/>
+  </g>
+</svg>

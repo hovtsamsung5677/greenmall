@@ -4,8 +4,8 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: var(--infra-icon-size, 24px);
-  height: var(--infra-icon-size, 24px);
+  width: var(--infra-icon-size, 26px);
+  height: var(--infra-icon-size, 26px);
   padding: 3px;
   border: 0px solid #557135;
   border-radius: 5px;

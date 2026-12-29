@@ -8,6 +8,10 @@ export const INFRASTRUCTURE_ICON_LABELS = {
   STAIRS: 'Лестница',
   ESCALATOR: 'Эскалатор',
   TOILET: 'Туалет',
+  TOILET_MEN: 'Мужской туалет',
+  TOILET_WOMEN: 'Женский туалет',
+  TOILET_FAMILY: 'Мать и ребёнок',
+  TOILET_ACCESSIBLE: 'Туалет для инвалидов',
   ADMINISTRATOR: 'Администратор',
   SECURITY: 'Охрана',
 } as const;
