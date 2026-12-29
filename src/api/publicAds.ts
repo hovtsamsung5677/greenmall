@@ -7,6 +7,7 @@ export interface TrackAdEventInput {
   slotCode: string;
   eventType: 'AD_IMPRESSION' | 'AD_CLICK';
   creativeId: string;
+  impressionReservationId?: string;
   source?: 'PANEL' | 'MOBILE';
   sessionId?: string;
   panelId?: string;
@@ -36,6 +37,7 @@ export function trackAdEvent(input: TrackAdEventInput): void {
     slotCode: input.slotCode,
     campaignId: input.campaignId,
     creativeId: input.creativeId,
+    ...(input.impressionReservationId ? { impressionReservationId: input.impressionReservationId } : {}),
     source,
     sessionId: input.sessionId ?? getSessionId(),
     ...(source === 'PANEL' && input.panelId ? { panelId: input.panelId } : {}),

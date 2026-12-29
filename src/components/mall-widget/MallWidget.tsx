@@ -17,7 +17,7 @@ import styles from "@styles/MallWidget.module.css";
 import { fetchCategories, fetchStores } from "@api/categories";
 import { resolveAssetUrl } from "@api/fileAssets";
 import { fetchPublicPromotions, type PublicPromotion } from "@api/promotions";
-import { MAP_REFETCH_INTERVAL, queryKeys } from "@api/queryKeys";
+import { globalMapPolling, MAP_REFETCH_INTERVAL, queryKeys } from "@api/queryKeys";
 import {
   trackStoreCardViewed,
   trackCategorySelected,
@@ -155,14 +155,12 @@ function MallWidgetConnected(props: MallWidgetProps) {
   const categoriesQuery = useQuery({
     queryKey: queryKeys.categories,
     queryFn: ({ signal }) => fetchCategories(signal),
-    staleTime: MAP_REFETCH_INTERVAL,
-    refetchInterval: MAP_REFETCH_INTERVAL,
+    ...globalMapPolling,
   });
   const storesQuery = useQuery({
     queryKey: queryKeys.stores,
     queryFn: ({ signal }) => fetchStores(signal),
-    staleTime: MAP_REFETCH_INTERVAL,
-    refetchInterval: MAP_REFETCH_INTERVAL,
+    ...globalMapPolling,
   });
 
   const categories = useMemo(

@@ -29,6 +29,18 @@ export function resolveModelUrl(
   return local;
 }
 
+/**
+ * A configured model is resolved by the scene API. Wait for its URL before
+ * requesting a file so the bundled fallback does not compete with it.
+ */
+export function resolveFloorModelUrl(
+  floor: { number: number; modelAssetId?: string | null },
+  scene?: { floor: { modelAsset?: { url: string } | null } },
+): string | null {
+  if (floor.modelAssetId && !scene) return null;
+  return resolveModelUrl(floor.number, scene?.floor.modelAsset?.url ?? null);
+}
+
 export function floorTransferTitle(from: number, to: number, lang: Lang) {
   const up = to > from;
   const floor = floorLabel(to);

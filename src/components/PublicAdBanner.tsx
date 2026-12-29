@@ -17,7 +17,10 @@ export default function PublicAdBanner({
   slotCode,
   onAdClick,
 }: PublicAdBannerProps) {
-  const [ad, setAd] = useState<PublicAd | null>(null);
+  const [delivery, setDelivery] = useState<{ slotCode: string; response: PublicAd } | null>(null);
+  const ad = delivery?.slotCode === slotCode ? delivery.response : null;
+  const pendingRequest = useRef<{ slotCode: string; result: Promise<PublicAd> } | null>(null);
+  const trackedAd = useRef<PublicAd | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,9 +31,14 @@ export default function PublicAdBanner({
       setLoading(true);
       setError(null);
       try {
-        const data = await fetchPublicAd(slotCode);
-        if (!cancelled) {
-          setAd(data);
+        if (pendingRequest.current?.slotCode !== slotCode) {
+          pendingRequest.current = { slotCode, result: fetchPublicAd(slotCode) };
+        }
+        const data = await pendingRequest.current.result;
+        if (cancelled) return;
+        const reservation = data.ad?.impressionReservation;
+        if (!reservation || Date.parse(reservation.expiresAt) > Date.now()) {
+          setDelivery({ slotCode, response: data });
         }
       } catch (err) {
         if (!cancelled) {
@@ -50,12 +58,14 @@ export default function PublicAdBanner({
   }, [slotCode]);
 
   useEffect(() => {
-    if (!ad?.ad) return;
+    if (!ad?.ad || trackedAd.current === ad) return;
+    trackedAd.current = ad;
 
     trackAdEvent({
       campaignId: ad.ad.campaignId,
       slotCode,
       eventType: 'AD_IMPRESSION',
+      impressionReservationId: ad.ad.impressionReservation?.id,
       source: 'MOBILE',
       creativeId: ad.ad.creative.id,
     });

@@ -197,8 +197,7 @@ export function startQueryCachePersistence(
 
 /**
  * Помечает публичные данные карты устаревшими и запускает их обновление.
- * Вызывается после выхода из админки: правки сразу подхватываются картой,
- * а не ждут следующего 5-секундного опроса.
+ * Правки из админки сразу подхватываются картой при локальном обновлении кеша.
  */
 export function invalidatePublicQueries(queryClient: QueryClient): Promise<void> {
   return queryClient.invalidateQueries({

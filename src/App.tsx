@@ -204,7 +204,7 @@ function App() {
   function closeAdmin() {
     window.history.replaceState({}, '', '/');
     // Правки из админки могли затронуть магазины, иконки, этажи и баннеры:
-    // помечаем публичный кеш устаревшим и обновляем его сразу, не дожидаясь 5 с.
+    // помечаем публичный кеш устаревшим и обновляем его сразу.
     void invalidatePublicQueries(queryClient);
     setIsAdmin(false);
     setWidgetRefreshKey((prev) => prev + 1);

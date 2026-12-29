@@ -50,10 +50,11 @@ describe('findPanelNodeId', () => {
   });
 
   it('prefers a connected navigation-panel node over a detached one', () => {
-    const attached = (id: string) => ({
-      ...node(id, 'ROUTE_POINT'),
-      mapObjectId: 'map-object',
-    }) as ApiRouteNode;
+    const attached = (id: string) =>
+      ({
+        ...node(id, 'ROUTE_POINT'),
+        mapObjectId: 'map-object',
+      }) as ApiRouteNode;
     const navigationObject = {
       id: 'map-object',
       metadata: { sceneRole: 'navigation-panel' },

@@ -2,7 +2,12 @@ import { expect, test } from '@playwright/test';
 
 for (const type of ['STORE', 'PROMOTION', 'NONE', 'URL']) {
   test(`QR opens with store attribution and handles ${type} banner`, async ({ page }) => {
-    const events: { type: string; qrToken?: string; storeId?: string }[] = [];
+    const events: {
+      type: string;
+      qrToken?: string;
+      storeId?: string;
+      impressionReservationId?: string;
+    }[] = [];
     await page.route('**/api/public/**', async (route) => {
       const path = new URL(route.request().url()).pathname;
       let json: unknown = [];
@@ -17,6 +22,10 @@ for (const type of ['STORE', 'PROMOTION', 'NONE', 'URL']) {
         json = {
           ad: {
             campaignId: 'campaign',
+            impressionReservation:
+              type === 'STORE'
+                ? { id: 'reservation', expiresAt: new Date(Date.now() + 60_000).toISOString() }
+                : undefined,
             creative: { id: 'creative', asset: {}, title: 'Banner' },
             target: {
               type,
@@ -38,6 +47,11 @@ for (const type of ['STORE', 'PROMOTION', 'NONE', 'URL']) {
       ]);
     const banner = page.getByText('Banner', { exact: true });
     await expect(banner).toBeVisible();
+    if (type === 'STORE') {
+      await expect
+        .poll(() => events.filter((event) => event.type === 'AD_IMPRESSION'))
+        .toEqual([expect.objectContaining({ impressionReservationId: 'reservation' })]);
+    }
     if (type === 'URL') {
       const popup = page.waitForEvent('popup');
       await banner.click();

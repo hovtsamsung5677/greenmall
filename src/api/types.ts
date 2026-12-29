@@ -436,6 +436,7 @@ export interface PublicAd {
   };
   ad: {
     campaignId: string;
+    impressionReservation?: { id: string; expiresAt: string };
     creative: {
       id: string;
       title: string | null;

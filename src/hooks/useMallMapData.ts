@@ -4,7 +4,7 @@ import { fetchStores } from '@api/categories';
 import { fetchActiveHeaderBanner } from '@api/headerBanners';
 import { fetchFloorGraph as fetchFloorGraphData, findPanelNodeId } from '@api/floorGraph';
 import { fetchPanelByRouteNode } from '@api/panels';
-import { MAP_REFETCH_INTERVAL, queryKeys } from '@api/queryKeys';
+import { globalMapPolling, MAP_REFETCH_INTERVAL, queryKeys } from '@api/queryKeys';
 import type { ApiFloor, ApiMapObject, ApiRouteEdge, ApiRouteNode, ApiSceneStore, ApiStore } from '@api/types';
 
 export { findPanelNodeId } from '@api/floorGraph';
@@ -60,16 +60,14 @@ export function useMallMapData(
   const headerBannerQuery = useQuery({
     queryKey: queryKeys.activeHeaderBanner,
     queryFn: ({ signal }) => fetchActiveHeaderBanner(signal),
-    staleTime: MAP_REFETCH_INTERVAL,
+    ...globalMapPolling,
     retry: false,
-    refetchInterval: MAP_REFETCH_INTERVAL,
   });
 
   const storesQuery = useQuery({
     queryKey: queryKeys.stores,
     queryFn: ({ signal }) => fetchStores(signal),
-    staleTime: MAP_REFETCH_INTERVAL,
-    refetchInterval: MAP_REFETCH_INTERVAL,
+    ...globalMapPolling,
   });
 
   // Скрытые магазины (isVisible === false) не показываем на карте.

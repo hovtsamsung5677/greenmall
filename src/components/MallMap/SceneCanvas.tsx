@@ -556,6 +556,7 @@ export function SceneCanvas({
     <Canvas
       camera={cameraConfig}
       style={canvasStyle}
+      data-floor-transition={transfer ? 'animating' : undefined}
       dpr={pixelRatio}
       frameloop={route || transfer ? 'always' : 'demand'}
       gl={{ powerPreference: 'high-performance', antialias: true }}

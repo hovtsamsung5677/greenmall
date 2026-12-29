@@ -9,5 +9,14 @@ export const queryKeys = {
   sharedRoute: (token: string) => ['sharedRoute', token] as const,
 };
 
-/** How often the public map polls the DB for changed data. */
+/** Refresh interval for the active floor and other local map data. */
 export const MAP_REFETCH_INTERVAL = 5_000;
+
+
+// Keeps screens on separate devices up to date. Admin changes invalidate the
+// local public cache immediately.
+const GLOBAL_MAP_REFETCH_INTERVAL = 60_000;
+export const globalMapPolling = {
+  staleTime: GLOBAL_MAP_REFETCH_INTERVAL,
+  refetchInterval: GLOBAL_MAP_REFETCH_INTERVAL,
+};

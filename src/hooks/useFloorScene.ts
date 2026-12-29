@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchFloors, fetchFloorScene } from '@api/floors';
-import { MAP_REFETCH_INTERVAL, queryKeys } from '@api/queryKeys';
-import { resolveModelUrl } from '@utils/floors';
+import { globalMapPolling, MAP_REFETCH_INTERVAL, queryKeys } from '@api/queryKeys';
+import { resolveFloorModelUrl } from '@utils/floors';
 import type { ApiFloor, ApiFloorScene } from '@api/types';
 import { useMemo } from 'react';
 
@@ -9,8 +9,7 @@ export function useFloors() {
   return useQuery({
     queryKey: queryKeys.floors,
     queryFn: ({ signal }) => fetchFloors(signal),
-    staleTime: MAP_REFETCH_INTERVAL,
-    refetchInterval: MAP_REFETCH_INTERVAL,
+    ...globalMapPolling,
   });
 }
 
@@ -29,8 +28,7 @@ export function useFloorScene(floorNumber: number | null | undefined) {
     refetchInterval: MAP_REFETCH_INTERVAL,
   });
 
-  const assetUrl = sceneQuery.data?.floor.modelAsset?.url ?? null;
-  const modelUrl = floorNumber != null ? resolveModelUrl(floorNumber, assetUrl) : null;
+  const modelUrl = floor ? resolveFloorModelUrl(floor, sceneQuery.data) : null;
 
   const floorsErrorMessage = useMemo(() => {
     const err = floorsQuery.error;

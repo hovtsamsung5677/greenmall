@@ -162,13 +162,17 @@ export default function FloorStackStage({
     const upcoming = nextRef.current;
     if (!moving || !upcoming || !active) return;
 
-    elapsed.current = Math.min(Math.max(0, duration), elapsed.current + Math.min(delta, 0.05));
+    // Finish the initial camera turn while the model loads. Hold that view
+    // until the destination can be rendered, then continue on the same timeline.
+    const nextReady = next != null;
+    const frameLimit = nextReady ? duration : duration * CAMERA_IN_RATIO;
+    elapsed.current = Math.min(Math.max(0, frameLimit), elapsed.current + Math.min(delta, 0.05));
     const t = duration > 0 ? elapsed.current / duration : 1;
     const controls = controlsRef?.current;
 
     // Целевой этаж показываем с задержкой, чтобы в первые секунды перехода
     // не было видно "следующий" этаж поверх/вместо текущего.
-    upcoming.visible = elapsed.current >= NEXT_FLOOR_DELAY_SEC;
+    upcoming.visible = nextReady && elapsed.current >= NEXT_FLOOR_DELAY_SEC;
 
     // Camera moves to a profile view, holds while the route travels between
     // levels, then eases back to the exact top view used by the target floor.
@@ -212,7 +216,7 @@ export default function FloorStackStage({
       controls.update();
     }
 
-    if (t >= 1 && !finished.current) {
+    if (nextReady && t >= 1 && !finished.current) {
       finished.current = true;
       moving.position.y = isUp ? -gap : gap;
       upcoming.position.y = isUp ? gap : -gap;

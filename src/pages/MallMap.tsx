@@ -24,8 +24,8 @@ import { fetchFloorScene } from '@api/floors';
 import { fetchPublicRouteEdges } from '@api/routeEdges';
 import { fetchPublicRouteNodes } from '@api/routeNodes';
 import { fetchPanelByRouteNode } from '@api/panels';
-import { MAP_REFETCH_INTERVAL, queryKeys } from '@api/queryKeys';
-import { floorTransferTitle, resolveModelUrl } from '@utils/floors';
+import { globalMapPolling, MAP_REFETCH_INTERVAL, queryKeys } from '@api/queryKeys';
+import { floorTransferTitle, resolveFloorModelUrl } from '@utils/floors';
 import { preloadStoreIcons } from '@utils/mapPrefetch';
 import { resolveStoreRouteEndpoints } from '@utils/storeRouteEndpoints';
 import { findRouteStartNode } from '@utils/routeStartNode';
@@ -145,8 +145,7 @@ export default function MallMap({
   const [showMapHint, setShowMapHint] = useState(false);
   const { data: routeTheme } = useQuery({
     ...routeThemeQuery,
-    staleTime: MAP_REFETCH_INTERVAL,
-    refetchInterval: MAP_REFETCH_INTERVAL,
+    ...globalMapPolling,
   });
   // До ответа API используем последнюю известную тему, а если её ещё нет —
   // классическую, чтобы после F5 не мелькало новогоднее оформление.
@@ -304,25 +303,25 @@ export default function MallMap({
   }, [activeRoute, routeSegmentIndex]);
   const nextFloorNumber = transitionTarget ?? routeNextFloorNumber;
 
-  const nextFloorId = useMemo(
-    () => floors.find((f) => f.number === nextFloorNumber)?.id ?? null,
-    [floors, nextFloorNumber],
-  );
+  const nextFloor = floors.find((floor) => floor.number === nextFloorNumber);
+  const nextFloorId = nextFloor?.id;
 
   const nextSceneQuery = useQuery({
     queryKey: queryKeys.floorScene(nextFloorId),
     queryFn: ({ signal }) => fetchFloorScene(nextFloorId!, signal),
     enabled: !!nextFloorId,
     staleTime: MAP_REFETCH_INTERVAL,
-    refetchInterval: MAP_REFETCH_INTERVAL,
   });
 
-  const nextModelUrl = useMemo(() => {
-    if (nextFloorNumber == null) return null;
-    return resolveModelUrl(nextFloorNumber, nextSceneQuery.data?.floor.modelAsset?.url ?? null);
-  }, [nextFloorNumber, nextSceneQuery.data]);
+  const nextModelUrl = nextFloor ? resolveFloorModelUrl(nextFloor, nextSceneQuery.data) : null;
 
-  const { gltf: nextGltf, loading: nextGltfLoading, error: nextGltfError } = useCachedGLTF(nextModelUrl);
+  const { gltf: nextGltf, loading: nextGltfLoading } = useCachedGLTF(nextModelUrl);
+
+  const { gltf, loading: gltfLoading, error: gltfError } = useCachedGLTF(modelUrl);
+
+  const canRenderTransfer = !floorsError && !sceneError && !gltfError &&
+    !modelError && !canvasError && !panoramaOpen;
+  const nextFloorLoading = (nextSceneQuery.isPending && !!nextFloorId) || nextGltfLoading;
 
   // Геометрия перехода: вертикальная шахта от конца линии текущего этажа
   // к началу линии следующего.
@@ -381,10 +380,10 @@ export default function MallMap({
     return { gap, nextMetrics: toMetrics, frameMetrics, shaft, direction, duration };
   }, [transitionTarget, transferTarget, activeFloor, floors, activeRoute, routeSegmentIndex]);
 
-  // Переход стартует только когда следующая модель уже в памяти — иначе во
-  // время движения этажей в кадре мигала бы пустота.
+  // Ручной переход начинает поворот камеры сразу. Вертикальный проезд
+  // ждёт модель целевого этажа. Маршрут использует заранее загруженную модель.
   const transfer = useMemo(() => {
-    if (!transferPlan || !nextGltf) return null;
+    if (!transferPlan || !canRenderTransfer || (!nextGltf && manualTransferTarget == null)) return null;
     return {
       gap: transferPlan.gap,
       duration: transferPlan.duration,
@@ -392,7 +391,7 @@ export default function MallMap({
       onComplete: handleTransferComplete,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [transferPlan, nextGltf, transitionTarget]);
+  }, [transferPlan, nextGltf, transitionTarget, canRenderTransfer, manualTransferTarget]);
 
   function handleRouteSegmentComplete(segmentIndex: number) {
     completedRouteSegmentsRef.current.add(segmentIndex);
@@ -427,10 +426,14 @@ export default function MallMap({
 
   function handleFloorChange(floor: number) {
     if (floor === activeFloor || transfer) return;
+    const target = floors.find((candidate) => candidate.number === floor);
+    if (!target) return;
+
     setStoreCardRequest(null);
     setFiltersOpen(false);
     setSearchResetToken((token) => token + 1);
     setTransferTarget(null);
+
     setManualTransferTarget(floor);
   }
 
@@ -498,18 +501,12 @@ export default function MallMap({
     window.history.replaceState({}, '', `${url.pathname}?${url.searchParams.toString()}`);
   }, [activeFloor]);
 
-  // Страховка: если следующую модель не удалось загрузить (или её URL не
-  // определился), анимированный переход не стартует — тогда просто меняем этаж
-  // без анимации, чтобы посетитель не остался намертво на текущем. Пока модель
-  // грузится — ждём дольше, чтобы переход всё-таки проигрался.
+  // При ошибке модели или истечении времени ожидания показываем выбранный
+  // этаж со штатным состоянием загрузки/ошибки.
   useEffect(() => {
-    if (transitionTarget == null || transfer) return;
+    if (transitionTarget == null || (transfer && nextGltf)) return;
 
-    const noModelUrl = nextModelUrl == null;
-    const loadFailed = Boolean(nextGltfError);
-    const canWaitForLoad = !noModelUrl && !loadFailed && nextGltfLoading;
-    const timeoutMs = canWaitForLoad ? 30000 : 1500;
-
+    const timeoutMs = nextFloorLoading ? 30_000 : 1_500;
     const timer = setTimeout(() => {
       const routeTarget = transferTarget;
       const manualTarget = manualTransferTarget;
@@ -529,9 +526,8 @@ export default function MallMap({
     transferTarget,
     manualTransferTarget,
     transfer,
-    nextModelUrl,
-    nextGltfError,
-    nextGltfLoading,
+    nextGltf,
+    nextFloorLoading,
   ]);
 
   // ---------- построение маршрута ----------
@@ -756,8 +752,6 @@ export default function MallMap({
 
   // ---------- модель ----------
 
-  const { gltf, loading: gltfLoading, error: gltfError } = useCachedGLTF(modelUrl);
-
   useEffect(() => {
     if (gltf && !canvasReady) setCanvasReady(true);
   }, [gltf, canvasReady]);
@@ -806,10 +800,13 @@ export default function MallMap({
 
   // ---------- рендер вьюпорта ----------
 
+  const floorContentLoading = !floorsError && !sceneError && !gltfError &&
+    !modelError && !canvasError && (loading || gltfLoading);
+
   let viewport: React.ReactNode;
   if (panoramaOpen) {
     viewport = null;
-  } else if (!modelUrl) {
+  } else if (!modelUrl && !transfer && (!canvasReady || !loading)) {
     viewport = (
       <div
         className={styles.modelPlaceholder}
@@ -930,7 +927,14 @@ export default function MallMap({
           />
         </div>
 
-        <div ref={viewportRef} className={styles.modelViewport}>
+        <div ref={viewportRef} className={styles.modelViewport} aria-busy={floorContentLoading || transitionTarget != null}>
+          {canvasReady && floorContentLoading && (
+            <div className={styles.floorLoadingOverlay} role="status">
+              <span className={styles.modelPlaceholderLabel}>
+                {tr(lang, 'Загрузка этажа…', 'Loading floor…', 'Кат йөкләнә…')}
+              </span>
+            </div>
+          )}
           {floorsError ? (
             <div className={styles.errorOverlay}>
               <p>{lang === 'tt' ? 'Катларны йөкләп булмады' : floorsError}</p>
@@ -1006,12 +1010,15 @@ export default function MallMap({
           ) : null}
 
           {transitionTarget != null ? (
-            <div className={styles.transferOverlay}>
+            <div className={styles.transferOverlay} role="status">
               <span className={styles.transferOverlayTitle}>
                 {floorTransferTitle(activeFloor, transitionTarget, lang)}
               </span>
               <span className={styles.transferOverlayHint}>
                 {(() => {
+                  if (!nextGltf && nextFloorLoading) {
+                    return tr(lang, 'Загрузка этажа…', 'Loading floor…', 'Кат йөкләнә…');
+                  }
                   const type = transferTarget != null
                     ? activeRoute?.floorChanges?.find(
                       (c) => c.fromFloor === activeFloor && c.toFloor === transitionTarget,
