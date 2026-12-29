@@ -18,24 +18,35 @@ test('starts moving before the first destination model is ready and finishes aft
     releaseScene = resolve;
   });
   const requestedModels: string[] = [];
-  const sceneJson = '{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[]}]}';
-  const padded = Buffer.from(sceneJson.padEnd(Math.ceil(sceneJson.length / 4) * 4, ' '));
-  const header = Buffer.alloc(20);
-  header.write('glTF');
-  header.writeUInt32LE(2, 4);
-  header.writeUInt32LE(20 + padded.length, 8);
-  header.writeUInt32LE(padded.length, 12);
-  header.write('JSON', 16);
-  const model = Buffer.concat([header, padded]);
-
   await page.route('**/*.glb', async (route) => {
-    requestedModels.push(new URL(route.request().url()).pathname);
-    await route.fulfill({ contentType: 'model/gltf-binary', body: model });
+    const path = new URL(route.request().url()).pathname;
+    requestedModels.push(path);
+    if (path === '/uploads/custom-floor.glb') {
+      await route.fulfill({ contentType: 'model/gltf-binary', path: 'public/floors/2_floor.glb' });
+    } else await route.continue();
   });
   await page.route('**/api/public/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     let json: unknown = [];
     if (path === '/api/public/floors') json = floors;
+    if (path === '/api/public/stores') {
+      json = [
+        {
+          id: 'store-2',
+          name: 'Проверочный магазин',
+          slug: 'test-floor-two-store',
+          floor: floors[1],
+          isActive: true,
+          isVisible: true,
+          mapX: 450,
+          mapY: 300,
+          category: { slug: 'cafe', icon: '/favicon.svg' },
+        },
+      ];
+    }
+    if (path.endsWith('/2/infrastructure-icons')) {
+      json = [{ id: 'stairs', type: 'STAIRS', name: 'Лестница второго этажа', x: 470, y: 310 }];
+    }
     if (path === '/api/public/route-theme') json = { theme: 'classic' };
     if (path === '/api/public/header-banners/active') json = null;
     if (path.endsWith('/floor-1/scene')) {
@@ -75,7 +86,19 @@ test('starts moving before the first destination model is ready and finishes aft
     releaseScene();
   }
 
+  const marker = page.getByRole('button', { name: 'Проверочный магазин' });
+  await expect(marker).toBeVisible();
+  await expect(marker).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Лестница второго этажа' })).toBeVisible();
+  await expect(marker.locator('img')).toHaveJSProperty('complete', true);
+  await expect(animation).toBeVisible();
+  const markerBeforeSwap = await marker.elementHandle();
+
   await expect(second).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
+  await expect(marker).toBeEnabled();
+  expect(await marker.evaluate((element, previous) => element === previous, markerBeforeSwap)).toBe(
+    true,
+  );
   await expect(animation).toHaveCount(0);
   expect(requestedModels.filter((path) => path === '/uploads/custom-floor.glb')).toHaveLength(1);
   expect(requestedModels).not.toContain('/floors/2_floor.glb');

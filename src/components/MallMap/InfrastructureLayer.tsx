@@ -1,11 +1,11 @@
-import { createProjectionCheck } from './mapPerformance';
+import { createProjectionCheck, FloorStageGroup, isFloorLayerVisible } from './mapPerformance';
 import { isDotMode, mapIconSize, mapIconWorldPixels } from './mapIconSize';
 import {
   placeInfrastructureLabels,
   shortInfrastructureName,
   type LabelLayoutItem,
 } from './infrastructureLabelLayout';
-import { useEffect, useRef, type MouseEvent } from 'react';
+import { useEffect, useContext, useRef, type MouseEvent } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { Vector3 } from 'three';
@@ -30,7 +30,10 @@ const INFRASTRUCTURE_LABEL_PRIORITY: Record<InfrastructureIconType, number> = {
   ADMINISTRATOR: 60,
 };
 
-export function InfrastructureLayer({ floor, elevation }: { floor: number; elevation: number; stores?: ApiStore[]; selectedStoreId?: string; onStoreClick?: (store: ApiStore) => void }) {
+export function InfrastructureLayer({ floor, elevation, interactive = true }: { floor: number; elevation: number; interactive?: boolean; stores?: ApiStore[]; selectedStoreId?: string; onStoreClick?: (store: ApiStore) => void }) {
+  const stage = useContext(FloorStageGroup);
+  const worldPosition = useRef(new Vector3());
+  const wasVisible = useRef(false);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const labelSizes = useRef(new Map<string, {
     width: number;
@@ -85,9 +88,18 @@ export function InfrastructureLayer({ floor, elevation }: { floor: number; eleva
   // Recheck after React updates, then skip stationary frames.
   const projectionChanged = createProjectionCheck();
   useFrame(({ camera, size }) => {
-    if (!projectionChanged(camera, size)) return;
+    const group = stage?.current;
+    if (group && !isFloorLayerVisible(group)) {
+      for (const button of buttons.current.values()) button.style.visibility = 'hidden';
+      wasVisible.current = false;
+      return;
+    }
+    const offsetY = group?.getWorldPosition(worldPosition.current).y ?? 0;
+    const changed = projectionChanged(camera, size, offsetY);
+    if (wasVisible.current && !changed) return;
+    wasVisible.current = true;
     const project = (x: number, y: number) => {
-      const p = new Vector3(x - 450, elevation, y - 300).project(camera);
+      const p = new Vector3(x - 450, elevation + offsetY, y - 300).project(camera);
       return { x: (p.x + 1) * size.width / 2, y: (1 - p.y) * size.height / 2, z: p.z };
     };
     const iconSize = mapIconSize(project);
@@ -154,7 +166,7 @@ export function InfrastructureLayer({ floor, elevation }: { floor: number; eleva
     <Html key={point.id} center position={[point.x - 450, elevation, point.y - 300]} zIndexRange={[31, 0]} style={{ pointerEvents: 'none' }}>
       <button
         ref={element => { if (element) buttons.current.set(point.id, element); else buttons.current.delete(point.id); }}
-        className={styles.marker} type="button" aria-label={point.name} title={point.name}
+        className={styles.marker} type="button" disabled={!interactive} aria-label={point.name} title={point.name}
         onPointerDown={event => event.stopPropagation()}
         onClick={event => handleMarkerClick(event, point.id)}
         onMouseEnter={() => setMarkerRaised(point.id, true)}

@@ -2,7 +2,7 @@ import { Snowflake } from 'lucide-react';
 import { type Lang, placeName, tr } from '@utils/lang';
 // @refresh reset
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import styles from '@styles/MallMap.module.css';
 import '@styles/HolidayMap.css';
 
@@ -21,6 +21,7 @@ import { createSharedRoute } from '@api/sharedRoutes';
 import { useFloorScene } from '@hooks/useFloorScene';
 import { useMallMapData } from '@hooks/useMallMapData';
 import { fetchFloorScene } from '@api/floors';
+import { fetchInfrastructureIcons, infrastructureIconsKey } from '@api/infrastructureIcons';
 import { fetchPublicRouteEdges } from '@api/routeEdges';
 import { fetchPublicRouteNodes } from '@api/routeNodes';
 import { fetchPanelByRouteNode } from '@api/panels';
@@ -119,6 +120,7 @@ export default function MallMap({
   widgetRefreshKey?: number;
   justOpened?: boolean;
 } = {}) {
+  const queryClient = useQueryClient();
   const showRouteMetrics = isRouteMetricsEnabled();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -279,12 +281,30 @@ export default function MallMap({
     [routeNodes],
   );
 
-  // Иконки следующего этажа декодируем заранее — пока грузится его модель
-  // и идёт анимация перехода. К моменту появления маркеров они уже готовы.
-  const iconPreloadFloor = transitionTarget ?? activeFloor;
+  // Prepare the destination markers alongside the model. Cap the extra wait
+  // so an unavailable image cannot block the floor transition.
+  const [preparedMarkerFloor, setPreparedMarkerFloor] = useState<number | null>(null);
   useEffect(() => {
-    void preloadStoreIcons(allStores, iconPreloadFloor);
-  }, [allStores, iconPreloadFloor]);
+    if (transitionTarget == null) return;
+    let active = true;
+    const finish = () => {
+      if (active) setPreparedMarkerFloor(transitionTarget);
+    };
+    const timeout = setTimeout(finish, 1_500);
+    void Promise.all([
+      preloadStoreIcons(allStores, transitionTarget),
+      queryClient.prefetchQuery({
+        queryKey: infrastructureIconsKey(transitionTarget),
+        queryFn: ({ signal }) => fetchInfrastructureIcons(transitionTarget, signal),
+        staleTime: MAP_REFETCH_INTERVAL,
+        retry: false,
+      }),
+    ]).then(finish, finish);
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+    };
+  }, [transitionTarget, allStores, queryClient]);
 
   // Начало сессии на панели — один раз за загрузку страницы.
   useEffect(() => {
@@ -408,6 +428,7 @@ export default function MallMap({
       setRouteSegmentIndex((index) => index + 1);
       return;
     }
+    setPreparedMarkerFloor(null);
     setTransferTarget(nextFloor);
   }
 
@@ -434,6 +455,7 @@ export default function MallMap({
     setSearchResetToken((token) => token + 1);
     setTransferTarget(null);
 
+    setPreparedMarkerFloor(null);
     setManualTransferTarget(floor);
   }
 
@@ -847,6 +869,7 @@ export default function MallMap({
           routeSegmentIndex={routeSegmentIndex}
           activeFloor={activeFloor}
           nextFloorNumber={transitionTarget}
+          nextMarkersReady={preparedMarkerFloor === transitionTarget}
           transfer={transfer}
           shaft={null}
           routeAnimationPaused={transitionTarget != null || isSceneLoading}

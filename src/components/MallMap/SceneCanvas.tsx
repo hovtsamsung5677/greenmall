@@ -324,6 +324,7 @@ export function SceneCanvas({
   routeSegmentIndex = 0,
   activeFloor,
   nextFloorNumber = null,
+  nextMarkersReady = true,
   transfer = null,
   shaft = null,
   onReachTransfer,
@@ -364,6 +365,7 @@ export function SceneCanvas({
   routeSegmentIndex?: number;
   activeFloor: number;
   nextFloorNumber?: number | null;
+  nextMarkersReady?: boolean;
   transfer?: SceneTransfer | null;
   shaft?: UpwardShaft | null;
   onReachTransfer?: (nextFloor: number) => void;
@@ -517,7 +519,9 @@ export function SceneCanvas({
       onReachTransfer={onReachTransfer}
       upwardShaft={shaft}
       debug={debug}
-      stores={transfer ? [] : stores}
+      stores={stores}
+      showMarkers={Boolean(transfer) || !routeAnimationPaused}
+      markersInteractive={!transfer}
       onStoreClick={selectMapStore}
       selectedStoreId={selectedStoreId}
       evacuationStairs={evacuationStairs}
@@ -538,6 +542,9 @@ export function SceneCanvas({
       gltf={nextGltf}
       metrics={nextFrameMetrics}
       route={null}
+      stores={stores}
+      showMarkers
+      markersInteractive={false}
       activeFloor={nextFloorNumber ?? activeFloor}
       upwardShaft={null}
       debug={debug}
@@ -579,6 +586,9 @@ export function SceneCanvas({
       <FloorStackStage
         current={currentScene}
         next={nextScene}
+        currentFloor={activeFloor}
+        nextFloor={nextFloorNumber}
+        nextReady={Boolean(nextScene) && nextMarkersReady}
         gap={transfer?.gap ?? 0}
         direction={transfer?.direction ?? 'up'}
         active={Boolean(transfer)}

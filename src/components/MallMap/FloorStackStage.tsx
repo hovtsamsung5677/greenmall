@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Group } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import { FloorStageGroup } from './mapPerformance';
 import { CAMERA_HEIGHT_DEFAULT } from './SceneCanvas';
 
 function easeInOutCubic(t: number): number {
@@ -23,6 +24,9 @@ const NEXT_FLOOR_DELAY_SEC = 1.0;
 export interface FloorStackStageProps {
   current: React.ReactNode;
   next: React.ReactNode;
+  currentFloor: number;
+  nextFloor?: number | null;
+  nextReady: boolean;
   gap: number;
   direction: 'up' | 'down';
   active: boolean;
@@ -43,6 +47,9 @@ export interface FloorStackStageProps {
 export default function FloorStackStage({
   current,
   next,
+  currentFloor,
+  nextFloor,
+  nextReady,
   gap,
   direction,
   active,
@@ -98,16 +105,19 @@ export default function FloorStackStage({
     const moving = movingRef.current;
     const upcoming = nextRef.current;
     const controls = controlsRef?.current;
-    if (!moving || !upcoming) return;
+    if (!moving) return;
 
     moving.position.y = 0;
-    upcoming.position.y = isUp ? gap : -gap;
-    if (currentRef.current) currentRef.current.visible = true;
+    if (upcoming) upcoming.position.y = isUp ? gap : -gap;
+    if (currentRef.current) {
+      currentRef.current.position.y = 0;
+      currentRef.current.visible = true;
+    }
 
     if (active && !wasActive.current) {
       elapsed.current = 0;
       finished.current = false;
-      upcoming.visible = false;
+      if (upcoming) upcoming.visible = false;
       if (controls?.object) {
         startCameraPosition.current.copy(controls.object.position);
         startCameraTarget.current.copy(controls.target);
@@ -131,7 +141,7 @@ export default function FloorStackStage({
         controls.update();
       }
     } else if (!active && wasActive.current) {
-      upcoming.visible = true;
+      if (upcoming) upcoming.visible = true;
       if (controls) {
         controls.target.copy(normalTarget);
         if (controls.object) {
@@ -155,7 +165,7 @@ export default function FloorStackStage({
     }
 
     wasActive.current = active;
-  }, [active, gap, direction, controlsRef, isUp, normalPos, normalTarget]);
+  }, [active, gap, direction, controlsRef, isUp, normalPos, normalTarget, currentFloor, nextFloor]);
 
   useFrame((_, delta) => {
     const moving = movingRef.current;
@@ -164,7 +174,6 @@ export default function FloorStackStage({
 
     // Finish the initial camera turn while the model loads. Hold that view
     // until the destination can be rendered, then continue on the same timeline.
-    const nextReady = next != null;
     const frameLimit = nextReady ? duration : duration * CAMERA_IN_RATIO;
     elapsed.current = Math.min(Math.max(0, frameLimit), elapsed.current + Math.min(delta, 0.05));
     const t = duration > 0 ? elapsed.current / duration : 1;
@@ -224,12 +233,18 @@ export default function FloorStackStage({
       // layout effect above restores the camera and controls in one step.
       onComplete?.();
     }
-  });
+  }, -1);
 
   return (
     <group ref={movingRef}>
-      <group ref={currentRef}>{current}</group>
-      <group ref={nextRef}>{next}</group>
+      <group key={currentFloor} ref={currentRef}>
+        <FloorStageGroup.Provider value={currentRef}>{current}</FloorStageGroup.Provider>
+      </group>
+      {nextFloor != null && nextFloor !== currentFloor && (
+        <group key={nextFloor} ref={nextRef}>
+          <FloorStageGroup.Provider value={nextRef}>{next}</FloorStageGroup.Provider>
+        </group>
+      )}
     </group>
   );
 }

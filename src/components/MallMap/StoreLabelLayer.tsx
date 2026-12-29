@@ -1,7 +1,7 @@
-import { createProjectionCheck } from './mapPerformance';
+import { createProjectionCheck, FloorStageGroup, isFloorLayerVisible } from './mapPerformance';
 import { isDotMode, mapIconSize, mapIconWorldPixels } from './mapIconSize';
 import { markIconAssetFailed, storeIconUrl } from '@utils/storeIcons';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useContext, useRef, useState } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { Vector3 } from 'three';
@@ -18,13 +18,17 @@ function firstLetter(name: string): string {
 
 const SELECTED_SCALE = 1.4;
 
-export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, selectedStoreId }: {
+export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, selectedStoreId, interactive = true }: {
   stores: ApiStore[];
   floor: number;
   elevation: number;
   onStoreClick?: (store: ApiStore) => void;
   selectedStoreId?: string;
+  interactive?: boolean;
 }) {
+  const stage = useContext(FloorStageGroup);
+  const worldPosition = useRef(new Vector3());
+  const wasVisible = useRef(false);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const [, setIconRevision] = useState(0);
   const { data: infrastructureIcons = [] } = useInfrastructureIcons(floor);
@@ -57,10 +61,19 @@ export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, select
   // Recheck after React updates, then skip stationary frames.
   const projectionChanged = createProjectionCheck();
   useFrame(({ camera, size }) => {
-    if (!projectionChanged(camera, size)) return;
+    const group = stage?.current;
+    if (group && !isFloorLayerVisible(group)) {
+      for (const button of buttons.current.values()) button.style.visibility = 'hidden';
+      wasVisible.current = false;
+      return;
+    }
+    const offsetY = group?.getWorldPosition(worldPosition.current).y ?? 0;
+    const changed = projectionChanged(camera, size, offsetY);
+    if (wasVisible.current && !changed) return;
+    wasVisible.current = true;
     const accepted: LabelBox[] = [];
     const project = (x: number, y: number) => {
-      const p = new Vector3(x - 450, elevation, y - 300).project(camera);
+      const p = new Vector3(x - 450, elevation + offsetY, y - 300).project(camera);
       return { x: (p.x + 1) * size.width / 2, y: (1 - p.y) * size.height / 2, z: p.z };
     };
     const iconSize = mapIconSize(project);
@@ -111,7 +124,7 @@ export function StoreLabelLayer({ stores, floor, elevation, onStoreClick, select
     >
       <button
         ref={element => { if (element) buttons.current.set(store.id, element); else buttons.current.delete(store.id); }}
-        className={styles.marker} type="button" aria-label={store.name} title={store.name}
+        className={styles.marker} type="button" disabled={!interactive} aria-label={store.name} title={store.name}
         data-store-marker="true"
         aria-pressed={store.id === selectedStoreId}
         onPointerDown={event => event.stopPropagation()}

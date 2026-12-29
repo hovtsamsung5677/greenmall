@@ -71,11 +71,11 @@ export function useMallMapData(
   });
 
   // Скрытые магазины (isVisible === false) не показываем на карте.
-  const allStores = (
+  const allStores = useMemo(() => (
     storesQuery.data ??
     (sceneStores as unknown as ApiStore[] | undefined) ??
     EMPTY_STORES
-  ).filter((store) => store.isVisible !== false);
+  ).filter((store) => store.isVisible !== false), [storesQuery.data, sceneStores]);
 
   return {
     activeFloorData,
