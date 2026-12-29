@@ -8,41 +8,7 @@ import AdminPagination, { ADMIN_PAGE_SIZE } from '@components/admin/AdminPaginat
 import FilterableSelect from '@components/admin/FilterableSelect';
 import type { FieldErrors } from '@utils/adminValidation';
 import styles from '@styles/AdminPage.module.css';
-
-export type AdminTenantForm = {
-  name: string;
-  legalName: string;
-  description: string;
-  phone: string;
-  email: string;
-  website: string;
-  logoAssetId: string;
-  isActive: boolean;
-};
-
-export function tenantToForm(tenant: ApiTenant): AdminTenantForm {
-  return {
-    name: tenant.name,
-    legalName: tenant.legalName ?? '',
-    description: tenant.description ?? '',
-    phone: tenant.phone ?? '',
-    email: tenant.email ?? '',
-    website: tenant.website ?? '',
-    logoAssetId: tenant.logoAsset?.id ?? '',
-    isActive: tenant.isActive,
-  };
-}
-
-export const emptyTenantForm: AdminTenantForm = {
-  name: '',
-  legalName: '',
-  description: '',
-  phone: '',
-  email: '',
-  website: '',
-  logoAssetId: '',
-  isActive: true,
-};
+import { tenantToForm, type AdminTenantForm } from './tenantsTabHelpers';
 
 export type TenantsTabProps = {
   tenants: ApiTenant[];

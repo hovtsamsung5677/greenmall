@@ -1,3 +1,8 @@
+import {
+  INFRASTRUCTURE_ICON_LABELS,
+  type InfrastructureIcon,
+} from '@api/infrastructureIcons';
+
 export interface LabelLayoutItem {
   id: string;
   x: number;
@@ -11,6 +16,18 @@ export interface LabelLayoutItem {
 export interface LabelOffset {
   dx: number;
   dy: number;
+}
+
+/** Короткая подпись для дальнего плана: номер лифта сохраняем, длинные пояснения убираем. */
+export function shortInfrastructureName({ type, name }: Pick<InfrastructureIcon, 'type' | 'name'>): string {
+  const trimmed = name.trim();
+  const withoutNotes = trimmed
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/\s*\[[^\]]*\]\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (withoutNotes && withoutNotes.length <= 14) return withoutNotes;
+  return INFRASTRUCTURE_ICON_LABELS[type] ?? trimmed;
 }
 
 interface Rect {
@@ -99,7 +116,6 @@ export function placeInfrastructureLabels(
       if (overlap === 0) {
         bestCandidate = [cx, cy];
         bestRect = rect;
-        bestOverlap = 0;
         break;
       }
       if (overlap < bestOverlap) {

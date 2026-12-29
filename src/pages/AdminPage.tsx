@@ -56,17 +56,17 @@ import type {
   ApiFileAsset,
   ApiTenant,
 } from '@api/types';
-import CategoriesTab, { emptyCategoryForm, type AdminCategoryForm } from '@components/admin/CategoriesTab';
-import StoresTab, {
+import CategoriesTab from '@components/admin/CategoriesTab';
+import { emptyCategoryForm, type AdminCategoryForm } from '@components/admin/categoriesTabHelpers';
+import StoresTab from '@components/admin/StoresTab';
+import {
   createEmptyStoreForm,
   serializeWorkingHours,
   WEEK_DAYS,
   type AdminStoreForm,
-} from '@components/admin/StoresTab';
-import TenantsTab, {
-  emptyTenantForm,
-  type AdminTenantForm,
-} from '@components/admin/TenantsTab';
+} from '@components/admin/storesTabHelpers';
+import TenantsTab from '@components/admin/TenantsTab';
+import { emptyTenantForm, type AdminTenantForm } from '@components/admin/tenantsTabHelpers';
 import BannersTab from '@components/admin/BannersTab';
 import type { PromotionForm } from '@components/admin/PromotionsTab';
 import StatisticsTab from '@components/admin/StatisticsTab';

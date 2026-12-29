@@ -57,13 +57,15 @@ import {
 
 import { useCachedGLTF, clearGLTFCache } from '@components/MallMap/gltfCache';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { SceneCanvas, makeCameraConfig, CAMERA_HEIGHT_DEFAULT, CAMERA_HEIGHT_GROUND, DEFAULT_MAP_ZOOM, MIN_MAP_ZOOM, MAX_MAP_ZOOM, type CameraConfig } from '@components/MallMap/SceneCanvas';
-import { makePlanToScene } from '@components/MallMap/FloorScene';
-import type { PlanMetrics, UpwardShaft } from '@components/MallMap/FloorScene';
+import { SceneCanvas } from '@components/MallMap/SceneCanvas';
+import { CAMERA_HEIGHT_DEFAULT, CAMERA_HEIGHT_GROUND } from '@components/MallMap/mapIconSize';
+import { makeCameraConfig, DEFAULT_MAP_ZOOM, MIN_MAP_ZOOM, MAX_MAP_ZOOM, type CameraConfig } from '@components/MallMap/mapCamera';
+import { makePlanToScene, type PlanMetrics } from '@components/MallMap/floorSceneUtils';
+import type { UpwardShaft } from '@components/MallMap/FloorScene';
 
 // === Реэкспорт для обратной совместимости (RouteSharePreview и др.) ===
 export { FloorScene, AnimatedRouteLine } from '@components/MallMap/FloorScene';
-export type { PlanMetrics } from '@components/MallMap/FloorScene';
+export type { PlanMetrics } from '@components/MallMap/floorSceneUtils';
 
 // ==================== Константы и утилиты ====================
 

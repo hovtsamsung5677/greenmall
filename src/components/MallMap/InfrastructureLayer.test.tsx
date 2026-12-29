@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PerspectiveCamera } from 'three';
 import type { ReactNode } from 'react';
 import type { ApiStore } from '@api/types';
-import { InfrastructureLayer, shortInfrastructureName } from './InfrastructureLayer';
+import { InfrastructureLayer } from './InfrastructureLayer';
+import { shortInfrastructureName } from './infrastructureLabelLayout';
 import type { InfrastructureIcon } from '@api/infrastructureIcons';
 
 type FrameCallback = (state: { camera: PerspectiveCamera; size: { width: number; height: number } }) => void;

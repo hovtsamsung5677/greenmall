@@ -7,24 +7,7 @@ import AdminPagination, { ADMIN_PAGE_SIZE } from '@components/admin/AdminPaginat
 import { slugify, type FieldErrors } from '@utils/adminValidation';
 import { resolveAssetUrl } from '@api/fileAssets';
 import styles from '@styles/AdminPage.module.css';
-
-export type AdminCategoryForm = {
-  name: string;
-  slug: string;
-  description: string;
-  icon: string;
-  sortOrder: string;
-  isActive: boolean;
-};
-
-const emptyCategoryForm: AdminCategoryForm = {
-  name: '',
-  slug: '',
-  description: '',
-  icon: '',
-  sortOrder: '0',
-  isActive: true,
-};
+import type { AdminCategoryForm } from './categoriesTabHelpers';
 
 function categoryToForm(category: ApiCategory): AdminCategoryForm {
   return {
@@ -423,5 +406,3 @@ export default function CategoriesTab({
     </>
   );
 }
-
-export { emptyCategoryForm };

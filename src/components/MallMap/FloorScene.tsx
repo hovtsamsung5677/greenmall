@@ -37,11 +37,7 @@ import { getNextRouteFloor, getRouteSegment } from '@utils/routeProgress';
 import { advanceRouteDistance, ROUTE_TRAVEL_SPEED } from '@utils/routeAnimation';
 import { useRouteCamera, type RouteCameraView } from './useRouteCamera';
 import type { RouteAnimationStyle } from '@utils/routeAnimationStyle';
-
-export interface PlanMetrics {
-  width: number;
-  height: number;
-}
+import type { PlanMetrics } from './floorSceneUtils';
 
 // ==================== AnimatedRouteLine ====================
 
@@ -78,15 +74,6 @@ const FESTIVE_ROUTE_PALETTE: Record<
   snowfall: { line: '#dff7ff', casing: '#315a72', marker: '#ffffff' },
   'sleigh-trail': { line: '#ffc84c', casing: '#78420d', marker: '#fff3b0' },
 };
-
-/** Перевод координат плана этажа в мировые координаты сцены. */
-export function makePlanToScene(metrics: PlanMetrics | null) {
-  return (p: { x: number; y: number; z?: number | null }): [number, number, number] => {
-    const w = metrics?.width ?? 1;
-    const h = metrics?.height ?? 1;
-    return [p.x - w / 2, p.z ?? 0, p.y - h / 2];
-  };
-}
 
 function getPointOnPolyline(
   points: Vector3[],

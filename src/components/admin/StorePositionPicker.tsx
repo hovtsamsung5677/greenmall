@@ -55,6 +55,19 @@ function Model({ url, onClick }: { url: string; onClick: (e: ThreeEvent<MouseEve
   );
 }
 
+export type StorePositionPickerProps = {
+  open: boolean;
+  floorId: string;
+  floorNumber?: number;
+  initialX: string;
+  initialY: string;
+  title?: string;
+  marker?: ReactNode;
+  referenceMarkers?: { id: string; x: number; y: number; content: ReactNode }[];
+  onClose: () => void;
+  onPick: (x: number, y: number) => void;
+};
+
 export default function StorePositionPicker({
   open,
   floorId,
@@ -66,18 +79,7 @@ export default function StorePositionPicker({
   referenceMarkers = [],
   onClose,
   onPick,
-}: {
-  open: boolean;
-  floorId: string;
-  floorNumber?: number;
-  initialX: string;
-  initialY: string;
-  title?: string;
-  marker?: ReactNode;
-  referenceMarkers?: { id: string; x: number; y: number; content: ReactNode }[];
-  onClose: () => void;
-  onPick: (x: number, y: number) => void;
-}) {
+}: StorePositionPickerProps) {
   const [modelUrl, setModelUrl] = useState<string | null>(null);
   const [picked, setPicked] = useState<{ x: number; y: number } | null>(null);
   const [loadError, setLoadError] = useState(false);

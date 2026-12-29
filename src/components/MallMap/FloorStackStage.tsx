@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Group } from 'three';
@@ -68,7 +68,12 @@ export default function FloorStackStage({
   const startCameraTarget = useRef(new THREE.Vector3(0, 0, 0));
 
   const isUp = direction === 'up';
-  const endCamera = normalCameraPosition ?? [0, CAMERA_HEIGHT_DEFAULT, 0.001];
+  const normalPosX = normalCameraPosition?.[0] ?? 0;
+  const normalPosY = normalCameraPosition?.[1] ?? CAMERA_HEIGHT_DEFAULT;
+  const normalPosZ = normalCameraPosition?.[2] ?? 0.001;
+  const normalTargetX = normalCameraTarget?.[0] ?? 0;
+  const normalTargetY = normalCameraTarget?.[1] ?? 0;
+  const normalTargetZ = normalCameraTarget?.[2] ?? 0;
 
   // Профильный вид: камера уходит вбок и чуть выше центра этажей, чтобы было
   // видно ребро/толщину карты и вертикальный разнос этажей во время перехода.
@@ -77,8 +82,14 @@ export default function FloorStackStage({
   // Keep the stacked pair centred while the floors pass each other. Targeting
   // +/- gap/2 made the camera drift toward one floor and then snap back.
   const sideTarget = new THREE.Vector3(0, 0, 0);
-  const normalPos = new THREE.Vector3(endCamera[0], endCamera[1], endCamera[2]);
-  const normalTarget = new THREE.Vector3(...(normalCameraTarget ?? [0, 0, 0]));
+  const normalPos = useMemo(
+    () => new THREE.Vector3(normalPosX, normalPosY, normalPosZ),
+    [normalPosX, normalPosY, normalPosZ],
+  );
+  const normalTarget = useMemo(
+    () => new THREE.Vector3(normalTargetX, normalTargetY, normalTargetZ),
+    [normalTargetX, normalTargetY, normalTargetZ],
+  );
   const tmpPosition = new THREE.Vector3();
   const tmpTarget = new THREE.Vector3();
 
@@ -142,7 +153,7 @@ export default function FloorStackStage({
     }
 
     wasActive.current = active;
-  }, [active, gap, direction, controlsRef]);
+  }, [active, gap, direction, controlsRef, isUp, normalPos, normalTarget]);
 
   useFrame((_, delta) => {
     const moving = movingRef.current;

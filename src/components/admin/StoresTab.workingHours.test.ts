@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyWorkingHours, parseWorkingHours, serializeWorkingHours } from './StoresTab';
+import { emptyWorkingHours, parseWorkingHours, serializeWorkingHours } from './storesTabHelpers';
 
 const dayKeys = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 

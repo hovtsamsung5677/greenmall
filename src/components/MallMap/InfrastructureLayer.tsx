@@ -2,6 +2,7 @@ import { createProjectionCheck } from './mapPerformance';
 import { isDotMode, mapIconSize, mapIconWorldPixels } from './mapIconSize';
 import {
   placeInfrastructureLabels,
+  shortInfrastructureName,
   type LabelLayoutItem,
 } from './infrastructureLabelLayout';
 import { useEffect, useRef, type MouseEvent } from 'react';
@@ -9,16 +10,14 @@ import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { Vector3 } from 'three';
 import {
-  INFRASTRUCTURE_ICON_LABELS,
   useInfrastructureIcons,
-  type InfrastructureIcon,
   type InfrastructureIconType,
 } from '@api/infrastructureIcons';
 import type { ApiStore } from '@api/types';
 import InfrastructureGlyph from './InfrastructureGlyph';
 import styles from '@styles/InfrastructureLayer.module.css';
 
-export const INFRASTRUCTURE_LABEL_PRIORITY: Record<InfrastructureIconType, number> = {
+const INFRASTRUCTURE_LABEL_PRIORITY: Record<InfrastructureIconType, number> = {
   ELEVATOR: 100,
   STAIRS: 90,
   ESCALATOR: 85,
@@ -26,18 +25,6 @@ export const INFRASTRUCTURE_LABEL_PRIORITY: Record<InfrastructureIconType, numbe
   SECURITY: 60,
   ADMINISTRATOR: 60,
 };
-
-/** Короткая подпись для дальнего плана: номер лифта сохраняем, длинные пояснения убираем. */
-export function shortInfrastructureName({ type, name }: Pick<InfrastructureIcon, 'type' | 'name'>): string {
-  const trimmed = name.trim();
-  const withoutNotes = trimmed
-    .replace(/\s*\([^)]*\)\s*/g, ' ')
-    .replace(/\s*\[[^\]]*\]\s*/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (withoutNotes && withoutNotes.length <= 14) return withoutNotes;
-  return INFRASTRUCTURE_ICON_LABELS[type] ?? trimmed;
-}
 
 export function InfrastructureLayer({ floor, elevation }: { floor: number; elevation: number; stores?: ApiStore[]; selectedStoreId?: string; onStoreClick?: (store: ApiStore) => void }) {
   const buttons = useRef(new Map<string, HTMLButtonElement>());

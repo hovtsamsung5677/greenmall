@@ -236,14 +236,20 @@ export default function RouteAdminPanel() {
     [nodes, selectedNodeId],
   );
 
+  const selectedNodeCode = selectedNode?.code;
+  const selectedNodeMapObjectId = selectedNode?.mapObjectId;
+  const selectedNodeX = selectedNode?.x;
+  const selectedNodeY = selectedNode?.y;
+  const selectedNodeZ = selectedNode?.z;
+
   useEffect(() => {
-    setEditingCode(selectedNode?.code ?? '');
-    setEditingAnchorMapObjectId(selectedNode?.mapObjectId ?? '');
-    setEditX(selectedNode ? String(selectedNode.x) : '');
-    setEditY(selectedNode ? String(selectedNode.y) : '');
-    setEditZ(selectedNode ? String(selectedNode.z ?? 0) : '');
+    setEditingCode(selectedNodeCode ?? '');
+    setEditingAnchorMapObjectId(selectedNodeMapObjectId ?? '');
+    setEditX(selectedNodeX !== undefined ? String(selectedNodeX) : '');
+    setEditY(selectedNodeY !== undefined ? String(selectedNodeY) : '');
+    setEditZ(selectedNodeZ !== undefined ? String(selectedNodeZ) : '');
     setCoordError(null);
-  }, [selectedNode?.id, selectedNode?.code, selectedNode?.mapObjectId, selectedNode?.x, selectedNode?.y, selectedNode?.z]);
+  }, [selectedNodeCode, selectedNodeMapObjectId, selectedNodeX, selectedNodeY, selectedNodeZ]);
 
   const planMetrics = useMemo(() => {
     const floor = floors.find((f) => f.id === floorId);

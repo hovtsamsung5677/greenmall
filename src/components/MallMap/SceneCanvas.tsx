@@ -10,34 +10,14 @@ import type { Group } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ApiEvacuationRoute, ApiRouteToStoreResponse, ApiRouteNode, ApiStore } from '@api/types';
-import { FloorScene, type PlanMetrics, type UpwardShaft } from './FloorScene';
+import { FloorScene, type UpwardShaft } from './FloorScene';
+import type { PlanMetrics } from './floorSceneUtils';
 import FloorStackStage from './FloorStackStage';
 import type { RouteCameraView } from './useRouteCamera';
 import type { RouteAnimationStyle } from '@utils/routeAnimationStyle';
+import { DEFAULT_MAP_ZOOM, MIN_MAP_ZOOM, MAX_MAP_ZOOM, type CameraConfig } from './mapCamera';
 
 export { CAMERA_HEIGHT_DEFAULT, CAMERA_HEIGHT_GROUND } from './mapIconSize';
-export const DEFAULT_MAP_ZOOM = 2.3;
-/** Минимальный зум = максимальное отдаление (maxDistance = baseHeight * 2 / 1.2). */
-export const MIN_MAP_ZOOM = 1.2;
-/** Максимальный зум = максимальное приближение. */
-export const MAX_MAP_ZOOM = 6;
-
-export interface CameraConfig {
-  position: [number, number, number];
-  fov: number;
-  near: number;
-  far: number;
-}
-
-export function makeCameraConfig(activeFloor: number): CameraConfig {
-  const y = activeFloor === 0 ? CAMERA_HEIGHT_GROUND : CAMERA_HEIGHT_DEFAULT;
-  return {
-    position: [0, y * 2 / DEFAULT_MAP_ZOOM, 0.001],
-    fov: 50,
-    near: 1,
-    far: 200000,
-  };
-}
 
 function CameraPointerInput({ manualInput }: { manualInput: React.RefObject<number> }) {
   const { gl } = useThree();

@@ -2,19 +2,48 @@ import { render, screen, cleanup, fireEvent, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import type { ApiFloor } from '@api/types';
+import type { ApiFloor, ApiStore } from '@api/types';
+import type { StorePositionPickerProps } from './StorePositionPicker';
 import InfrastructureIconsTab from './InfrastructureIconsTab';
 import {
   deleteInfrastructureIcon,
   saveInfrastructureIcon,
+  type InfrastructureIcon,
 } from '@api/infrastructureIcons';
 
 const floors: ApiFloor[] = [
-  { id: 'f1', number: 1, name: '1 этаж', isActive: true, createdAt: '', updatedAt: '' } as ApiFloor,
-  { id: 'f2', number: 2, name: '2 этаж', isActive: true, createdAt: '', updatedAt: '' } as ApiFloor,
+  { id: 'f1', number: 1, name: '1 этаж', isActive: true, createdAt: '', updatedAt: '', mapImageUrl: null, width: null, height: null, depth: null, unit: null, mapAssetId: null, modelAssetId: null, metadata: null, description: null, sortOrder: 0 },
+  { id: 'f2', number: 2, name: '2 этаж', isActive: true, createdAt: '', updatedAt: '', mapImageUrl: null, width: null, height: null, depth: null, unit: null, mapAssetId: null, modelAssetId: null, metadata: null, description: null, sortOrder: 0 },
 ];
 
-const iconsByFloor = new Map<number, any[]>();
+const baseStore: ApiStore = {
+  id: '',
+  name: '',
+  slug: '',
+  description: null,
+  roomNumber: null,
+  phone: null,
+  email: null,
+  website: null,
+  workingHours: null,
+  searchKeywords: null,
+  category: null,
+  floor: null,
+  floorId: null,
+  logoAsset: null,
+  coverAsset: null,
+  panoramaAsset: null,
+  mapX: null,
+  mapY: null,
+  tenant: null,
+  tenantId: null,
+  isActive: true,
+  isVisible: true,
+  createdAt: '',
+  updatedAt: '',
+};
+
+const iconsByFloor = new Map<number, InfrastructureIcon[]>();
 vi.mock('@api/infrastructureIcons', () => ({
   INFRASTRUCTURE_ICON_LABELS: { ELEVATOR: 'Лифт', STAIRS: 'Лестница', ESCALATOR: 'Эскалатор', TOILET: 'Туалет' },
   infrastructureIconsKey: (floor: number) => ['infrastructure-icons', floor],
@@ -22,9 +51,9 @@ vi.mock('@api/infrastructureIcons', () => ({
   saveInfrastructureIcon: vi.fn(),
   deleteInfrastructureIcon: vi.fn(),
 }));
-const pickerProps = vi.hoisted(() => ({ current: null as any }));
+const pickerProps = vi.hoisted(() => ({ current: null as StorePositionPickerProps | null }));
 vi.mock('./StorePositionPicker', () => ({
-  default: function StorePositionPicker(props: any) {
+  default: function StorePositionPicker(props: StorePositionPickerProps) {
     const { open, onClose, onPick } = props;
     if (!open) return null;
     pickerProps.current = props;
@@ -41,7 +70,7 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false } },
 });
 
-function renderTab(stores?: any[]) {
+function renderTab(stores?: ApiStore[]) {
   return render(
     <QueryClientProvider client={queryClient}>
       <InfrastructureIconsTab floors={floors} stores={stores} />
@@ -56,11 +85,19 @@ describe('InfrastructureIconsTab', () => {
     pickerProps.current = null;
     iconsByFloor.clear();
     iconsByFloor.set(1, [
-      { id: 'i1', type: 'ELEVATOR', name: 'Лифт', storeId: null, x: 100, y: 200 },
-      { id: 'i2', type: 'TOILET', name: 'Туалет', storeId: 's1', x: 300, y: 400 },
+      { id: 'i1', type: 'ELEVATOR', name: 'Лифт', direction: 'BOTH', storeId: null, x: 100, y: 200 },
+      { id: 'i2', type: 'TOILET', name: 'Туалет', direction: 'BOTH', storeId: 's1', x: 300, y: 400 },
     ]);
-    vi.mocked(saveInfrastructureIcon).mockResolvedValue({} as any);
-    vi.mocked(deleteInfrastructureIcon).mockResolvedValue({ id: 'i1' } as any);
+    vi.mocked(saveInfrastructureIcon).mockResolvedValue({
+      id: 'i1',
+      type: 'ELEVATOR',
+      name: 'Лифт',
+      direction: 'BOTH',
+      storeId: null,
+      x: 100,
+      y: 200,
+    });
+    vi.mocked(deleteInfrastructureIcon).mockResolvedValue({ id: 'i1' });
   });
 
   it('renders floor selector and icons with type labels', () => {
@@ -113,16 +150,16 @@ describe('InfrastructureIconsTab', () => {
   });
 
   it('shows other icons and stores as context when picking a position', () => {
-    const stores = [
-      { id: 's1', name: 'Магазин 1', floorId: 'f1', floor: null, mapX: 50, mapY: 60 },
-      { id: 's2', name: 'Магазин 2', floorId: 'f2', floor: null, mapX: 70, mapY: 80 },
-      { id: 's3', name: 'Без позиции', floorId: 'f1', floor: null, mapX: null, mapY: null },
+    const stores: ApiStore[] = [
+      { ...baseStore, id: 's1', name: 'Магазин 1', floorId: 'f1', mapX: 50, mapY: 60 },
+      { ...baseStore, id: 's2', name: 'Магазин 2', floorId: 'f2', mapX: 70, mapY: 80 },
+      { ...baseStore, id: 's3', name: 'Без позиции', floorId: 'f1', mapX: null, mapY: null },
     ];
     renderTab(stores);
     fireEvent.click(screen.getAllByRole('button', { name: 'Изменить' })[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Переместить на плане' }));
 
-    const ids = pickerProps.current.referenceMarkers.map((marker: any) => marker.id);
+    const ids = pickerProps.current!.referenceMarkers?.map((marker) => marker.id) ?? [];
     expect(ids).toContain('icon-i2');
     expect(ids).not.toContain('icon-i1');
     expect(ids).toContain('store-s1');
