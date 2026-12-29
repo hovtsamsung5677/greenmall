@@ -1,7 +1,7 @@
 import { fetchEvacuationStairs } from './evacuationStairs';
 import { fetchPublicRouteEdges } from './routeEdges';
 import { fetchPublicRouteNodes } from './routeNodes';
-import type { ApiRouteEdge, ApiRouteNode } from './types';
+import type { ApiMapObject, ApiRouteEdge, ApiRouteNode } from './types';
 
 export interface FloorGraphData {
   nodes: ApiRouteNode[];
@@ -22,14 +22,46 @@ export async function fetchFloorGraph(
   return { nodes, edges, stairs };
 }
 
-export function findPanelNodeId(nodes: ApiRouteNode[], edges: ApiRouteEdge[]): string | null {
+function isNavigationPanelMetadata(metadata: unknown): boolean {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+    return false;
+  }
+  return (metadata as Record<string, unknown>).sceneRole === 'navigation-panel';
+}
+
+/**
+ * Ищет узел панели по градации:
+ * 1) подключённая стойка (RouteNode PANEL);
+ * 2) неподключённая стойка;
+ * 3) узел, связанный с объектом «Панель навигации» (navigation-panel).
+ */
+export function findPanelNodeId(
+  nodes: ApiRouteNode[],
+  edges: ApiRouteEdge[],
+  objects: ApiMapObject[] = [],
+): string | null {
   const connectedIds = new Set<string>();
   for (const edge of edges) {
     connectedIds.add(edge.fromNodeId);
     connectedIds.add(edge.toNodeId);
   }
+
   const panelNode =
     nodes.find((node) => node.type === 'PANEL' && connectedIds.has(node.id)) ??
     nodes.find((node) => node.type === 'PANEL');
-  return panelNode?.id ?? null;
+  if (panelNode) return panelNode.id;
+
+  const navigationObjectIds = new Set(
+    objects
+      .filter((object) => isNavigationPanelMetadata(object.metadata))
+      .map((object) => object.id),
+  );
+  const navigationNodes = nodes.filter(
+    (node) =>
+      (node.mapObjectId !== null && navigationObjectIds.has(node.mapObjectId)) ||
+      isNavigationPanelMetadata(node.metadata),
+  );
+  const navigationNode =
+    navigationNodes.find((node) => connectedIds.has(node.id)) ?? navigationNodes[0];
+  return navigationNode?.id ?? null;
 }

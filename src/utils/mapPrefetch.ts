@@ -167,7 +167,9 @@ function readCachedCritical(queryClient: QueryClient): CriticalMapData | null {
   );
   if (scene === undefined || graph === undefined || icons === undefined) return null;
 
-  const panelId = new URLSearchParams(window.location.search).get('panelNodeId') ?? findPanelNodeId(graph.nodes, graph.edges);
+  const panelId =
+    new URLSearchParams(window.location.search).get('panelNodeId') ??
+    findPanelNodeId(graph.nodes, graph.edges, scene?.objects);
   const panel = panelId
     ? queryClient.getQueryData<PublicPanel>(queryKeys.panelByNode(panelId))
     : null;
@@ -298,7 +300,9 @@ async function fetchCritical(queryClient: QueryClient): Promise<CriticalMapData>
     scene = sceneResult;
     icons = iconsResult;
     graph = graphResult;
-    panelId = new URLSearchParams(window.location.search).get('panelNodeId') ?? findPanelNodeId(graph.nodes, graph.edges);
+    panelId =
+      new URLSearchParams(window.location.search).get('panelNodeId') ??
+      findPanelNodeId(graph.nodes, graph.edges, scene?.objects);
 
     if (panelId) {
       const panelKey = queryKeys.panelByNode(panelId);

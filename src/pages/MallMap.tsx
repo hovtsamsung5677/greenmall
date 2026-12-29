@@ -269,7 +269,7 @@ export default function MallMap({
     panelId,
     headerBanner,
     allStores,
-  } = useMallMapData(floors, activeFloor, scene?.stores);
+  } = useMallMapData(floors, activeFloor, scene?.stores, scene?.objects);
 
   // Стойки/инфо-стойки этажа — показываем map-pin маркером на карте.
   const displayStores = useMemo(() => lang === 'tt'

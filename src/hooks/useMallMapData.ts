@@ -5,7 +5,7 @@ import { fetchActiveHeaderBanner } from '@api/headerBanners';
 import { fetchFloorGraph as fetchFloorGraphData, findPanelNodeId } from '@api/floorGraph';
 import { fetchPanelByRouteNode } from '@api/panels';
 import { MAP_REFETCH_INTERVAL, queryKeys } from '@api/queryKeys';
-import type { ApiFloor, ApiRouteEdge, ApiRouteNode, ApiSceneStore, ApiStore } from '@api/types';
+import type { ApiFloor, ApiMapObject, ApiRouteEdge, ApiRouteNode, ApiSceneStore, ApiStore } from '@api/types';
 
 export { findPanelNodeId } from '@api/floorGraph';
 
@@ -24,6 +24,7 @@ export function useMallMapData(
   floors: ApiFloor[],
   activeFloor: number,
   sceneStores?: ApiSceneStore[],
+  sceneObjects?: ApiMapObject[],
 ) {
   const activeFloorData = useMemo(
     () => floors.find((floor) => floor.number === activeFloor) ?? null,
@@ -44,8 +45,8 @@ export function useMallMapData(
   const panelNodeId = useMemo(() => {
     if (installedNodeId) return installedNodeId;
     if (!routeNodes.length) return null;
-    return findPanelNodeId(routeNodes, routeEdges);
-  }, [installedNodeId, routeNodes, routeEdges]);
+    return findPanelNodeId(routeNodes, routeEdges, sceneObjects);
+  }, [installedNodeId, routeNodes, routeEdges, sceneObjects]);
 
   const panelQuery = useQuery({
     queryKey: queryKeys.panelByNode(panelNodeId),
