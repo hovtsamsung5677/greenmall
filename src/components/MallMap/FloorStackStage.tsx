@@ -74,6 +74,11 @@ export default function FloorStackStage({
   } | null>(null);
   const startCameraPosition = useRef(new THREE.Vector3(0, CAMERA_HEIGHT_DEFAULT, 0.001));
   const startCameraTarget = useRef(new THREE.Vector3(0, 0, 0));
+  // Конечная камера перехода фиксируется в момент его старта: после onComplete
+  // пропсы normalCamera* успевают пересчитаться под уже новый сегмент маршрута,
+  // и восстановление по ним сбрасывало вид в центр карты.
+  const endCameraPosition = useRef(new THREE.Vector3(0, CAMERA_HEIGHT_DEFAULT, 0.001));
+  const endCameraTarget = useRef(new THREE.Vector3(0, 0, 0));
 
   const isUp = direction === 'up';
   const normalPosX = normalCameraPosition?.[0] ?? 0;
@@ -117,6 +122,8 @@ export default function FloorStackStage({
     if (active && !wasActive.current) {
       elapsed.current = 0;
       finished.current = false;
+      endCameraPosition.current.copy(normalPos);
+      endCameraTarget.current.copy(normalTarget);
       if (upcoming) upcoming.visible = false;
       if (controls?.object) {
         startCameraPosition.current.copy(controls.object.position);
@@ -143,9 +150,9 @@ export default function FloorStackStage({
     } else if (!active && wasActive.current) {
       if (upcoming) upcoming.visible = true;
       if (controls) {
-        controls.target.copy(normalTarget);
+        controls.target.copy(endCameraTarget.current);
         if (controls.object) {
-          controls.object.position.copy(normalPos);
+          controls.object.position.copy(endCameraPosition.current);
           controls.object.updateProjectionMatrix();
         }
         controls.enabled = true;
@@ -200,8 +207,8 @@ export default function FloorStackStage({
       tmpPosition.copy(sidePos);
       tmpTarget.copy(sideTarget);
     } else {
-      tmpPosition.lerpVectors(sidePos, normalPos, cameraOutT);
-      tmpTarget.lerpVectors(sideTarget, normalTarget, cameraOutT);
+      tmpPosition.lerpVectors(sidePos, endCameraPosition.current, cameraOutT);
+      tmpTarget.lerpVectors(sideTarget, endCameraTarget.current, cameraOutT);
     }
 
     // The same 60% time window is used by the animated shaft line. This makes
