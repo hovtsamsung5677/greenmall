@@ -2,7 +2,12 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from '@/App';
 import { hydrateQueryCache, startQueryCachePersistence } from '@api/queryCache';
+import { installChunkReloadHandler } from '@utils/chunkReload';
 import '@styles/global.css';
+
+// Должен быть зарегистрирован до рендера и до обработчика unhandledrejection:
+// ошибка загрузки устаревшего lazy-чанка не должна показывать критическую ошибку.
+installChunkReloadHandler();
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -6,7 +6,9 @@ test.use({
   },
 });
 
-test('selects the destination immediately, hides markers during movement and shows them after', async ({ page }) => {
+test('selects the destination immediately, hides markers during movement and shows them after', async ({
+  page,
+}) => {
   const floors = [
     { id: 'floor-1', number: 1, name: 'Этаж 1' },
     { id: 'floor-2', number: 2, name: 'Этаж 2', modelAssetId: 'custom-model' },
