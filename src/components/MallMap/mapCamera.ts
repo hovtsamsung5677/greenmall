@@ -18,7 +18,8 @@ export function makeCameraConfig(activeFloor: number): CameraConfig {
   return {
     position: [0, y * 2 / DEFAULT_MAP_ZOOM, 0.001],
     fov: 50,
-    near: 1,
+    // Preserve depth precision at the shallow viewing angle during floor transfers.
+    near: 16,
     far: 200000,
   };
 }
